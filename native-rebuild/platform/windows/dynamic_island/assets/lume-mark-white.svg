@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="48 37 160 184">
-  <!-- The existing Lume mark, traced from packaging/lume.ico's 256px master.
-       The tight viewBox removes the app-icon tile padding for toolbar use. -->
-  <path fill="white" d="M50.3 83.2 71.7 95.6V117.6L117.4 143.9V117.9L138.8 130.3V212.4L128.1 218.5 117.4 212.3V168.8L71.7 142.4V186L50.3 173.7Z"/>
-  <path fill="white" d="M74.7 69.7 128.1 38.9 206.3 83.5V137.4L185.2 149.6V95.8L128.1 62.9 117.3 69.1 173.8 101.7V167.8L206.3 149.2V173.3L152.1 204.6V113.7Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Luludesk "Lu" wordmark, exported as outlines from Segoe UI Bold.
+       Kept as a path so sharp/librsvg renders it without a font dependency. -->
+  <path fill="#FFFFFF" d="M108.36 187.82 L35.84 187.82 L35.84 66.06 L63.27 66.06 L63.27 165.57 L108.36 165.57 ZM220.16 187.82 L193.41 187.82 L193.41 174.58 L192.99 174.58 C186.36 184.82 177.51 189.94 166.41 189.94 C146.26 189.94 136.18 177.75 136.18 153.35 L136.18 100.87 L162.93 100.87 L162.93 150.97 C162.93 163.25 167.80 169.40 177.53 169.40 C182.35 169.40 186.19 167.71 189.08 164.34 C191.97 160.97 193.41 156.40 193.41 150.63 L193.41 100.87 L220.16 100.87 Z"/>
 </svg>

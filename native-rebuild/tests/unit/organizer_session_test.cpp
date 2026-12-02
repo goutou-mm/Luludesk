@@ -123,7 +123,7 @@ int MaterialUnavailable(){
 }
 int MaterialFeedback(){
     using ui::PageCommand;using namespace platform::windows;
-    const auto module=LoadLibraryW(L"LumeGlass.dll");Expect(module!=nullptr,"isolated material fixture loads");
+    const auto module=LoadLibraryW(L"LuludeskGlass.dll");Expect(module!=nullptr,"isolated material fixture loads");
     using SetStatus=int (__cdecl*)(HWND,const LumeMaterialStatus*);
     const auto setStatus=Resolve<SetStatus>(module,"LumeOrganizerMaterialFixtureSetStatus");
     const auto statistics=Resolve<LumeMaterialStatisticsFn>(module,"LumeMaterialStatistics");

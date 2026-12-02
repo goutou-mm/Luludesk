@@ -1,6 +1,6 @@
 [Setup]
 AppId=LumeInstallerShutdownIsolatedVerification
-AppName=Lume Installer Shutdown Verification
+AppName=Luludesk Installer Shutdown Verification
 AppVersion=1
 DefaultDirName={tmp}\LumeInstallerShutdownVerification
 PrivilegesRequired=lowest
@@ -14,8 +14,8 @@ OutputBaseFilename=installer-shutdown-verification
 Compression=lzma2
 
 [Files]
-Source: "{#ShutdownHelperFile}"; DestDir: "{tmp}"; DestName: "LumeSetupShutdown.exe"; Flags: dontcopy
-Source: "{#ReplacementFile}"; DestDir: "{app}"; DestName: "LumeShell.exe"; Flags: ignoreversion
+Source: "{#ShutdownHelperFile}"; DestDir: "{tmp}"; DestName: "LuludeskSetupShutdown.exe"; Flags: dontcopy
+Source: "{#ReplacementFile}"; DestDir: "{app}"; DestName: "LuludeskShell.exe"; Flags: ignoreversion
 
 [Code]
 #include ShutdownCode

@@ -1,4 +1,4 @@
-﻿# Exports the AGPL-3.0 corresponding source of the Lume client to a folder that
+﻿# Exports the AGPL-3.0 corresponding source of the Luludesk client to a folder that
 # is uploaded as the public source repository.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File native-rebuild\tools\open-source\export-open-source.ps1
@@ -69,7 +69,7 @@ foreach ($name in @('README.md', 'BUILDING.md', 'THIRD-PARTY.md')) {
 }
 @('build-artifacts/', 'native-rebuild/build/', 'native-rebuild/out/', 'native-rebuild/.vs/',
   'native-rebuild/.cache/', 'native-rebuild/music-runtime/node_modules/', 'native-rebuild/music-runtime/dist/',
-  'native-rebuild/music-runtime/runtime/', 'LumeSetup-*.exe', '*.user', '*.suo', '*.log', '*.pfx', '*.p12', '.env', '.env.local') -join "`r`n" |
+  'native-rebuild/music-runtime/runtime/', 'LuludeskSetup-*.exe', '*.user', '*.suo', '*.log', '*.pfx', '*.p12', '.env', '.env.local') -join "`r`n" |
     Set-Content -LiteralPath (Join-Path $destination '.gitignore') -Encoding ascii
 
 $cmake = Get-Content -LiteralPath (Join-Path $destination 'native-rebuild\CMakeLists.txt') -Raw

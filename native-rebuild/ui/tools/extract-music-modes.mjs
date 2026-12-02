@@ -105,7 +105,7 @@ adaptations.push('Backported from Folia 0.7.21 (bf7f24a): Tilt segment handler r
   'Sonnet theme updates reuse Pixi, clear and rebuild the original bounded scene/credits/overlay caches, and release/reload icon textures with stale-load guards; camera, program, ticker and canvas survive.');
 
 const patches={
-  // Lume shows no upcoming-line strip under any lyric style; translations stay.
+  // Luludesk shows no upcoming-line strip under any lyric style; translations stay.
   'src/components/visualizer/VisualizerSubtitleOverlay.tsx':[
     ['        recentCompletedLine,\n        nextLines,\n        hideTranslationSubtitle,',
      '        recentCompletedLine,\n        nextLines: [],\n        hideTranslationSubtitle,'],

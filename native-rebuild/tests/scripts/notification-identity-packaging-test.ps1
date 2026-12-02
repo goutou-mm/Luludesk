@@ -14,7 +14,7 @@ function Reject([scriptblock]$Action, [string]$Reason) {
     Check $failed $Reason
 }
 function New-FixtureConfig {
-    return [pscustomobject]@{name='Lume.Desktop.NotificationIdentity';publisher='CN=Lume & Partners';applicationId='LumeShell';version='1.0.9.0'}
+    return [pscustomobject]@{name='Luludesk.Desktop.NotificationIdentity';publisher='CN=Luludesk & Partners';applicationId='LuludeskShell';version='1.0.9.0'}
 }
 function New-FixtureManifest($Config) {
     $xml = Get-Content -LiteralPath (Join-Path $identityRoot 'AppxManifest.xml.in') -Raw
@@ -70,7 +70,7 @@ namespace LumeNotificationIdentity {
         foreach ($name in @('Identity-Common.ps1','Register-NotificationIdentity.ps1','Remove-NotificationIdentity.ps1')) {
             Copy-Item -LiteralPath (Join-Path $identityRoot $name) -Destination (Join-Path $fixtureIdentity $name)
         }
-        [IO.File]::WriteAllBytes((Join-Path $fixtureRoot 'LumeShell.exe'), [byte[]]@(0))
+        [IO.File]::WriteAllBytes((Join-Path $fixtureRoot 'LuludeskShell.exe'), [byte[]]@(0))
         $global:FixtureConfig | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $fixtureIdentity 'identity-config.json') -Encoding utf8
         $manifest = New-FixtureManifest $global:FixtureConfig
         $manifest.Save((Join-Path $fixtureIdentity 'AppxManifest.xml'))
@@ -205,7 +205,7 @@ $builderFixtureRoot = Join-Path ([IO.Path]::GetTempPath()) ('LumeIdentityBuilder
 try {
     New-Item -ItemType Directory -Path $builderFixtureRoot | Out-Null
     $builder = Join-Path $identityRoot 'Build-NotificationIdentityPackage.ps1'
-    $builderOutput = Join-Path $builderFixtureRoot 'Lume.NotificationIdentity.msix'
+    $builderOutput = Join-Path $builderFixtureRoot 'Luludesk.NotificationIdentity.msix'
     foreach ($capabilityName in @('userNotificationListener','graphicsCaptureWithoutBorder')) {
         $broken = [xml]$manifest.OuterXml
         $node = $broken.SelectSingleNode('//*[local-name()="Capability" and @Name="' + $capabilityName + '"]')
@@ -214,7 +214,7 @@ try {
         $failure = ''
         try { & $builder -IdentityDirectory $builderFixtureRoot -OutputPath $builderOutput | Out-Null }
         catch { $failure = $_.Exception.Message }
-        Check ($failure -ceq 'The generated manifest is not the expected Lume notification identity.') "Identity builder must reject missing $capabilityName before selecting SDK tools or creating a package."
+        Check ($failure -ceq 'The generated manifest is not the expected Luludesk notification identity.') "Identity builder must reject missing $capabilityName before selecting SDK tools or creating a package."
         Check (-not (Test-Path -LiteralPath $builderOutput)) 'Rejected identity validation unexpectedly produced a package.'
     }
 } finally {
@@ -229,12 +229,12 @@ Reject { Assert-LumeIdentityUserContext 'S-1-5-21-1-2-3-1001' 0 } 'SYSTEM/sessio
 Assert-LumeIdentityUserContext 'S-1-5-21-1-2-3-1001' 1
 Reject { Assert-LumeIdentityUserContext 'S-1-5-21-1-2-3-1002' 1 'S-1-5-21-1-2-3-1001' } 'Another RunAs administrator must not register in the real user session.'
 Assert-LumeIdentityUserContext 'S-1-5-21-1-2-3-1001' 1 'S-1-5-21-1-2-3-1001'
-Check (Test-LumeIdentityExternalPath 'D:\lume\' 'd:\Lume') 'Exact installation path must permit normal case/trailing-separator differences.'
-Check (-not (Test-LumeIdentityExternalPath 'D:\lume-other' 'D:\lume')) 'An adjacent installation must not match.'
-Check (-not (Test-LumeIdentityExternalPath '' 'D:\lume')) 'A missing effective external location must never authorize removal.'
+Check (Test-LumeIdentityExternalPath 'D:\Luludesk\' 'd:\Luludesk') 'Exact installation path must permit normal case/trailing-separator differences.'
+Check (-not (Test-LumeIdentityExternalPath 'D:\Luludesk-other' 'D:\Luludesk')) 'An adjacent installation must not match.'
+Check (-not (Test-LumeIdentityExternalPath '' 'D:\Luludesk')) 'A missing effective external location must never authorize removal.'
 
 $packageSource = Get-Content -LiteralPath (Join-Path $RepositoryRoot 'native-rebuild\tests\scripts\package-original-pages.ps1') -Raw
-$installer = Get-Content -LiteralPath (Join-Path $RepositoryRoot 'native-rebuild\packaging\LumeSetup.iss') -Raw
+$installer = Get-Content -LiteralPath (Join-Path $RepositoryRoot 'native-rebuild\packaging\LuludeskSetup.iss') -Raw
 Check ($packageSource.Contains('Copy-LumeIdentityExternalAssets $identityManifest $notificationIdentityRoot $stage')) 'Packaging must stage visual assets at their manifest paths under ExternalLocation.'
 foreach ($name in @('StoreLogo.png', 'Square44x44Logo.png', 'Square150x150Logo.png')) {
     Check ($installer.Contains(('Source: "{#SourceDir}\Assets\' + $name + '"; DestDir: "{app}\Assets"; Flags: ignoreversion'))) 'The installer must deliver every root-relative identity logo.'

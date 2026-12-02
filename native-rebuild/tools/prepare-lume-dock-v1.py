@@ -34,7 +34,7 @@ manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2)+"\n"
 font = lambda size: ImageFont.truetype("C:/Windows/Fonts/msyh.ttc", size)
 preview = Image.new("RGB", (960, 570), "#121212")
 d = ImageDraw.Draw(preview)
-d.text((32, 22), "Lume · Dock 设置图标", font=font(26), fill="#F1F4F9")
+d.text((32, 22), "Luludesk · Dock 设置图标", font=font(26), fill="#F1F4F9")
 d.text((32, 65), "底座与应用 · 九宫格 · 双滑杆", font=font(16), fill="#91A0B2")
 for index, (name, label) in enumerate((("dock", "Dock"), ("launchpad", "启动台"), ("control-center", "控制中心"))):
     x = 52+index*304

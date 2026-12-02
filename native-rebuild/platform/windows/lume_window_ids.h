@@ -2,7 +2,7 @@
 #include <windows.h>
 #include <cwchar>
 
-// Names Lume's windows use to recognise each other: window properties and
+// Names Luludesk's windows use to recognise each other: window properties and
 // class names that more than one file (or process: the material DLL, the
 // minimize hook, the installer's shutdown helper) depends on. Changing a
 // value here changes it for every user at once; the values are a contract
@@ -19,7 +19,7 @@ inline constexpr wchar_t DesktopBottomProp[] = L"LumeDesktopBottom";
 // A desktop widget that holds desktop icons (the icon organizer): it stays
 // above every ordinary widget and below the Dock, whatever was clicked last.
 inline constexpr wchar_t DesktopShelfProp[] = L"LumeDesktopShelf";
-// A Lume window that takes dropped files (the island's file tray, the 时光
+// A Luludesk window that takes dropped files (the island's file tray, the 时光
 // widget): an icon dragged out of the organizer is handed to it as a file,
 // as to another program, instead of being kept back as over the desktop.
 inline constexpr wchar_t FileDropProp[] = L"LumeFileDrop";
@@ -41,7 +41,7 @@ inline constexpr wchar_t ContentOccludedProp[] = L"LumeContentOccluded";
 // Class names.
 // Every native desktop surface (Dock, clock, calendar, widgets) starts with this.
 inline constexpr wchar_t DesktopClassPrefix[] = L"LumeNativeDesktop";
-inline constexpr wchar_t AnimationOwnerProperty[] = L"Lume.MinimizeAnimation.Active.v1";
+inline constexpr wchar_t AnimationOwnerProperty[] = L"Luludesk.MinimizeAnimation.Active.v1";
 inline constexpr wchar_t DockIconsClass[] = L"LumeNativeDesktopDock";
 inline constexpr wchar_t DockBarClass[] = L"LumeNativeDesktopDockBar";
 inline constexpr wchar_t LaunchpadClass[] = L"LumeDockLaunchpad";
@@ -54,7 +54,7 @@ inline constexpr wchar_t GlassSurfaceClass[] = L"LumeSharedMaterialSurfaceV1";
 // Private messages that cross a window or process boundary. A receiver must
 // never reuse one of these numbers for its own private message. Values are
 // unchanged from before they were collected here.
-// Posted by a second LumeShell to the running tray window: open the manager.
+// Posted by a second LuludeskShell to the running tray window: open the manager.
 inline constexpr UINT TrayOpenMessage = WM_APP + 42;
 // Posted to the shell's UI thread (no window): drain queued music work.
 inline constexpr UINT ShellWakeMessage = WM_APP + 43;
@@ -63,7 +63,7 @@ inline constexpr UINT GlassRestackMessage = WM_APP + 1;
 // Also cross-window, defined beside their protocols and checked below:
 // widget_snap::Message/CancelMessage (WM_APP+0x6a4/0x6a5, sent between
 // desktop widgets) and LumeMaterialStatusChangedMessage (WM_APP+0x5a0, posted
-// by LumeGlass.dll to the window owning the glass).
+// by LuludeskGlass.dll to the window owning the glass).
 
 inline bool HasDesktopClassPrefix(const wchar_t* name) {
     return name && wcsncmp(name, DesktopClassPrefix, sizeof(DesktopClassPrefix) / sizeof(wchar_t) - 1) == 0;

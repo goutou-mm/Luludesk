@@ -9,7 +9,7 @@
 
 namespace lume::shell {
 namespace {
-constexpr wchar_t SourceProperty[] = L"Lume.MaterialConsent.Source.v1";
+constexpr wchar_t SourceProperty[] = L"Luludesk.MaterialConsent.Source.v1";
 }
 
 struct MaterialCapturePermissionSession::Impl {

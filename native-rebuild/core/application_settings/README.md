@@ -46,14 +46,14 @@ UI 通知通过私有消息窗口分发。`Restore()` 的返回值表示是否�
 已有 true 但系统入口缺失时，也不主动重建用户可能从系统侧移除的入口。
 
 原生适配器只处理 64 位视图
-`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的 `Lume` 值，不使用计划任务。
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的 `Luludesk` 值，不使用计划任务。
 允许管理的入口是带引号的当前可执行文件绝对路径加 ` --tray-only`，以及同安装目录
 下明确的 `lume.exe` 加 ` -tray-only` 旧命令。比较允许路径分隔符和 ASCII 大小写差异，
 不猜测其他参数、注册表类型或目录别名。超过 260 字符限制的 Run 命令会被拒绝。
 
 同目录旧入口在只读快照中也报告开启。正常恢复时，保存的 false 会删除本实例入口，
 保存的 true 或首次默认开启会将同目录旧入口迁移为当前原生命令。
-其他目录的明确 Lume 旧命令或 LumeShell 命令仍报告开启，同时给出
+其他目录的明确 Luludesk 旧命令或 LuludeskShell 命令仍报告开启，同时给出
 `autostart-conflict`；未知命令也报告冲突，不能把它当作成功关闭。
 上述冲突不会被无关设置保存或更新检查清除。跨目录及未知入口始终保持原样，
 必须由调用方核实归属后另行处理，不能静默覆盖或删除。

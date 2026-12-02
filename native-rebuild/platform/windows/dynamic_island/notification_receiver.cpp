@@ -620,7 +620,7 @@ void IslandNotificationReceiver::Shutdown() {
     bool done;
     { std::unique_lock lock(impl_->mutex); done = impl_->wake.wait_for(lock, std::chrono::milliseconds(750), [this] { return impl_->done; }); }
     // The worker owns shared state and never calls the UI. A broken system
-    // service therefore cannot block closing Lume or use a destroyed session.
+    // service therefore cannot block closing Luludesk or use a destroyed session.
     if (done) worker_.join(); else worker_.detach();
 }
 }

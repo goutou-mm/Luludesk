@@ -1,4 +1,4 @@
-// Build-time only. Bundles the Folia 0.7 lyric renderers Lume adds on top of the
+// Build-time only. Bundles the Folia 0.7 lyric renderers Luludesk adds on top of the
 // historical reference bundle (cappella, diorama, pendolo) into
 // music-visualizers/reference-next. The upstream checkout is read-only.
 //
@@ -57,7 +57,7 @@ function declaration(relative,name) {
   return source.slice(statement.start,statement.end);
 }
 
-// Lume-side replacements for app modules the renderers reach. Each keeps the
+// Luludesk-side replacements for app modules the renderers reach. Each keeps the
 // imported names; behaviour that needs the Folia app (track decoding, i18n,
 // remote settings) is absent rather than emulated.
 const virtual=new Map();
@@ -66,17 +66,17 @@ virtual.set('next:parser',`${declaration(parser,'INTERLUDE_FULL_TEXT')}
 ${declaration(parser,'buildTimedWords')}
 export const isInterludeLine = line => line.fullText === INTERLUDE_FULL_TEXT;
 export {INTERLUDE_FULL_TEXT, buildTimedWords};`);
-virtual.set('next:drum-hits',`// No separated drum stem exists in Lume: every track reports no drum hits,
+virtual.set('next:drum-hits',`// No separated drum stem exists in Luludesk: every track reports no drum hits,
 // which is the upstream path for a track without drums.
 export const DRUM_KICK = 0, DRUM_SNARE = 1, DRUM_HAT = 2;
 export const getDrumHits = () => null;`);
 virtual.set('next:visualizer-settings',`import {DEFAULT_SMART_BEAT_SETTINGS} from '${slash(upstreamFile('src/types.ts'))}';
-// Lume has no Folia visualizer settings store; renderers see the default settings.
+// Luludesk has no Folia visualizer settings store; renderers see the default settings.
 const state = {smartBeat: DEFAULT_SMART_BEAT_SETTINGS, lyricRenderQuality:{scale:1,antialias:'auto'}};
 export const useVisualizerSettingsStore = selector => selector ? selector(state) : state;
 useVisualizerSettingsStore.getState = () => state;
 useVisualizerSettingsStore.subscribe = () => () => {};`);
-virtual.set('next:tempera-images',`// Tempera's canvas image pool lives in Folia's IndexedDB; Lume has none, so the pool is empty.
+virtual.set('next:tempera-images',`// Tempera's canvas image pool lives in Folia's IndexedDB; Luludesk has none, so the pool is empty.
 export const loadTemperaLayerImageBlobs = async () => new Map();`);
 virtual.set('next:i18n',`const i18n = {language: 'zh-CN', t: key => key, on() {}, off() {}, use() { return i18n; }, init() {}};
 export default i18n;`);
@@ -94,7 +94,7 @@ export function prepareLines(lines) {
       referenceTiming:authored?'authored-words':'estimated-from-line',isWordByWord:authored};
   }));
 }`);
-// Same colour mapping the historical reference bundle uses for Lume's lyric
+// Same colour mapping the historical reference bundle uses for Luludesk's lyric
 // preferences, applied to the current upstream default theme.
 virtual.set('reference:preference-theme',`
 import {DEFAULT_THEME} from '${slash(upstreamFile('src/services/baseThemes.ts'))}';
@@ -135,9 +135,9 @@ const adaptations=[
   'react-i18next and src/i18n/config resolve to a key-returning translator; on-stage text uses the reference stage labels.',
   'stores/useVisualizerSettingsStore is replaced by the upstream default settings (smart beat off); the Folia settings registry is not bundled.',
   'services/temperaLayerImages is replaced by an empty image pool (Folia stores user canvas images in IndexedDB).',
-  'services/analysis/drumHits is replaced by a module reporting no drum hits (Lume has no separated drum stem); Pendolo beat effects use the smart beat path or stay idle.',
+  'services/analysis/drumHits is replaced by a module reporting no drum hits (Luludesk has no separated drum stem); Pendolo beat effects use the smart beat path or stay idle.',
   'parserCore is reduced to INTERLUDE_FULL_TEXT, buildTimedWords (exact AST declarations) and isInterludeLine; line-timed words are marked estimated-from-line.',
-  'The lyric theme is the upstream DEFAULT_THEME (secondary colour kept) with Lume lyric colour as primary and accent, karaoke colour, font family and animation intensity preferences, using the reference bundle mapping.',
+  'The lyric theme is the upstream DEFAULT_THEME (secondary colour kept) with Luludesk lyric colour as primary and accent, karaoke colour, font family and animation intensity preferences, using the reference bundle mapping.',
   'Vite import.meta.glob for Cappella avatars and emoji is expanded at build time into static imports of the same files.',
 ];
 
@@ -157,7 +157,7 @@ let globImports=[];
 
 // Small source edits, each checked to apply exactly once.
 const patches={
-  // Lume shows no upcoming-line strip under any lyric style; translations stay.
+  // Luludesk shows no upcoming-line strip under any lyric style; translations stay.
   'src/components/visualizer/VisualizerSubtitleOverlay.tsx':[
     ['        recentCompletedLine,\n        nextLines,\n        hideTranslationSubtitle,',
      '        recentCompletedLine,\n        nextLines: [],\n        hideTranslationSubtitle,'],

@@ -39,13 +39,13 @@ cmake --build --preset windows-release
 
 产物在 `build-artifacts/native-rebuild/release/`（与 `native-rebuild/` 同级）。主要文件：
 
-- `LumeShell.exe`：主程序；`LumeLauncher.exe`：启动器
-- `LumeMusicHost.exe`、`LumeIconHost.exe`、`LumeMinimizeHost*.exe`：辅助进程
-- `LumeGlass.dll`：材质；`lume-mpv-stream.dll`：mpv 插件
+- `LuludeskShell.exe`：主程序；`LuludeskLauncher.exe`：启动器
+- `LuludeskMusicHost.exe`、`LuludeskIconHost.exe`、`LuludeskMinimizeHost*.exe`：辅助进程
+- `LuludeskGlass.dll`：材质；`lume-mpv-stream.dll`：mpv 插件
 - `ui/`：界面网页资源；`taskbar-runtime/`：任务栏核心
 
-直接运行 `LumeShell.exe` 即可启动。壁纸播放还需要 mpv：把 `mpv.exe`（及其 `d3dcompiler_43.dll`）
-放到 `build-artifacts/native-rebuild/wallpaper-runtime/`，或从已安装的 Lume 目录的 `wallpaper-runtime/` 复制。
+直接运行 `LuludeskShell.exe` 即可启动。壁纸播放还需要 mpv：把 `mpv.exe`（及其 `d3dcompiler_43.dll`）
+放到 `build-artifacts/native-rebuild/wallpaper-runtime/`，或从已安装的 Luludesk 目录的 `wallpaper-runtime/` 复制。
 
 ## 3. 测试
 

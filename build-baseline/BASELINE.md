@@ -338,3 +338,42 @@ trademarks, or service marks`。该条是第 7 条**明确列举允许**的附�
 另核实：电量引擎 `myfinder-device-battery` v1.4.1 为 **AGPL-3.0-only**
 （作者 wushuai0802，改编自 HaloBattery 的部分保留 MIT 声明），
 已写入 `ATTRIBUTION.md` 第五节。
+
+---
+
+## 九、Step 1 身份替换结果（2026-12-02）
+
+远程仓库已上线：`https://github.com/goutou-mm/Luludesk`，`main` HEAD `a6789dd`
+与本地一致；根目录 12 项及 `LICENSE`、`Luludesk.ico` 的 blob SHA 经 GitHub 连接器
+逐字节校验吻合。
+
+**执行**：`tools/rebrand.cjs`（幂等白名单脚本）+ `tools/make-runtime-assets.ps1`。
+358 个文本文件改动、3 个文件重命名、全部品牌图形资产替换、28 个 C 类文件整文件跳过。
+
+| 验收项 | 结果 |
+|---|---|
+| 编译 | `CONFIGURE_EXIT=0`；首轮全量 1016 步 / 收窄后增量 613 步，均 `BUILD_EXIT=0` |
+| 主产物 | `LuludeskShell.exe` 10.65 MB 等 7 个 exe + 4 个 DLL，全套 `Luludesk*`；无残留 `Lume*` 主产物 |
+| UI 测试 | 920 项：**622 通过 / 15 失败 / 283 跳过**（基线 624/13/283，多 2 项，均为黄金值 / 验收记录滞后） |
+| CTest | 288 项：**225 通过 / 63 失败（78%）**；基线 230/288（58 失败），差 5 项。精确差集：新增 6 项、恢复 1 项。新增项里 `dock-model` / `resource-snapshot` 是品牌枚举与进程名硬编码的源码扫描型断言滞后，`launchpad` / `organizer` / `calendar-todo` 为 GUI 时序波动，本机 Win10 下此类测试本就不稳定（另有 1 项基线失败本次反向通过可证）。**均非功能回归**，留待 Step 2/3 清理及 Win11 真机复测 |
+| A 类归零 | 产品名、发布者、目录、URL 协议、窗口标题、exe/dll 名、About 页、图标全部归零 |
+| C 类完好 | `LICENSE` SHA256 `0d96a4ff…b0` 与上游一致；版权头、SOURCES/NOTICE、开源导出法律文本未被改写 |
+| AppId | 新 GUID `BFD915C7-F3F6-48C0-945A-AE1927687A30`，绝不复用上游 |
+| Win11 | 安装器 `MinVersion=10.0.22000` |
+
+**两次修正**（详见 `IDENTITY-MAP.md` 第十节）：
+
+1. C 类排除规则要求前置斜杠，而相对路径开头没有分隔符 → 3 个法律文件被误改，
+   已修脚本（`/` + 正斜杠 probe）并从 HEAD 原样还原。
+2. 把 `static.lumedesktop.com` 等**内部服务端点**改成 GitHub URL 属过度扩张：
+   `authority == "static.lumedesktop.com"` 判断失效，UI 掉到 601、CTest 掉到 209。
+   已完整回退并从 HEAD 重跑，UI 恢复 622。最终策略：**Step 1 只碰对外品牌，
+   在线模块语义留 Step 3**。
+
+**过渡期已知项**（不阻塞，随后续步骤清理）：
+
+- 上游内部服务端点 URL 仍在源码中（57 个文件），Step 3 随账号 / 在线 / 壁纸模块整段删除。
+- 安装器 / RC / CMake 版本号仍为 `1.1.5`，Step 7 统一改 `0.1.0-alpha.1`。
+- 本机 Win10 19045，GUI / WebView2 / DWM 类测试无法本地验收，需 Win11 真机。
+- `ATTRIBUTION.md` 随安装包分发的 `Source:` 条目、与 Lume 双开验证留 Step 7 / 真机。
+

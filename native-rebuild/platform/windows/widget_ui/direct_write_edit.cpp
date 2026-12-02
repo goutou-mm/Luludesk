@@ -16,7 +16,7 @@
 
 namespace lume::platform::windows::direct_write_edit {
 namespace {
-constexpr wchar_t kProperty[] = L"Lume.DirectWriteEdit.State";
+constexpr wchar_t kProperty[] = L"Luludesk.DirectWriteEdit.State";
 enum class Kind { Edit, Label, Button };
 template<class T> struct Com {
     T* value=nullptr;

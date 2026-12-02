@@ -23,7 +23,7 @@ foreach ($bits in $bitsList) {
     $buildLog = Join-Path $output "minimize-host-build-$bits.log"
     $machine = if ($bits -eq '32') { 'x86' } else { 'x64' }
     $testing = if ($IncludeVerification) { 'ON' } else { 'OFF' }
-    $targets = if ($IncludeVerification) { 'LumeMinimizeHost lume-minimize-animation-runtime-test' } else { 'LumeMinimizeHost' }
+    $targets = if ($IncludeVerification) { 'LuludeskMinimizeHost lume-minimize-animation-runtime-test' } else { 'LuludeskMinimizeHost' }
     $commandLines = @(
         '@echo off',
         ('call "{0}" {1} >nul' -f $vcvars,$machine),
@@ -41,7 +41,7 @@ foreach ($bits in $bitsList) {
         Get-Content -LiteralPath $buildLog -Tail 50
         throw "Minimize animation $bits-bit build failed. Full log: $buildLog"
     }
-    foreach ($file in @("LumeMinimizeHost$bits.exe","LumeMinimizeHook$bits.dll")) {
+    foreach ($file in @("LuludeskMinimizeHost$bits.exe","LuludeskMinimizeHook$bits.dll")) {
         $built = Join-Path $build $file
         if (-not (Test-Path -LiteralPath $built -PathType Leaf)) { throw "Missing build output: $built" }
         Copy-Item -LiteralPath $built -Destination (Join-Path $output $file) -Force
@@ -52,5 +52,5 @@ foreach ($bits in $bitsList) {
     }
     Write-Host "Built minimize animation $bits-bit Host/Hook. Log: $buildLog"
 }
-Copy-Item -LiteralPath (Join-Path $source 'NOTICE.md') -Destination (Join-Path $output 'LumeMinimize.NOTICE.md') -Force
-Copy-Item -LiteralPath (Join-Path $source 'SOURCES.md') -Destination (Join-Path $output 'LumeMinimize.SOURCES.md') -Force
+Copy-Item -LiteralPath (Join-Path $source 'NOTICE.md') -Destination (Join-Path $output 'LuludeskMinimize.NOTICE.md') -Force
+Copy-Item -LiteralPath (Join-Path $source 'SOURCES.md') -Destination (Join-Path $output 'LuludeskMinimize.SOURCES.md') -Force

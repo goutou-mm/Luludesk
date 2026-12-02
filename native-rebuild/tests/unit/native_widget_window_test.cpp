@@ -729,7 +729,7 @@ int main(int argc,char** argv){
         std::cout<<"widget DPI awareness before="<<initialAwareness
             <<" after="<<GetAwarenessFromDpiAwarenessContext(GetThreadDpiAwarenessContext())<<'\n';
     if(argc==2&&std::string(argv[1])=="--compatible-fallback"){
-        Expect(!GetModuleHandleW(L"LumeGlass.dll"),"fallback probe starts without material DLL");
+        Expect(!GetModuleHandleW(L"LuludeskGlass.dll"),"fallback probe starts without material DLL");
         const auto previous=GetThreadDesktop(GetCurrentThreadId());
         const auto name=L"LumeFallbackTest-"+std::to_wstring(GetCurrentProcessId());
         const auto desktop=CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);
@@ -743,7 +743,7 @@ int main(int argc,char** argv){
             auto prefs=lume::widget::Defaults(limits);prefs.enabled=true;
             Expect(window.Configure(prefs)&&window.Start(),"real widget starts when capture backend is unavailable");
             for(int i=0;i<30;++i){MSG m{};while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){TranslateMessage(&m);DispatchMessageW(&m);}Sleep(5);}
-            Expect(window.MaterialState()==WidgetMaterialState::TransparentFallback&&!GetModuleHandleW(L"LumeGlass.dll"),"missing backend reports transparent fallback");
+            Expect(window.MaterialState()==WidgetMaterialState::TransparentFallback&&!GetModuleHandleW(L"LuludeskGlass.dll"),"missing backend reports transparent fallback");
             RECT size{};GetClientRect(window.Handle(),&size);BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
             info.bmiHeader.biWidth=size.right;info.bmiHeader.biHeight=-size.bottom;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;
             void* bits=nullptr;const auto dc=CreateCompatibleDC(nullptr);const auto dib=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);const auto old=SelectObject(dc,dib);
@@ -805,7 +805,7 @@ int main(int argc,char** argv){
     }
     Expect(argc==1,"Usage: lume-native-widget-window-test [--snap-dedup|--snap-handoff|--snap-release|--snap-system-release|--snap-dpi-anchor|--capture-presentation <directory>]");
     Expect(SnapRegression(false)==0&&SnapRegression(true)==0,"snap redraw and interaction handoff regressions");
-    HMODULE glass=LoadLibraryW(L"LumeGlass.dll");Expect(glass!=nullptr,"shared glass library");
+    HMODULE glass=LoadLibraryW(L"LuludeskGlass.dll");Expect(glass!=nullptr,"shared glass library");
     auto address=GetProcAddress(glass,"LumeMaterialStatistics");LumeMaterialStatisticsFn statistics=nullptr;
     std::memcpy(&statistics,&address,sizeof(statistics));Expect(statistics!=nullptr,"statistics export");
     const auto stats=[&]{LumeMaterialStatisticsData s{};s.size=sizeof(s);Expect(statistics(&s)!=0,"material statistics");return s;};

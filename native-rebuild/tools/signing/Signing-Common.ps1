@@ -102,9 +102,9 @@ function New-LumeCodeSigningContext {
 function Get-LumeOwnedSigningFiles {
     # Explicit ownership allowlist. Pinned mpv, Microsoft and taskbar dependencies
     # must retain their original bytes and are never selected recursively.
-    return @('LumeLauncher.exe', 'LumeShell.exe', 'LumeMusicHost.exe', 'LumeIconHost.exe', 'LumeGlass.dll',
-        'LumeMinimizeHost32.exe', 'LumeMinimizeHost64.exe', 'LumeMinimizeHook32.dll', 'LumeMinimizeHook64.dll',
-        'LumeSetupShutdown.exe', 'lume-mpv-stream.dll')
+    return @('LuludeskLauncher.exe', 'LuludeskShell.exe', 'LuludeskMusicHost.exe', 'LuludeskIconHost.exe', 'LuludeskGlass.dll',
+        'LuludeskMinimizeHost32.exe', 'LuludeskMinimizeHost64.exe', 'LuludeskMinimizeHook32.dll', 'LuludeskMinimizeHook64.dll',
+        'LuludeskSetupShutdown.exe', 'lume-mpv-stream.dll')
 }
 
 function Write-LumeSigningCMakeCache {
@@ -151,7 +151,7 @@ function Invoke-LumeCodeSignFile {
         $existing.SignerCertificate.Subject -ceq $Context.Subject -and $existing.TimeStamperCertificate
     if (-not $reused) {
         $arguments = @('sign', '/fd', 'SHA256', '/sha1', $Context.Thumbprint, '/s', 'My',
-            '/tr', $Context.TimestampUrl, '/td', 'SHA256', '/d', 'Lume')
+            '/tr', $Context.TimestampUrl, '/td', 'SHA256', '/d', 'Luludesk')
         if ($Context.CertificateStoreLocation -eq 'LocalMachine') { $arguments += '/sm' }
         $arguments += $resolved
         & $Context.SignToolPath @arguments | ForEach-Object { Write-Host $_ }

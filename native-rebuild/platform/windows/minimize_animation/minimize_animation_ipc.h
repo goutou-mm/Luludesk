@@ -20,7 +20,7 @@ constexpr unsigned NativeBits = 64;
 constexpr unsigned NativeBits = 32;
 #endif
 inline std::wstring ObjectName(unsigned bits, const wchar_t* suffix) {
-    return L"Local\\Lume.MinimizeAnimation.v1."+std::to_wstring(bits)+L"."+suffix;
+    return L"Local\\Luludesk.MinimizeAnimation.v1."+std::to_wstring(bits)+L"."+suffix;
 }
 // Cross-bitness wire format. No pointers, size_t, bool, or compiler STL types.
 // Single settings writer (Shell); readers use the Interlocked sequence.

@@ -4,11 +4,11 @@
 #include <vector>
 
 namespace lume::platform::windows {
-// Drags local files and folders out of Lume the way Explorer's desktop does:
+// Drags local files and folders out of Luludesk the way Explorer's desktop does:
 // the target program receives the shell's own data object (file list,
 // shortcuts, thumbnails). Call from the UI thread while the left button is
 // down; it returns when the drop finishes. Moving is not offered, so a drop
-// copies or links and the original stays where Lume refers to it. Missing
+// copies or links and the original stays where Luludesk refers to it. Missing
 // paths are skipped; returns the effect performed, or DROPEFFECT_NONE.
 DWORD DragPathsOut(HWND source, const std::vector<std::wstring>& paths);
 // Explicit tray handoff: the user may choose a normal Shell move as well.
@@ -26,9 +26,9 @@ DragOutResult DragPathsOutToDesktop(HWND source, const std::vector<std::wstring>
 // The screen point is over Explorer's desktop (its icon view or wallpaper
 // host), not over a program window or the taskbar.
 bool OverDesktop(POINT screen);
-// The screen point is over another program's window, or over a Lume window
+// The screen point is over another program's window, or over a Luludesk window
 // that takes dropped files: an icon organizer, the island while its file tray
-// is on, the 时光 widget (window_ids::FileDropProp). Lume's other desktop
+// is on, the 时光 widget (window_ids::FileDropProp). Luludesk's other desktop
 // surfaces (clock, Dock, widgets), the taskbar and the desktop itself do not count.
 bool OverProgram(POINT screen);
 }

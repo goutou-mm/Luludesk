@@ -4,7 +4,7 @@
 #include <string>
 #include <string_view>
 
-// Lume's own runtime log, kept so a user's diagnostic report carries what
+// Luludesk's own runtime log, kept so a user's diagnostic report carries what
 // happened before a problem instead of a description of it. One line per
 // event, local time and thread id first; never credentials, tokens or URLs
 // with query strings. Thread safe; every call is best effort and silent.
@@ -14,7 +14,7 @@ namespace lume::platform::windows::diag {
 void Initialize(const std::filesystem::path& directory);
 std::filesystem::path Directory();
 void Log(std::string_view module, std::string_view message);
-// Writes a minidump of LumeShell on an unhandled exception, std::terminate,
+// Writes a minidump of LuludeskShell on an unhandled exception, std::terminate,
 // a pure virtual call or an invalid CRT parameter (newest three, each at most
 // 16 MiB, retained; larger dumps discarded) and logs
 // the exception code and address.

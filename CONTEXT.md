@@ -13,7 +13,11 @@ clone 本仓库后按下面顺序读，就能直接接着改，不用把背景�
   **改名是分发前提，不是可选项**
 - 合规文件：`LICENSE`（原样）、`ATTRIBUTION.md`（**必读第 4 节**）、`THIRD-PARTY.md`
 - 当前阶段：两个上游项目的固定版本已拉取、编译、测试完基线；
-  正在做 **Step 1 身份替换**，施工图见 `build-baseline/IDENTITY-MAP.md`
+  **Step 1 身份替换已完成**（2026-12-02：A 类对外品牌归零、C 类法律记录完好、
+  新 AppId GUID、全套品牌图标、About 页法律声明、全量 + 增量编译均 `BUILD_EXIT=0`、
+  产物全部 `Luludesk*`、UI 测试 622/920 通过）。远程 `main` 与本地一致。
+  施工脚本 `tools/rebrand.cjs` 幂等可复跑；**内部在线端点域名未改，留 Step 3 整段删**。
+  下一步是 **Step 2 删壁纸模块**，施工图与实测结果见 `build-baseline/IDENTITY-MAP.md`。
 
 ---
 

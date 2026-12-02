@@ -9,7 +9,7 @@ constexpr LONG Capacity = 512;
 constexpr LONG CollectionWindow = 3, CollectionProgram = 4;
 constexpr LONG RunningArea = 1; // Slot.reserved in the animation table.
 inline UINT ActivatedMessage() {
-    static const UINT message = RegisterWindowMessageW(L"Lume.Dock.Activated.v1");
+    static const UINT message = RegisterWindowMessageW(L"Luludesk.Dock.Activated.v1");
     return message;
 }
 struct Targets {
@@ -25,7 +25,7 @@ inline std::wstring Mapping(HMONITOR monitor, DWORD owner) {
     MONITORINFOEXW info{};
     info.cbSize = sizeof(info);
     if (!GetMonitorInfoW(monitor, &info)) return {};
-    return L"Local\\Lume.Dock.Genie.v2." + std::to_wstring(owner) + L"." +
+    return L"Local\\Luludesk.Dock.Genie.v2." + std::to_wstring(owner) + L"." +
            std::to_wstring(dock_slots::ProgramKey(info.szDevice));
 }
 class Publisher {

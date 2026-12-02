@@ -219,7 +219,7 @@ public:
         std::error_code error;
         if (!directory_.empty()) {
             std::filesystem::remove(directory_ / L"installer.part", error);
-            std::filesystem::remove(directory_ / L"LumeSetup.exe", error);
+            std::filesystem::remove(directory_ / L"LuludeskSetup.exe", error);
             std::filesystem::remove(directory_, error);
         }
     }
@@ -302,7 +302,7 @@ public:
             if (received != release.installer.size || hash.Finish() != expected) return {{}, "update-checksum"};
             if (!FlushFileBuffers(file.value)) return {{}, "update-cache"};
             file.Close();
-            prepared_ = directory_ / L"LumeSetup.exe";
+            prepared_ = directory_ / L"LuludeskSetup.exe";
             if (!MoveFileExW(partial.c_str(), prepared_.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
                 return {{}, "update-cache"};
             return {prepared_.wstring(), {}};
@@ -317,7 +317,7 @@ public:
         // Deny writes/deletes until ShellExecute has accepted this exact verified file.
         file.value = CreateFileW(prepared_.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (file.value == INVALID_HANDLE_VALUE || !CheckFile(file.value, release)) return "update-checksum";
-        const std::wstring arguments = L"/SILENT /NORESTART /LUMEUPDATE=1 /DIR=\"" + installDirectory + L"\"";
+        const std::wstring arguments = L"/SILENT /NORESTART /LULUDESKUPDATE=1 /DIR=\"" + installDirectory + L"\"";
         const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
         SHELLEXECUTEINFOW info{}; info.cbSize = sizeof(info); info.fMask = SEE_MASK_NOCLOSEPROCESS;
         info.lpVerb = L"open"; info.lpFile = update.path.c_str(); info.lpParameters = arguments.c_str();

@@ -5,7 +5,7 @@
 #include <iostream>
 
 // The island's liquid and frosted glass must actually appear: a visible
-// LumeGlass surface directly below the island, covering the capsule.
+// LuludeskGlass surface directly below the island, covering the capsule.
 using namespace lume;
 using platform::windows::IslandDisplay;
 using platform::windows::IslandMaterial;

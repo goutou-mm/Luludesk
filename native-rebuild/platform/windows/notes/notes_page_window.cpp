@@ -44,7 +44,7 @@ std::filesystem::path ProfileDirectory() {
     PWSTR local = nullptr;
     if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &local)))
         return {};
-    const auto path = std::filesystem::path(local) / L"Lume" / L"WebView2";
+    const auto path = std::filesystem::path(local) / L"Luludesk" / L"WebView2";
     CoTaskMemFree(local);
     return path;
 }
@@ -216,7 +216,7 @@ struct NotesPageWindow::State : std::enable_shared_from_this<State> {
             settings->put_AreDefaultScriptDialogsEnabled(FALSE);
             settings->put_IsStatusBarEnabled(FALSE);
         }
-        // The page foreground reveals the shared native LumeGlass surface.
+        // The page foreground reveals the shared native LuludeskGlass surface.
         ComPtr<ICoreWebView2Controller2> colored;
         transparentView = SUCCEEDED(controller->QueryInterface(InterfaceId(kController2Id), reinterpret_cast<void **>(colored.Put()))) &&
                           SUCCEEDED(colored->put_DefaultBackgroundColor(COREWEBVIEW2_COLOR{0, 0, 0, 0}));
@@ -287,7 +287,7 @@ struct NotesPageWindow::State : std::enable_shared_from_this<State> {
     }
     void Fail() {
         if (hwnd && !closing)
-            MessageBoxW(hwnd, L"便签页面无法加载，请检查 WebView2 Runtime 与安装包内的界面资源。", L"Lume 便签",
+            MessageBoxW(hwnd, L"便签页面无法加载，请检查 WebView2 Runtime 与安装包内的界面资源。", L"Luludesk 便签",
                         MB_OK | MB_ICONWARNING);
         if (hwnd)
             DestroyWindow(hwnd);
@@ -475,7 +475,7 @@ struct NotesPageWindow::State : std::enable_shared_from_this<State> {
             return 0;
         }
         case WM_ERASEBKGND: {
-            // Alpha-zero black lets the transparent WebView reveal LumeGlass.
+            // Alpha-zero black lets the transparent WebView reveal LuludeskGlass.
             RECT client{};
             GetClientRect(hwnd, &client);
             FillRect(reinterpret_cast<HDC>(wparam), &client, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
@@ -577,7 +577,7 @@ bool NotesPageWindow::Open(HINSTANCE instance, MessageHandler onMessage, std::fu
     const int width = std::min(MulDiv(state->Compact() ? preferences.width : 1100, static_cast<int>(dpiX), 96), static_cast<int>(area.right - area.left));
     const int height = std::min(MulDiv(state->Compact() ? preferences.height : 720, static_cast<int>(dpiX), 96), static_cast<int>(area.bottom - area.top));
     const bool placed = state->Compact() && preferences.placed;
-    const HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"Lume 便签", WS_POPUP,
+    const HWND hwnd = CreateWindowExW(WS_EX_TOOLWINDOW, wc.lpszClassName, L"Luludesk 便签", WS_POPUP,
                                       placed ? std::clamp(preferences.x, static_cast<int>(area.left), static_cast<int>(area.right) - width) : area.left + (area.right - area.left - width) / 2,
                                       placed ? std::clamp(preferences.y, static_cast<int>(area.top), static_cast<int>(area.bottom) - height) : area.top + (area.bottom - area.top - height) / 2, width, height, nullptr, nullptr,
                                       instance, state.get());
@@ -594,7 +594,7 @@ bool NotesPageWindow::Open(HINSTANCE instance, MessageHandler onMessage, std::fu
     const bool frameReady = SUCCEEDED(DwmExtendFrameIntoClientArea(hwnd, &margins));
     // An empty blur region opts the redirected client into alpha composition,
     // even when Windows' transparency effects are disabled. The empty region
-    // adds no DWM blur: LumeGlass provides the same frosted pixels as widgets.
+    // adds no DWM blur: LuludeskGlass provides the same frosted pixels as widgets.
     const HRGN alphaRegion = CreateRectRgn(0, 0, -1, -1);
     DWM_BLURBEHIND alpha{};
     alpha.dwFlags = DWM_BB_ENABLE | DWM_BB_BLURREGION;

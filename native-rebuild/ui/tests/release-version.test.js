@@ -21,15 +21,15 @@ test('Windows numeric and display resource versions match the new release', () =
 });
 
 test('installer and package outputs cannot overwrite the accepted old installer', () => {
-  const installer = read('packaging/LumeSetup.iss');
+  const installer = read('packaging/LuludeskSetup.iss');
   assert.equal(installer.match(/^AppVersion=([\d.]+)/m)?.[1], version);
   assert.equal(installer.match(/^VersionInfoVersion=([\d.]+)/m)?.[1], version);
   assert.equal(installer.match(/^VersionInfoProductVersion=([\d.]+)/m)?.[1], version);
-  assert.ok(installer.includes(`"LumeSetup-${version}"`));
+  assert.ok(installer.includes(`"LuludeskSetup-${version}"`));
   const script = read('tests/scripts/package-original-pages.ps1');
-  assert.ok(script.includes(`$outputName = 'LumeSetup-${version}.exe'`));
-  assert.ok(script.includes(`previous-LumeSetup-${version}.exe`));
-  assert.doesNotMatch(script, /LumeSetup-1\.0\.2\.1/);
+  assert.ok(script.includes(`$outputName = 'LuludeskSetup-${version}.exe'`));
+  assert.ok(script.includes(`previous-LuludeskSetup-${version}.exe`));
+  assert.doesNotMatch(script, /LuludeskSetup-1\.0\.2\.1/);
 });
 
 test('settings, preview and HTTP client identities use the new release', () => {
@@ -47,7 +47,7 @@ test('settings, preview and HTTP client identities use the new release', () => {
     assert.doesNotMatch(source, /1\.0\.2\.1/, relative);
   }
   const acceptanceTitle = read('packaging/AcceptanceNotes-seven-features.txt').split(/\r?\n/, 1)[0];
-  assert.ok(acceptanceTitle.startsWith(`Lume ${version} - `));
+  assert.ok(acceptanceTitle.startsWith(`Luludesk ${version} - `));
 });
 
 test('protected playback audit stays inside the new workspace', () => {

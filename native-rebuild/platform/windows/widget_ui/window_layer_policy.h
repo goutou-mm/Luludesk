@@ -206,9 +206,9 @@ inline void HideCompanions(HWND owner) {
         return TRUE;
     }, reinterpret_cast<LPARAM>(owner));
 }
-inline UINT RestackMessage() { static const UINT value = RegisterWindowMessageW(L"Lume.DesktopLevel.v1"); return value; }
-inline UINT PolicyMessage() { static const UINT value = RegisterWindowMessageW(L"Lume.DisplayPolicy.v1"); return value; }
-inline UINT ContentVisibilityMessage() { static const UINT value = RegisterWindowMessageW(L"Lume.ContentVisibility.v1"); return value; }
+inline UINT RestackMessage() { static const UINT value = RegisterWindowMessageW(L"Luludesk.DesktopLevel.v1"); return value; }
+inline UINT PolicyMessage() { static const UINT value = RegisterWindowMessageW(L"Luludesk.DisplayPolicy.v1"); return value; }
+inline UINT ContentVisibilityMessage() { static const UINT value = RegisterWindowMessageW(L"Luludesk.ContentVisibility.v1"); return value; }
 inline bool ContentOccluded(HWND window) {
     if (!enabled || !context.foreignForeground || IsRectEmpty(&context.foregroundBounds)) return false;
     const auto found = windows.find(window);

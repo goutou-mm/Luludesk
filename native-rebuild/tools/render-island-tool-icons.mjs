@@ -15,4 +15,4 @@ for(const name of ['tool-clipboard','tool-files']){
   await sharp(input).ensureAlpha().linear([1,1,1,.48],[0,0,0,0]).png()
     .toFile(path.join(assets,name+'-inactive.png'));
 }
-console.log('Rendered the tightly framed Lume mark, two transparent tool icons and their inactive variants.');
+console.log('Rendered the tightly framed Luludesk mark, two transparent tool icons and their inactive variants.');

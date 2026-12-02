@@ -606,9 +606,9 @@
     "react-i18next and src/i18n/config resolve to a key-returning translator; on-stage text uses the reference stage labels.",
     "stores/useVisualizerSettingsStore is replaced by the upstream default settings (smart beat off); the Folia settings registry is not bundled.",
     "services/temperaLayerImages is replaced by an empty image pool (Folia stores user canvas images in IndexedDB).",
-    "services/analysis/drumHits is replaced by a module reporting no drum hits (Lume has no separated drum stem); Pendolo beat effects use the smart beat path or stay idle.",
+    "services/analysis/drumHits is replaced by a module reporting no drum hits (Luludesk has no separated drum stem); Pendolo beat effects use the smart beat path or stay idle.",
     "parserCore is reduced to INTERLUDE_FULL_TEXT, buildTimedWords (exact AST declarations) and isInterludeLine; line-timed words are marked estimated-from-line.",
-    "The lyric theme is the upstream DEFAULT_THEME (secondary colour kept) with Lume lyric colour as primary and accent, karaoke colour, font family and animation intensity preferences, using the reference bundle mapping.",
+    "The lyric theme is the upstream DEFAULT_THEME (secondary colour kept) with Luludesk lyric colour as primary and accent, karaoke colour, font family and animation intensity preferences, using the reference bundle mapping.",
     "Vite import.meta.glob for Cappella avatars and emoji is expanded at build time into static imports of the same files."
   ],
   "modeBytes": {

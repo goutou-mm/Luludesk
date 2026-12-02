@@ -265,7 +265,7 @@ void LayoutAndTimeout(HINSTANCE instance) {
     Pump(100); Check(!timed.HasVisible() && !timed.Handle(), "timeout destroys window and lease");
 }
 void Material(HINSTANCE instance, bool fixture) {
-    HMODULE dll = fixture ? LoadLibraryW(L"LumeGlass.dll") : nullptr;
+    HMODULE dll = fixture ? LoadLibraryW(L"LuludeskGlass.dll") : nullptr;
     using Change = int (__cdecl*)(HWND, int);
     using Frosted = int (__cdecl*)(HWND);
     const auto change = fixture ? Resolve<Change>(dll, "LumeUpdateTestStatus") : nullptr;
@@ -335,7 +335,7 @@ std::vector<std::uint32_t> Capture(HWND window, const std::string& path) {
     return pixels;
 }
 void Visual(HINSTANCE instance, const std::string& output) {
-    const auto library = LoadLibraryW(L"LumeGlass.dll");
+    const auto library = LoadLibraryW(L"LuludeskGlass.dll");
     Check(library != nullptr, "real material DLL is staged next to the isolated exe");
     const auto stats = Resolve<LumeMaterialStatisticsFn>(library, "LumeMaterialStatistics");
     MONITORINFO monitor{}; monitor.cbSize = sizeof(monitor);

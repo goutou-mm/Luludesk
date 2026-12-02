@@ -127,7 +127,7 @@ int main(int argc,char**argv) {
     RECT bounds{};GetWindowRect(owner,&bounds);Utc time;lume::calendar::Preferences prefs;
     CalendarTodoEditor editor;auto seed=Add({"isolated-material-no-storage",1});seed.patch.title=u8"原生输入 · 玻璃日程";
     auto save=[](const lume::todo::Command&){lume::todo::CommandResult result;result.ok=true;return result;};
-    HMODULE module=fallback?nullptr:LoadLibraryW(L"LumeGlass.dll");
+    HMODULE module=fallback?nullptr:LoadLibraryW(L"LuludeskGlass.dll");
     const auto stats=module?Resolve<LumeMaterialStatisticsFn>(module,"LumeMaterialStatistics"):nullptr;
     Expect(fallback||stats,"material statistics available");
     LumeMaterialStatisticsData status{};status.size=sizeof(status);

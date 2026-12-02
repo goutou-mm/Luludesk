@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const { requestCancelled } = require('./request-context.cjs');
 
-// Translate Lume's small public contract while keeping Folia songs, keys and routing metadata private.
+// Translate Luludesk's small public contract while keeping Folia songs, keys and routing metadata private.
 const PROVIDERS = new Set(['netease', 'qq', 'kugou', 'qishui']);
 const ACTIONS = new Set(['home', 'explore', 'playlist', 'search', 'favorites', 'recent', 'likes',
     'like', 'createPlaylist', 'addToPlaylist', 'resolve', 'lyrics']);

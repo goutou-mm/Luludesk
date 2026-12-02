@@ -262,7 +262,7 @@ try {
     const noAvatar=snapshot(1,{profile:{...profile,avatarUrl:''}});
     avatarAccount.handleMessage(noAvatar);avatarTitlebar.updateAccount(noAvatar);
     const fallback=find('[data-lume-avatar-fallback]');
-    assert.equal(fallback.innerHTML,logoTemplate.innerHTML,'顶部默认头像复用用户设置中的 Lume 图标');
+    assert.equal(fallback.innerHTML,logoTemplate.innerHTML,'顶部默认头像复用用户设置中的 Luludesk 图标');
     assert.equal(fallback.innerHTML,find('[data-account-avatar-fallback]').innerHTML);
     assert.equal(fallback.hidden,false);
     avatarAccount.handleMessage(snapshot(2));avatarTitlebar.updateAccount(snapshot(2));
@@ -271,7 +271,7 @@ try {
     customAvatar.dispatchEvent(new Event('error'));
     assert.equal(customAvatar.hidden,true);
     assert.equal(customAvatar.hasAttribute('src'),false);
-    assert.equal(fallback.hidden,false,'头像解码失败后显示本地 Lume 图标');
+    assert.equal(fallback.hidden,false,'头像解码失败后显示本地 Luludesk 图标');
     assert.equal(fallback.innerHTML,logoTemplate.innerHTML);
     avatarTitlebar.updateAccount(snapshot(3));
     assert.equal(customAvatar.hidden,true,'相同失败头像不能随快照反复加载');

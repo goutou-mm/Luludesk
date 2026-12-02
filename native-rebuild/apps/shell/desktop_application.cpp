@@ -734,7 +734,7 @@ struct DesktopApplication::State {
         value.create=[this]{CreateMusicDesktop();};
         return value;
     }
-    // The session number of another program's music in a music widget; Lume's
+    // The session number of another program's music in a music widget; Luludesk's
     // own sessions count up from one.
     static constexpr std::uint64_t kExternalMusicSession=0xFFFFFFFFFFFFFF00ull;
     bool MusicWidgetOnDesktop()const{
@@ -743,7 +743,7 @@ struct DesktopApplication::State {
         return false;
     }
     // What another player is playing, as the music widget's snapshot; nothing
-    // while Lume has a track of its own or no other player is active.
+    // while Luludesk has a track of its own or no other player is active.
     std::optional<music::MusicSnapshot> ExternalMusic(const music::MusicSnapshot& own){
         if(own.current||options.verification||!MusicWidgetOnDesktop())return std::nullopt;
         const auto media=systemMedia.Snapshot();
@@ -764,7 +764,7 @@ struct DesktopApplication::State {
         for(auto& extra:musicDesktopExtras)if(extra&&extra->Enabled())extra->Update(shown,other.has_value());
     }
     // Once a second: another player's track, position and state are only
-    // learnt by asking. Lume's own playback arrives through DrainPendingWork.
+    // learnt by asking. Luludesk's own playback arrives through DrainPendingWork.
     inline static State* externalMusicOwner=nullptr;
     static void CALLBACK ExternalMusicTick(HWND,UINT,UINT_PTR,DWORD){
         auto* self=externalMusicOwner;
@@ -1058,7 +1058,7 @@ struct DesktopApplication::State {
         if(signature.empty()||!diagnosticTray||options.verification||exiting)return;
         std::string titles;
         for(const auto& check:checks)if(check.status==CheckStatus::Problem)titles+=(titles.empty()?"":"、")+check.title;
-        diagnosticTray->ShowNotice(L"Lume 自检发现问题",Wide("“"+titles+"”可能无法正常工作。点击查看原因和解决办法。"));
+        diagnosticTray->ShowNotice(L"Luludesk 自检发现问题",Wide("“"+titles+"”可能无法正常工作。点击查看原因和解决办法。"));
     }
     void DrainReport() {
         const auto result=diagnosticJobs.Drain();
@@ -1529,7 +1529,7 @@ int RunDesktopApplication(HINSTANCE instance){
     if(const auto dataRoot=lume::platform::windows::GetUserDataRootPath();!dataRoot.empty())
         lume::platform::windows::diag::Initialize(std::filesystem::u8path(dataRoot)/L"Diagnostics");
     lume::platform::windows::diag::InstallCrashHandler();
-    lume::platform::windows::diag::Log("app",std::string("Lume ")+lume::application_settings::CurrentVersion+" started"+
+    lume::platform::windows::diag::Log("app",std::string("Luludesk ")+lume::application_settings::CurrentVersion+" started"+
         (launch.kind==lume::platform::windows::ShellLaunchKind::TrayOnly?" at sign-in (tray only)":"")+", pid "+std::to_string(GetCurrentProcessId()));
     // The environment once per run, off the startup path.
     std::thread([]{
@@ -1588,7 +1588,7 @@ int RunDesktopApplication(HINSTANCE instance){
         executable.resize(executableLength);
         options.taskbarPaths.payloadRoot=std::filesystem::path(executable).parent_path()/L"taskbar-runtime";
         options.wallpaperOptions.executable=(std::filesystem::path(executable).parent_path()/L"wallpaper-runtime"/L"mpv.exe").wstring();
-        options.music.executable=(std::filesystem::path(executable).parent_path()/L"LumeMusicHost.exe").wstring();
+        options.music.executable=(std::filesystem::path(executable).parent_path()/L"LuludeskMusicHost.exe").wstring();
     }
     // 音符律动 melody analysis: whole-song decode and analysis on the session worker.
     options.music.analyzeScore=[](const std::string& source,const std::function<bool()>& cancelled){

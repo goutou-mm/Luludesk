@@ -1,6 +1,6 @@
 # Shared native widget material
 
-`WidgetMaterialRuntime` is a per-window lease on `LumeGlass.dll`. It loads the DLL
+`WidgetMaterialRuntime` is a per-window lease on `LuludeskGlass.dll`. It loads the DLL
 from the executable directory on Attach, updates the material and overlay geometry,
 joins the render worker on Detach, and unloads its DLL reference. The DLL shares a
 D3D11 device and per-HWND Windows Graphics Capture sessions between leases. Removing
@@ -33,8 +33,8 @@ Tools and Windows SDK C++/WinRT. The boundary is the versioned POD C ABI in
 Run `build-material.ps1 -OutputDirectory <absolute-output-directory>` with
 PowerShell. Build-time tools are discovered with vswhere; the build does not
 download dependencies. Add `widget_material_runtime.cpp` to the application
-library that owns native widgets. Stage **LumeGlass.dll and LumeGlass.NOTICE**
-beside LumeShell.exe; do not stage the `.obj`, `.exp`, or MSVC import `.lib`.
+library that owns native widgets. Stage **LuludeskGlass.dll and LuludeskGlass.NOTICE**
+beside LuludeskShell.exe; do not stage the `.obj`, `.exp`, or MSVC import `.lib`.
 
 `compile-material-shaders.cpp` compiles the liquid/frosted and scene blit/clear
 shaders during the build with the original `D3DCOMPILE_OPTIMIZATION_LEVEL3` flags.
@@ -154,7 +154,7 @@ it has no real texture output and must not be treated as material readiness.
 
 ## Source and license
 
-Adapted from the read-only original Lume 1.0.1 native renderer at
+Adapted from the read-only original Luludesk 1.0.1 native renderer at
 `src/lume-electron-shell/native/liquid-glass-window.cc`. N-API entrypoints were
 removed and replaced by Attach/Update/Detach/Inspect/Statistics C functions. The
 surface window class uses the DLL module identity and is unregistered on final
@@ -163,7 +163,7 @@ the swap-chain latency handle now has exception-safe lifetime. `glass-capture.h`
 `glass-interaction.h`, `desktop-window.h`, and `materials/*.h` retain the original
 native implementation. Original file hashes are in `SOURCE-SHA256.txt`.
 
-The original complete material notices are preserved in `LumeGlass.NOTICE`,
+The original complete material notices are preserved in `LuludeskGlass.NOTICE`,
 including ybouane/liquidglass, iyinchao/liquid-glass-studio (MIT), and
 Kyant0/AndroidLiquidGlass (Apache-2.0) attributions and license text. The notice must
 accompany distributed binaries.

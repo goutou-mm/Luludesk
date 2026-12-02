@@ -21,7 +21,7 @@ inline std::array<std::atomic<float>,Scopes>& Stored() {
 }
 // Sent to every window of the thread that changed a radius: repaint with it.
 inline UINT Message() {
-    static const UINT message=RegisterWindowMessageW(L"Lume.WidgetCorner.v1");
+    static const UINT message=RegisterWindowMessageW(L"Luludesk.WidgetCorner.v1");
     return message;
 }
 // natural: the radius at 100% size when nothing was chosen. scale: the

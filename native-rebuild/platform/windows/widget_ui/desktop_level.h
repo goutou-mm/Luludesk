@@ -10,7 +10,7 @@ namespace lume::platform::windows::desktop_level {
 // 0x052C WorkerW split on Win10/early Win11, or an Explorer restart. Widgets
 // restack themselves when they receive Message().
 inline UINT Message() {
-    static const UINT message = RegisterWindowMessageW(L"Lume.DesktopLevel.v1");
+    static const UINT message = RegisterWindowMessageW(L"Luludesk.DesktopLevel.v1");
     return message;
 }
 // Explorer's control-message sink. Folder windows and file dialogs parent
@@ -59,11 +59,11 @@ inline HWND SurfaceOwner(HWND window) {
     if (const auto owner = GetPropW(window, lume::window_ids::GlassSurfaceOwnerProp)) return reinterpret_cast<HWND>(owner);
     return reinterpret_cast<HWND>(GetPropW(window, lume::window_ids::DesktopCompanionOwnerProp));
 }
-// Lume's desktop layer: its widgets, their glass surfaces and display
+// Luludesk's desktop layer: its widgets, their glass surfaces and display
 // windows, which sit right below each owner. Hidden windows do not separate the layer.
 inline bool InDesktopLayer(HWND window) {
     if (!IsWindowVisible(window)) return true;
-    // Another Lume process counts too: taken for applications, two instances
+    // Another Luludesk process counts too: taken for applications, two instances
     // would keep pushing their widgets below each other.
     if (IsDesktopWidget(window)) return true;
     const HWND owner = SurfaceOwner(window);
@@ -105,7 +105,7 @@ inline bool BandViolated(HWND window, HWND host) {
         if (IsWindowVisible(above) && !SameFamily(window, above) && BandOf(above) > band) return true;
     return false;
 }
-// An application window (Lume's manager included) lies over part of `window`.
+// An application window (Luludesk's manager included) lies over part of `window`.
 inline bool CoveredByApplication(HWND window) {
     RECT bounds{};
     if (!GetWindowRect(window, &bounds)) return false;
@@ -275,7 +275,7 @@ inline void Select(HWND window) {
     selectedWidget = window;
     Place(window, false, true);
 }
-// A click on a Lume desktop surface that is not a widget (the Dock): a widget
+// A click on a Luludesk desktop surface that is not a widget (the Dock): a widget
 // lifted over an application returns to the desktop layer.
 inline void Deselect() {
     if (!selectedWidget) return;
@@ -309,7 +309,7 @@ public:
         if (!Owned()) {
             Reset();
             window_ = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC",
-                L"Lume desktop placement anchor", WS_POPUP | WS_DISABLED,
+                L"Luludesk desktop placement anchor", WS_POPUP | WS_DISABLED,
                 0, 0, 0, 0, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
         }
         // Show Desktop (Win+D) raises Explorer to the top of the normal band,
@@ -385,7 +385,7 @@ inline void Place(HWND window, bool show, bool raise) {
     if (DesktopForeground(host) && Above(host, ceiling)) ceiling = nullptr;
     if (!host) { RequestPlacement(window, HWND_BOTTOM, flags, nullptr); KeepOwnedGlassBelow(window); return; }
     if (AtBottom(window)) {
-        // Right below the lowest of Lume's other desktop windows (Dock, widgets,
+        // Right below the lowest of Luludesk's other desktop windows (Dock, widgets,
         // their glass), found walking up from the host. Inserting after one of
         // our own windows cannot be refused; inserting after a foreign window
         // above the host (a wallpaper or overlay) can be, and the usual

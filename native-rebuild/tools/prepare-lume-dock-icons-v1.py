@@ -49,7 +49,7 @@ manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\
 font = lambda size: ImageFont.truetype("C:/Windows/Fonts/msyh.ttc", size)
 preview = Image.new("RGB", (1120, 700), "#101114")
 draw = ImageDraw.Draw(preview)
-draw.text((36, 24), "Lume · 启动台与控制中心图标", font=font(26), fill="#EEF2F8")
+draw.text((36, 24), "Luludesk · 启动台与控制中心图标", font=font(26), fill="#EEF2F8")
 draw.text((36, 69), "圆润柔和面形 · 沿用蓝灰配色和左上高光 · 透明 PNG", font=font(16), fill="#91A0B2")
 draw.text((36, 124), "现有图标参考", font=font(16), fill="#91A0B2")
 for index, (name, label) in enumerate((("settings", "设置"), ("clock", "时钟"), ("quick-launch", "快捷启动"))):

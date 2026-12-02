@@ -337,7 +337,7 @@ void Run() {
         }
         return calendar.MaterialState() == WidgetMaterialState::Ready &&
                Surface(calendar.Handle()) && IsWindowVisible(Surface(calendar.Handle()));
-    }, 10000), "real LumeGlass surfaces become ready and visible");
+    }, 10000), "real LuludeskGlass surfaces become ready and visible");
 
     FixtureWindow manager{CreateWindowExW(WS_EX_APPWINDOW, L"LumeOriginalPageWindow",
         L"Isolated manager", WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX | WS_VISIBLE,

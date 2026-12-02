@@ -5,7 +5,7 @@
 #error OutputDir must be supplied by package-original-pages.ps1
 #endif
 #ifndef OutputBaseFilename
-#define OutputBaseFilename "LumeSetup-1.1.5"
+#define OutputBaseFilename "LuludeskSetup-1.1.5"
 #endif
 #ifndef IconFile
 #error IconFile must be supplied by package-original-pages.ps1
@@ -19,7 +19,7 @@
 #ifndef UiIntegrityChecksFile
 #error UiIntegrityChecksFile must be supplied by package-original-pages.ps1
 #endif
-#if FileExists(SourceDir + "\notification-identity\Lume.NotificationIdentity.msix")
+#if FileExists(SourceDir + "\notification-identity\Luludesk.NotificationIdentity.msix")
   #ifndef NotificationIdentityPackageSha256
     #error Signed notification identity must have its packaging-verified hash
   #endif
@@ -36,23 +36,23 @@ SignedUninstaller=yes
 SignedUninstallerDir={#SignedUninstallerDirectory}
 SignToolRetryCount=1
 #endif
-AppId={{8B29B016-65A4-4F35-8F0A-F6D7B9C10101}
-AppName=Lume
+AppId={{BFD915C7-F3F6-48C0-945A-AE1927687A30}
+AppName=Luludesk
 AppVersion=1.1.5
-AppPublisher=Lume
-AppPublisherURL=https://lumedesktop.com/
-AppSupportURL=https://lumedesktop.com/
-AppUpdatesURL=https://lumedesktop.com/
-DefaultDirName=D:\lume
+AppPublisher=Luludesk
+AppPublisherURL=https://github.com/goutou-mm/Luludesk
+AppSupportURL=https://github.com/goutou-mm/Luludesk
+AppUpdatesURL=https://github.com/goutou-mm/Luludesk
+DefaultDirName=D:\Luludesk
 UsePreviousAppDir=yes
 UsePreviousTasks=yes
 UninstallLogMode=overwrite
-DefaultGroupName=Lume
+DefaultGroupName=Luludesk
 DisableProgramGroupPage=yes
 OutputDir={#OutputDir}
 OutputBaseFilename={#OutputBaseFilename}
 SetupIconFile={#IconFile}
-UninstallDisplayIcon={app}\LumeShell.exe
+UninstallDisplayIcon={app}\LuludeskShell.exe
 Compression=lzma2/ultra64
 SolidCompression=yes
 #ifdef LumeParallelCompression
@@ -66,6 +66,8 @@ LZMAUseSeparateProcess=yes
 #endif
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
+; Luludesk targets Windows 11 only (21H2 / build 22000 minimum).
+MinVersion=10.0.22000
 PrivilegesRequired=admin
 ChangesAssociations=yes
 DisableDirPage=no
@@ -75,16 +77,16 @@ RestartApplications=no
 LanguageDetectionMethod=uilanguage
 ShowLanguageDialog=yes
 VersionInfoVersion=1.1.5
-VersionInfoCompany=Lume
-VersionInfoDescription=Lume Setup
-VersionInfoProductName=Lume
+VersionInfoCompany=Luludesk
+VersionInfoDescription=Luludesk Setup
+VersionInfoProductName=Luludesk
 VersionInfoProductVersion=1.1.5
 
 [Languages]
 Name: "chinesesimp"; MessagesFile: "{#SourcePath}\installer-languages\ChineseSimplified.isl"
 
 [Dirs]
-; Downloaded wallpapers live beside the program. Lume runs as the signed-in user,
+; Downloaded wallpapers live beside the program. Luludesk runs as the signed-in user,
 ; so that user must be able to write here; uninstalling keeps the library.
 Name: "{app}\Wallpapers"; Permissions: users-modify; Flags: uninsneveruninstall
 ; Account, to-dos, music library and settings live here by default. Same rule:
@@ -92,10 +94,10 @@ Name: "{app}\Wallpapers"; Permissions: users-modify; Flags: uninsneveruninstall
 Name: "{app}\Data"; Permissions: users-modify; Flags: uninsneveruninstall
 
 [Files]
-Source: "{#ShutdownHelperFile}"; DestDir: "{tmp}"; DestName: "LumeSetupShutdown.exe"; Flags: dontcopy
+Source: "{#ShutdownHelperFile}"; DestDir: "{tmp}"; DestName: "LuludeskSetupShutdown.exe"; Flags: dontcopy
 Source: "{#WebView2RuntimeInstallerFile}"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebView2Setup.exe"; Flags: dontcopy
-Source: "{#SourceDir}\LumeLauncher.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\LumeShell.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LuludeskLauncher.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LuludeskShell.exe"; DestDir: "{app}"; Flags: ignoreversion
 #if DirExists(SourceDir + "\notification-identity")
 ; A signed identity is registered for the original user before launch.
 Source: "{#SourceDir}\notification-identity\*"; DestDir: "{app}\notification-identity"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -106,22 +108,22 @@ Source: "{#SourceDir}\Assets\Square44x44Logo.png"; DestDir: "{app}\Assets"; Flag
 Source: "{#SourceDir}\Assets\Square150x150Logo.png"; DestDir: "{app}\Assets"; Flags: ignoreversion
 Source: "{#SourceDir}\Assets\StoreLogo.png"; DestDir: "{app}\Assets"; Flags: ignoreversion
 #endif
-#if FileExists(SourceDir + "\LumeGlass.dll")
-Source: "{#SourceDir}\LumeGlass.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\LumeGlass.NOTICE"; DestDir: "{app}"; Flags: ignoreversion
+#if FileExists(SourceDir + "\LuludeskGlass.dll")
+Source: "{#SourceDir}\LuludeskGlass.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LuludeskGlass.NOTICE"; DestDir: "{app}"; Flags: ignoreversion
 #endif
-Source: "{#SourceDir}\LumeMusicHost.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LuludeskMusicHost.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\music-runtime.json"; DestDir: "{app}"; Flags: ignoreversion
 #if DirExists(SourceDir + "\music-runtime")
 Source: "{#SourceDir}\music-runtime\*"; DestDir: "{app}\music-runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif
-Source: "{#SourceDir}\LumeIconHost.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\LumeMinimizeHost32.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\LumeMinimizeHost64.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\LumeMinimizeHook32.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\LumeMinimizeHook64.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\LumeMinimize.NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\LumeMinimize.SOURCES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LuludeskIconHost.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LuludeskMinimizeHost32.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LuludeskMinimizeHost64.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LuludeskMinimizeHook32.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LuludeskMinimizeHook64.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LuludeskMinimize.NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LuludeskMinimize.SOURCES.md"; DestDir: "{app}"; Flags: ignoreversion
 #if FileExists(SourceDir + "\wallpaper-runtime\mpv.exe")
 Source: "{#SourceDir}\wallpaper-runtime\mpv.exe"; DestDir: "{app}\wallpaper-runtime"; Flags: ignoreversion
 Source: "{#SourceDir}\wallpaper-runtime\d3dcompiler_43.dll"; DestDir: "{app}\wallpaper-runtime"; Flags: ignoreversion
@@ -152,27 +154,27 @@ Source: "{#SourceDir}\ui-integrity.stamp"; DestDir: "{app}"; Flags: ignoreversio
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加快捷方式："
 
 [Registry]
-Root: HKLM; Subkey: "Software\Classes\lume"; ValueType: string; ValueName: ""; ValueData: "URL:Lume"
-Root: HKLM; Subkey: "Software\Classes\lume"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKLM; Subkey: "Software\Classes\lume\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\LumeShell.exe,0"
-Root: HKLM; Subkey: "Software\Classes\lume\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\LumeShell.exe"" --login-callback ""%1"""
+Root: HKLM; Subkey: "Software\Classes\luludesk"; ValueType: string; ValueName: ""; ValueData: "URL:Luludesk"
+Root: HKLM; Subkey: "Software\Classes\luludesk"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKLM; Subkey: "Software\Classes\luludesk\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\LuludeskShell.exe,0"
+Root: HKLM; Subkey: "Software\Classes\luludesk\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\LuludeskShell.exe"" --login-callback ""%1"""
 
 [UninstallDelete]
 ; Hook DLLs moved aside during an update while another process still had them loaded.
-Type: files; Name: "{app}\LumeMinimizeHook*.dll.*.old"
+Type: files; Name: "{app}\LuludeskMinimizeHook*.dll.*.old"
 
 [Icons]
-Name: "{group}\Lume"; Filename: "{app}\LumeShell.exe"; WorkingDir: "{app}"; IconFilename: "{app}\LumeShell.exe"
-Name: "{autodesktop}\Lume"; Filename: "{app}\LumeShell.exe"; WorkingDir: "{app}"; IconFilename: "{app}\LumeShell.exe"; Tasks: desktopicon
+Name: "{group}\Luludesk"; Filename: "{app}\LuludeskShell.exe"; WorkingDir: "{app}"; IconFilename: "{app}\LuludeskShell.exe"
+Name: "{autodesktop}\Luludesk"; Filename: "{app}\LuludeskShell.exe"; WorkingDir: "{app}"; IconFilename: "{app}\LuludeskShell.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\LumeShell.exe"; Description: "运行 Lume"; Flags: postinstall nowait skipifsilent; Check: IsVerifiedLumeStart
-Filename: "{app}\LumeShell.exe"; Flags: nowait skipifnotsilent runasoriginaluser; Check: IsVerifiedLumeUpdate
+Filename: "{app}\LuludeskShell.exe"; Description: "运行 Luludesk"; Flags: postinstall nowait skipifsilent; Check: IsVerifiedLumeStart
+Filename: "{app}\LuludeskShell.exe"; Flags: nowait skipifnotsilent runasoriginaluser; Check: IsVerifiedLumeUpdate
 
 [Code]
 function IsLumeUpdate: Boolean;
 begin
-  Result := ExpandConstant('{param:LUMEUPDATE|0}') = '1';
+  Result := ExpandConstant('{param:LULUDESKUPDATE|0}') = '1';
 end;
 
 function IsVerifiedLumeUpdate: Boolean; forward;
@@ -199,9 +201,9 @@ var
   ResultCode: Integer;
 begin
   #ifdef SignedNotificationIdentity
-  PackageFile := ExpandConstant('{app}\notification-identity\Lume.NotificationIdentity.msix');
+  PackageFile := ExpandConstant('{app}\notification-identity\Luludesk.NotificationIdentity.msix');
   if CompareText(GetSHA256OfFile(PackageFile), '{#NotificationIdentityPackageSha256}') <> 0 then
-    RaiseException('通知身份安装文件校验失败，Lume 尚未启动。请重新下载安装包。');
+    RaiseException('通知身份安装文件校验失败，Luludesk 尚未启动。请重新下载安装包。');
   Log('Registering the verified signed notification identity as the original user before Shell launch.');
   if not ExecAsOriginalUser(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
     '-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' +
@@ -215,7 +217,7 @@ begin
   Log('Signed notification identity registration result: ' + IntToStr(ResultCode));
   if ResultCode <> 0 then
   begin
-    Log('Notification identity unavailable. Continuing with desktop fallback. See %LOCALAPPDATA%\Lume\Logs\notification-identity-install.log for registration details.');
+    Log('Notification identity unavailable. Continuing with desktop fallback. See %LOCALAPPDATA%\Luludesk\Logs\notification-identity-install.log for registration details.');
     Exit;
   end;
   Log('notification-identity=signed-auto-registration; original-user registration completed before launch.');
@@ -237,11 +239,11 @@ var
   ProtocolCommand: String;
   ExpectedProtocolCommand: String;
 begin
-  ExpectedProtocolCommand := '"' + ExpandConstant('{app}\LumeShell.exe') + '" --login-callback "%1"';
-  if RegQueryStringValue(RootKey, 'Software\Classes\lume\shell\open\command', '', ProtocolCommand) then
+  ExpectedProtocolCommand := '"' + ExpandConstant('{app}\LuludeskShell.exe') + '" --login-callback "%1"';
+  if RegQueryStringValue(RootKey, 'Software\Classes\luludesk\shell\open\command', '', ProtocolCommand) then
   begin
     if CompareText(ProtocolCommand, ExpectedProtocolCommand) = 0 then
-      RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\lume');
+      RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\luludesk');
   end;
 end;
 
@@ -315,14 +317,14 @@ begin
     end;
     RemoveOwnedLoginProtocol(HKLM);
     RemoveOwnedLoginProtocol(HKCU);
-    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Lume', RunCommand) then
+    if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Luludesk', RunCommand) then
     begin
-      if CompareText(RunCommand, '"' + ExpandConstant('{app}\LumeShell.exe') + '" --tray-only') = 0 then
-        RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Lume');
+      if CompareText(RunCommand, '"' + ExpandConstant('{app}\LuludeskShell.exe') + '" --tray-only') = 0 then
+        RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Luludesk');
     end;
-    { The logon task Lume keeps beside the Run entry (startup_task.cpp). }
+    { The logon task Luludesk keeps beside the Run entry (startup_task.cpp). }
     Exec(ExpandConstant('{sys}\schtasks.exe'),
-      '/Delete /TN "Lume Startup (' + GetUserNameString + ')" /F', '', SW_HIDE,
+      '/Delete /TN "Luludesk Startup (' + GetUserNameString + ')" /F', '', SW_HIDE,
       ewWaitUntilTerminated, ResultCode);
   end;
 end;

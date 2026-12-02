@@ -20,7 +20,7 @@ using namespace lume::platform::windows::minimize_detail;
 namespace {
 constexpr UINT Action=WM_APP+180;
 constexpr UINT_PTR FirstPaintTimer=1;
-constexpr wchar_t FirstShowCloaked[]=L"Lume.Fixture.FirstShowCloaked";
+constexpr wchar_t FirstShowCloaked[]=L"Luludesk.Fixture.FirstShowCloaked";
 struct AtomicCreationState {volatile LONG pid=0;DWORD low=0,high=0;BOOL member=FALSE;};
 HANDLE observedJob=nullptr,observedProcess=nullptr;
 bool memberAtCreation=false,failExitWait=false;
@@ -102,7 +102,7 @@ int StalledInitializationHost() {
     return 13;
 }
 void AtomicCreationCrashRegression(const std::filesystem::path& executable,const std::filesystem::path& directory) {
-    const auto name=L"Local\\Lume.Minimize.AtomicFixture."+std::to_wstring(GetCurrentProcessId())+
+    const auto name=L"Local\\Luludesk.Minimize.AtomicFixture."+std::to_wstring(GetCurrentProcessId())+
         L"."+std::to_wstring(GetTickCount64());
     HANDLE mapping=CreateFileMappingW(INVALID_HANDLE_VALUE,nullptr,PAGE_READWRITE,0,sizeof(AtomicCreationState),name.c_str());
     auto* state=mapping ? static_cast<AtomicCreationState*>(
@@ -142,8 +142,8 @@ void InitializationOwnerCrashRegression(const std::filesystem::path& executable)
          std::to_wstring(GetTickCount64()));
     std::error_code error;
     Check(std::filesystem::create_directory(directory,error),"create isolated initialization fixture");
-    const auto fixture=directory/(L"LumeMinimizeHost"+std::to_wstring(NativeBits)+L".exe");
-    const auto library=directory/(L"LumeMinimizeHook"+std::to_wstring(NativeBits)+L".dll");
+    const auto fixture=directory/(L"LuludeskMinimizeHost"+std::to_wstring(NativeBits)+L".exe");
+    const auto library=directory/(L"LuludeskMinimizeHook"+std::to_wstring(NativeBits)+L".dll");
     Check(CopyFileW(executable.c_str(),fixture.c_str(),TRUE),"copy non-graphical owned Host fixture");
     HANDLE placeholder=CreateFileW(library.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
     Check(placeholder!=INVALID_HANDLE_VALUE,"create fixture-only payload sentinel");
@@ -432,7 +432,7 @@ LRESULT CALLBACK Fixture(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
         HBRUSH brush=CreateSolidBrush(RGB(38,73,116));FillRect(dc,&r,brush);DeleteObject(brush);
         SetBkMode(dc,TRANSPARENT);SetTextColor(dc,RGB(255,255,255));
         if (!GetWindowLongPtrW(hwnd,GWLP_USERDATA))
-            DrawTextW(dc,L"Lume 跨进程动画测试窗口",-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+            DrawTextW(dc,L"Luludesk 跨进程动画测试窗口",-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
         if (msg==WM_PAINT) EndPaint(hwnd,&paint);
         return 0;
     }
@@ -491,7 +491,7 @@ int Child(const wchar_t* title) {
 }
 int wmain(int argc,wchar_t** argv) {
     const auto executable=Executable();
-    if (argc==1 && executable.filename()==L"LumeMinimizeHost"+std::to_wstring(NativeBits)+L".exe")
+    if (argc==1 && executable.filename()==L"LuludeskMinimizeHost"+std::to_wstring(NativeBits)+L".exe")
         return StalledInitializationHost();
     const bool atomicOwner=argc==4 && std::wstring(argv[1])==L"--atomic-owner";
     if (atomicOwner || (argc==3 && std::wstring(argv[1])==L"--initialization-owner")) {
@@ -553,7 +553,7 @@ int wmain(int argc,wchar_t** argv) {
         RetainedOwnershipRegression(payloadDirectory);
     }
     wchar_t exe[32768]{};GetModuleFileNameW(nullptr,exe,32768);
-    const auto title=L"Lume minimize fixture "+std::to_wstring(GetCurrentProcessId());
+    const auto title=L"Luludesk minimize fixture "+std::to_wstring(GetCurrentProcessId());
     std::wstring command=L"\""+std::wstring(exe)+L"\" --child \""+title+L"\"";
     STARTUPINFOW si{};si.cb=sizeof(si);PROCESS_INFORMATION pi{};
     fixtureJob=CreateJobObjectW(nullptr,nullptr);

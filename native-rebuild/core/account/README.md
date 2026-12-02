@@ -52,7 +52,7 @@
 原生保存的 Bearer，发送显式目标状态。计数仅接受 JavaScript 安全范围内的非负整数。
 页面只收到公开的 likes/downloads/liked/canLike/busy/error，不接收凭据。
 
-生产下载现在先经过 `AuthorizeWallpaperDownload`：游客每日 3 张，普通登录用户由服务端统一限制为每日合计 10 张，`2503676207@qq.com` 通过服务端白名单享受无限额度；动态与静态共用额度，退出账号后立刻回到游客上限。以北京时间自然日累计设备总量，重启/注销/换号不重置；本地 `%LOCALAPPDATA%/Lume/Account/wallpaper-quota.dat` 对游客做本地失败关闭保护，登录用户的最终额度交给服务端判断，以支持白名单账号。保留服务端 grant/ticket 约束：先预留本地额度，再申请并消费票据，确认后才允许 CDN 媒体字节；票据仍仅允许固定账号域名、无 Bearer 的 GET 302，不跟随重定向、不转发媒体。生产缺少授权端口时拒绝下载，静态/动态及应用触发下载走同一路径。下载完成不再重复申请票据。
+生产下载现在先经过 `AuthorizeWallpaperDownload`：游客每日 3 张，普通登录用户由服务端统一限制为每日合计 10 张，`2503676207@qq.com` 通过服务端白名单享受无限额度；动态与静态共用额度，退出账号后立刻回到游客上限。以北京时间自然日累计设备总量，重启/注销/换号不重置；本地 `%LOCALAPPDATA%/Luludesk/Account/wallpaper-quota.dat` 对游客做本地失败关闭保护，登录用户的最终额度交给服务端判断，以支持白名单账号。保留服务端 grant/ticket 约束：先预留本地额度，再申请并消费票据，确认后才允许 CDN 媒体字节；票据仍仅允许固定账号域名、无 Bearer 的 GET 302，不跟随重定向、不转发媒体。生产缺少授权端口时拒绝下载，静态/动态及应用触发下载走同一路径。下载完成不再重复申请票据。
 
 游客额度弹窗的副文案只显示“登录后享受更多额度”，界面不公开每日具体张数；已登录时不显示登录引导。中文与英文错误提示均只保留“今日下载额度已用尽”的含义。
 
@@ -134,7 +134,7 @@ JWT 签名/声明错误，或服务端在 JWKS 预取与 token 响应之间切�
 - 图片最大 2 MiB，JPG/PNG/WebP 均检查内容并完整原生解码；
   同时限制单帧、4096×4096 和最大像素数。平台缺少所需解码器时拒绝该格式。
 - 头像上传使用 account 端点取 ticket、无 Bearer 的签名 PUT、再更新 Casdoor avatar；
-  目前签名 PUT 只允许腾讯 COS 区域主机，显示下载允许固定 Lume 主机和 COS。
+  目前签名 PUT 只允许腾讯 COS 区域主机，显示下载允许固定 Luludesk 主机和 COS。
   未知存储主机拒绝，不借机扩大页面 CSP。
   COS PUT 的 401/403/服务错误映射为 `avatar-upload-failed`，不清除账号凭据，
   不更新 Casdoor avatar，保留旧头像并允许重新申请 ticket 后重试。
@@ -143,7 +143,7 @@ JWT 签名/声明错误，或服务端在 JWKS 预取与 token 响应之间切�
 - DPAPI 当前用户加密刷新凭据，额外绑定存储目录；临时文件原子替换失败不报告登录成功。
 - 本地退出标记 `local-logout`，不声称服务端撤销成功。删除失败为 `storage-failed`；
   必须修复磁盘权限后重试，不能把仍有凭据的磁盘状态称为成功退出。
-- 登录按钮才调用 `EnsureLoginProtocol`，固定当前 exe、HKCU `Software\Classes\lume`、
+- 登录按钮才调用 `EnsureLoginProtocol`，固定当前 exe、HKCU `Software\Classes\luludesk`、
   `--login-callback "%1"`，去掉旧 DelegateExecute 并读回核对。失败不打开浏览器。
   生产构造、恢复和快照均不调用注册入口。
   注册表适配器使用第二次 `RegGetValueW` 返回的实际字节数，不把容量查询的额外空间计入字符串。

@@ -2,7 +2,7 @@
 
 namespace lume::platform::windows::taskbar_visibility {
 namespace {
-constexpr wchar_t OwnerMark[] = L"Lume.Taskbar.FullyHidden.v1";
+constexpr wchar_t OwnerMark[] = L"Luludesk.Taskbar.FullyHidden.v1";
 bool SetStyle(HWND window, LONG_PTR style) {
     SetLastError(ERROR_SUCCESS);
     return SetWindowLongPtrW(window, GWL_EXSTYLE, style) != 0 || GetLastError() == ERROR_SUCCESS;

@@ -1,5 +1,5 @@
 #pragma once
-// Opt-in screen evidence for the production NativeWidgetWindow and LumeGlass.
+// Opt-in screen evidence for the production NativeWidgetWindow and LuludeskGlass.
 // Only our isolated background rectangle is captured; no user state is loaded.
 #include "vendor/nlohmann/json.hpp"
 #include "material_release_wait.h"
@@ -132,13 +132,13 @@ inline int Run(const char* directory){
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         const auto output=std::filesystem::absolute(std::filesystem::u8path(directory));
         std::filesystem::create_directories(output);
-        Module material{LoadLibraryW(L"LumeGlass.dll")};Require(material.value!=nullptr,"LumeGlass.dll unavailable");
+        Module material{LoadLibraryW(L"LuludeskGlass.dll")};Require(material.value!=nullptr,"LuludeskGlass.dll unavailable");
         const auto statistics=Function<LumeMaterialStatisticsFn>(material.value,"LumeMaterialStatistics");
         Require(statistics!=nullptr,"material statistics unavailable");
         WNDCLASSEXW wc{};wc.cbSize=sizeof(wc);wc.lpfnWndProc=Background;wc.hInstance=GetModuleHandleW(nullptr);
         wc.lpszClassName=L"LumeIsolatedPresentationBackground";
         Require(RegisterClassExW(&wc)||GetLastError()==ERROR_CLASS_ALREADY_EXISTS,"background registration failed");
-        Window background{CreateWindowExW(WS_EX_TOOLWINDOW,wc.lpszClassName,L"Lume isolated visual verification",
+        Window background{CreateWindowExW(WS_EX_TOOLWINDOW,wc.lpszClassName,L"Luludesk isolated visual verification",
             WS_POPUP,40,40,960,680,nullptr,nullptr,wc.hInstance,nullptr)};
         Require(background.value!=nullptr,"background window unavailable");
         ShowWindow(background.value,SW_SHOWNOACTIVATE);UpdateWindow(background.value);
@@ -204,7 +204,7 @@ inline int Run(const char* directory){
         }
         bool passed=true;for(const auto& mode:modes)passed=passed&&mode.at("passed").get<bool>();
         Json report{{"version",1},{"passed",passed},
-            {"scope","Production NativeWidgetWindow Start/Stop and production LumeGlass.dll, on an isolated patterned Win32 background. Compositor-paced screen samples include synchronous Start/Stop."},
+            {"scope","Production NativeWidgetWindow Start/Stop and production LuludeskGlass.dll, on an isolated patterned Win32 background. Compositor-paced screen samples include synchronous Start/Stop."},
             {"limits","Actual monitor DPI only. Sampled frames cannot prove every scanout or all machines. Fixed foreground; no live feature data or Explorer/wallpaper integration acceptance."},
             {"phases",{"background","starting","ready","closing","closed"}},{"modes",modes}};
         std::ofstream stream(output/"presentation-report.json");stream<<report.dump(2);

@@ -162,7 +162,7 @@ try {
         const avatarGeometry=await page.locator('[data-lume-avatar-fallback] svg').boundingBox();
         assert.equal(avatarGeometry.width,18);assert.equal(avatarGeometry.height,18);
         assert.equal(await page.locator('[data-lume-avatar-fallback]').innerHTML(),
-          await page.locator('[data-account-avatar-fallback]').innerHTML(),'顶部和设置页共用 Lume 图标');
+          await page.locator('[data-account-avatar-fallback]').innerHTML(),'顶部和设置页共用 Luludesk 图标');
         await page.locator('.lume-titlebar__login').click();
         await page.screenshot({path:path.join(output,`${viewport.width}-account-menu.png`)});
         await page.keyboard.press('Escape');

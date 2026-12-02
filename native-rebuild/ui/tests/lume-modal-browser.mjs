@@ -189,7 +189,7 @@ try {
       await page.screenshot({path:path.join(output,`${viewport.width}-${name}.png`)});
     };
     await page.evaluate(()=>harness.quota());
-    assert.equal(await modal.isVisible(),true,"real quota notice opens a Lume dialog");
+    assert.equal(await modal.isVisible(),true,"real quota notice opens a Luludesk dialog");
     assert.equal(await page.locator("[data-lume-modal-title]").textContent(),"免费下载额度已用完");
     await snapshot("guest-quota");
     await page.keyboard.press("Escape");

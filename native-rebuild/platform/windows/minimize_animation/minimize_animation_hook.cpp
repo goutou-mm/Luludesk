@@ -25,7 +25,7 @@
 using namespace lume::minimize_animation;
 using namespace lume::platform::windows::minimize_detail;
 namespace {
-constexpr wchar_t BypassProperty[]=L"Lume.MinimizeAnimation.Bypass.v1";
+constexpr wchar_t BypassProperty[]=L"Luludesk.MinimizeAnimation.Bypass.v1";
 constexpr auto& OwnedProperty=lume::window_ids::AnimationOwnerProperty;
 struct Connection {
     HANDLE mapping=nullptr, stop=nullptr, owner=nullptr,host=nullptr;
@@ -219,7 +219,7 @@ struct RenderSlot {
     HANDLE acquired=nullptr;
     RenderSlot() {
         for (unsigned index=0;index<4;++index) {
-            const auto name=L"Local\\Lume.MinimizeAnimation.v1.RenderSlot."+std::to_wstring(index);
+            const auto name=L"Local\\Luludesk.MinimizeAnimation.v1.RenderSlot."+std::to_wstring(index);
             mutexes[index]=CreateMutexW(nullptr,FALSE,name.c_str());
             if (!mutexes[index]) return;
         }
@@ -438,7 +438,7 @@ float TaskbarButtonX(Animation& a,HWND tray,float fallback) {
     CoUninitialize();
     return result;
 }
-// With Lume's Dock running on the monitor, windows fly into its right end,
+// With Luludesk's Dock running on the monitor, windows fly into its right end,
 // where the minimized window's thumbnail appears, instead of the taskbar.
 // The bar is 100 DIPs tall; icons are 58 with 21 below and 24 of padding.
 bool DockTarget(HMONITOR monitor,HWND window,Rect& out) {
@@ -661,7 +661,7 @@ void CancelDockFrame(const Animation& a,HWND ghost) {
         PostMessageW(receiver,dock_genie::CancelPlayback,reinterpret_cast<WPARAM>(a.target),reinterpret_cast<LPARAM>(ghost));
 }
 UINT RetryCaptureMessage() {
-    static const UINT message=RegisterWindowMessageW(L"Lume.Dock.Genie.RetryCapture.v1");
+    static const UINT message=RegisterWindowMessageW(L"Luludesk.Dock.Genie.RetryCapture.v1");
     return message;
 }
 void Render(Animation& a) {
@@ -871,8 +871,8 @@ bool Start(HWND target,Kind kind,Origin origin=Origin::Command) {
         const auto monitor=MonitorFromWindow(target,MONITOR_DEFAULTTONEAREST);
         HWND tray=Taskbar(monitor);
         APPBARDATA data{};data.cbSize=sizeof(data);data.hWnd=tray;
-        // Lume's "completely hidden" taskbar is hidden, transparent and click-
-        // through; revealing it would flash it until Lume hides it again.
+        // Luludesk's "completely hidden" taskbar is hidden, transparent and click-
+        // through; revealing it would flash it until Luludesk hides it again.
         const bool lumeHidden=tray && (!IsWindowVisible(tray) ||
             (GetWindowLongPtrW(tray,GWL_EXSTYLE)&WS_EX_TRANSPARENT));
         if (tray && !lumeHidden && (SHAppBarMessage(ABM_GETSTATE,&data)&ABS_AUTOHIDE)) {

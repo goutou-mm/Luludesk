@@ -118,7 +118,7 @@ void AutoPopupScenario() {
         IslandPresentation view;
         view.media.id="lume-song-1";view.media.available=true;view.media.playing=true;view.media.title=L"First song";
         window.Update(view);window.Settle();
-        Check(tucked()&&!window.Expanded(),"starting a Lume song does not bring out the disabled capsule");
+        Check(tucked()&&!window.Expanded(),"starting a Luludesk song does not bring out the disabled capsule");
         view.media.app="BrowserVideo";view.media.id="system:7:clip-1";view.media.title=L"First video";
         window.Update(view);window.Settle();
         Check(tucked(),"switching to external video keeps the island tucked");
@@ -1930,7 +1930,7 @@ void Scenario(){
         Click(window.Handle(),82,14);window.Settle();
         Check(window.Page()==IslandPage::Files&&window.Expanded(),"file staging has its own navigation entry");
         Click(window.Handle(),26,14);window.Settle();
-        Check(window.Page()==IslandPage::Music,"the Lume mark returns to the components page");
+        Check(window.Page()==IslandPage::Music,"the Luludesk mark returns to the components page");
         window.Expand(false);window.Settle();
         auto playing=media;playing.spectrum.fill(.5f);playing.spectrum[2]=.9f;playing.energy=.6f;
         window.Update({playing,L"",L"",0,false,false,false});window.Settle();SaveFrame(window.Frame(),L"compact.png");

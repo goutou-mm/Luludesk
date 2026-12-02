@@ -1,4 +1,4 @@
-# Every private window message (WM_APP + N) in Lume, one line per file that
+# Every private window message (WM_APP + N) in Luludesk, one line per file that
 # writes the literal. lume-private-messages-test checks this list against the
 # sources, so a new message cannot be added without registering it here.
 #

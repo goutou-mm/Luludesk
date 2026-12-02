@@ -44,11 +44,11 @@ public:
         Require(EnsureLoginProtocol(), "production registry adapter registers the executable");
         wchar_t marker[8]{};
         DWORD bytes = sizeof(marker);
-        Require(RegGetValueW(isolated_, L"Software\\Classes\\lume", L"URL Protocol", RRF_RT_REG_SZ,
+        Require(RegGetValueW(isolated_, L"Software\\Classes\\luludesk", L"URL Protocol", RRF_RT_REG_SZ,
             nullptr, marker, &bytes) == ERROR_SUCCESS && marker[0] == L'\0',
             "real empty URL Protocol marker survives readback");
         Require(EnsureLoginProtocol(), "production registry adapter is idempotent");
-        const wchar_t* commandKey = L"Software\\Classes\\lume\\shell\\open\\command";
+        const wchar_t* commandKey = L"Software\\Classes\\luludesk\\shell\\open\\command";
         HKEY key = nullptr;
         Require(RegOpenKeyExW(isolated_, commandKey, 0, KEY_SET_VALUE, &key) == ERROR_SUCCESS,
             "open isolated legacy command fixture");
@@ -97,8 +97,8 @@ class Registry final : public ILoginProtocolRegistry {
 public:
     bool Write(std::wstring_view key, std::wstring_view name, std::wstring_view value) override {
         ++writes;
-        Expect(key == L"Software\\Classes\\lume\\shell\\open\\command" || key == L"Software\\Classes\\lume" ||
-            key == L"Software\\Classes\\lume\\shell", "only fixed lume scheme keys");
+        Expect(key == L"Software\\Classes\\luludesk\\shell\\open\\command" || key == L"Software\\Classes\\luludesk" ||
+            key == L"Software\\Classes\\luludesk\\shell", "only fixed lume scheme keys");
         if (failWrite) return false;
         values[{std::wstring(key), std::wstring(name)}] = value; return true;
     }
@@ -117,14 +117,14 @@ public:
 };
 int main() {
     Registry registry;
-    const std::wstring commandKey = L"Software\\Classes\\lume\\shell\\open\\command";
+    const std::wstring commandKey = L"Software\\Classes\\luludesk\\shell\\open\\command";
     registry.values[{commandKey, L""}] = L"\"D:\\old\\Electron.exe\" \"%1\"";
     registry.values[{commandKey, L"DelegateExecute"}] = L"old-handler";
-    const std::wstring exe = L"C:\\Program Files\\Lume\\LumeShell.exe";
+    const std::wstring exe = L"C:\\Program Files\\Luludesk\\LuludeskShell.exe";
     Expect(EnsureLoginProtocol(registry, exe), "explicit user login repairs old per-user override");
-    Expect(registry.values[{commandKey, L""}] == L"\"C:\\Program Files\\Lume\\LumeShell.exe\" --login-callback \"%1\"",
+    Expect(registry.values[{commandKey, L""}] == L"\"C:\\Program Files\\Luludesk\\LuludeskShell.exe\" --login-callback \"%1\"",
         "fixed executable and callback arguments");
-    Expect(registry.values[{L"Software\\Classes\\lume", L"URL Protocol"}].empty(), "URL Protocol marker");
+    Expect(registry.values[{L"Software\\Classes\\luludesk", L"URL Protocol"}].empty(), "URL Protocol marker");
     Expect(!registry.values.count({commandKey, L"DelegateExecute"}), "stale delegate cannot override fixed command");
     Expect(EnsureLoginProtocol(registry, exe), "idempotent registration");
     Registry failure; failure.failWrite = true;

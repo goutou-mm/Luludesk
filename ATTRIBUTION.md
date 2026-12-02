@@ -47,7 +47,11 @@ Luludesk 是 [Lume / Lumedesktop](https://github.com/HloongDev/Lumedesktop) 的*
 7. **构建脚本兼容性修复**：32 位最小化宿主构建脚本改为多行 `.cmd`，
    修正引号与 `%PATH%` 预展开问题。
 
-逐项变更与日期以本仓库 Git 提交历史为准。
+**实施进度（2026-12-02）**：上表是产品化路线，**当前已实际完成第 1、7 项，
+以及第 6 项中的安装器 `MinVersion=10.0.22000`、About 页第 5(d) 条法律声明、
+全部品牌图形资产替换**；第 2–5 项及第 6 项剩余部分为后续步骤，尚未实施。
+逐项变更与日期以本仓库 Git 提交历史为准，施工与验收记录见
+`build-baseline/IDENTITY-MAP.md`、`build-baseline/BASELINE.md`。
 
 ---
 
@@ -89,8 +93,17 @@ to the whole of the work"，该条件随作品整体向下游传递。
 - ✅ 本文件、源码版权头、第三方组件原始名称、上游溯源段中出现的 "Lume" 字样，
   **仅用于事实性标注来源和保留版权声明**，不构成商标性使用，
   也不表示与上游存在合作、授权或从属关系。
+- ⚠️ **上游内部服务端点**（`static.`/`account.`/`auth.lumedesktop.com`、
+  `updates.json`、壁纸 CDN）目前仍作为在线模块的内部常量留在源码中，
+  **不用作产品对外标识**；安装器的发布者 / 支持 / 更新链接已改指 Luludesk 仓库。
+  这些在线模块将在 Step 3 整段删除，最终发行版不含它们。
+  `ui/assets/music/SOURCES.md` 中记录素材来源的 URL 属事实性引用，永久保留。
 - ✅ 本产品使用自有名称 **Luludesk** 与自有图标（白底深墨色 "Lu" 字标，
   见 `assets/brand/`）。
+- ✅ **品牌图形资产已全量替换**：安装器与应用图标
+  （`native-rebuild/packaging/lume.ico`，文件名作为内部路径保留）、
+  灵动岛工具栏标志（`lume-mark-white.svg` / `.png`，改为自有 "Lu" 字标路径轮廓）、
+  通知身份的三个 PNG（44/150/50）。上游几何 Logo 不再出现在任何可分发文件中。
 - ✅ **在 GitHub 上标明来源本身是必须做的**（第 4、5(a)、5(b)、7(b)(c) 条），
   但它只满足"不得冒充原作者"这一半义务，**换不来商标使用权**。
   署名与商标授权是两件事，不能互相替代。
@@ -133,14 +146,17 @@ to the whole of the work"，该条件随作品整体向下游传递。
 
 ## 七、界面内法律声明（第 5(d) 条）
 
-"关于 / 设置" 页须显示 Appropriate Legal Notices，至少包含：
+"关于 / 设置 > 用户协议" 页（`native-rebuild/ui/user-agreement.js`）**已实现**
+Appropriate Legal Notices，第三条包含：
 
-1. 产品名 `Luludesk` 与版本号；
-2. 上游来源 `Based on Lume 1.1.5` + 上游仓库链接 + 源码快照提交号；
-3. `AGPL-3.0` 许可声明与 `LICENSE` 入口；
-4. 原版权声明 `Copyright (C) 2026 Lume 作者` 及本产品修改声明与日期；
-5. 源码获取入口（仓库 / 对应 Release 的源码归档）；
-6. 第三方组件许可入口。
+1. 上游来源 `Based on Lume 1.1.5` + 独立衍生作品与无背书声明；
+2. `AGPL-3.0` 许可声明、第 6 / 13 条义务与 `LICENSE` 入口；
+3. 第 7 条商标保留边界（不使用 "Lume" 名称与标志）；
+4. 源码仓库 `https://github.com/goutou-mm/Luludesk` 与每个 Release 的源码归档；
+5. 本协议与许可证冲突时以许可证为准（不减损 AGPL 授予的权利）；
+6. 第九条指向 `ATTRIBUTION.md` / `THIRD-PARTY.md` / `LICENSE` 与上游版权声明保留。
+
+安装器随附 `ATTRIBUTION.md` 一条待 Step 7 发布链路补齐。
 
 ---
 

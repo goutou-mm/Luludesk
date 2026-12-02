@@ -258,3 +258,82 @@ C++ 类名（`LumeWidgetMenu` 158 次、`LumeStudioSettings` 64 次、
    改成 GitHub URL，结果 `authority == "static.lumedesktop.com"` 之类的判断全部失效，
    UI 测试从 624 掉到 601、CTest 从 230 掉到 209。已完整回退并从 HEAD 重跑，
    UI 恢复到 622。教训：Step 1 只碰对外品牌，在线模块的语义留给 Step 3。
+
+---
+
+## 十一、Step 2 施工图：删除整个壁纸模块（2026-12-02 盘点）
+
+### 11.1 盘点口径
+
+`native-rebuild/` 下共 **98 个** wallpaper/mpv 路径：19 个在
+`music-runtime/vendor/folia/`（第三方 vendor），**非 vendor 79 个**。
+CMake 层 `tests/unit/CMakeLists.txt` 有 **92 处**壁纸/mpv 注册，
+`cmake/LayerSessions.cmake` 14 处、`LayerPlatform.cmake` 11 处、
+`LayerCore.cmake` 6 处、`StageUi.cmake` 1 处、主 `CMakeLists.txt` 2 处。
+
+**不能按文件名一刀切**，两类反例：
+
+- `music-wallpaper-gallery.js` 名字带 wallpaper，但它是**音乐背景选择器**
+  （`validMusicBackgroundCatalogMessage` / `MUSIC_BACKGROUND_SOURCE_ICONS`），
+  被 `ui/music-view.js`、`ui/music-settings.js` 引用 —— 属壁纸功能，删，
+  但必须同时清掉这两个**保留模块**的 import 与调用。
+- `music-runtime/vendor/folia/electron/hifi/mpv*.cjs` 名字带 mpv，实为
+  **HiFi 音乐播放运行时**（`hifi-runtime`、`approved-mpv-path.json`、
+  `hifi_mpv_manual_path`），与桌面壁纸无关，属首版**保留**的本地音乐链路，**绝不能删**。
+
+### 11.2 明确保留（误删即破坏首版功能）
+
+- `music-runtime/vendor/folia/electron/hifi/` 全部：
+  `approvedMpvPath.cjs`、`mpvArgs.cjs`、`mpvIpcClient.cjs`、`mpvRuntime.cjs`、
+  `mpvRuntimeInstaller.cjs`、`mpvSession.cjs`；
+  `shared/mpvRuntimeManifest.json`（HiFi 运行时清单，先核是否被壁纸共用）。
+- `ui/music-background.js`、`ui/music-view.js`、`ui/music-settings.js` 等音乐模块
+  —— 文件保留，只清对壁纸选择器的引用。
+- C 类法律/溯源/第三方声明整文件不动（`LICENSE`、`SOURCES.md`、`NOTICE.md` 等）。
+
+### 11.3 明确删除清单（分组）
+
+| 组 | 路径 |
+|---|---|
+| **A 壁纸核心源码** | `core/wallpaper/`（5）、`core/ui/wallpaper_page_protocol.{cpp,h}`；`platform/windows/wallpaper/`（10，含 `lume_mpv_stream.cpp`、`download`、`media_server`、`static_image`、`system_wallpaper`、`wallpaper_pipe`）；`platform/windows/mpv_process_controller.{cpp,h}`、`wallpaper_resource_sampler.{cpp,h}`；`apps/shell/wallpaper_session.{cpp,h}`、`wallpaper_resource_monitor.{cpp,h}`、`wallpaper_resource_history.{cpp,h}` |
+| **B UI 层** | `ui/wallpapers.js`、`wallpaper-images.js`、`wallpaper-drop.js`、`wallpaper-navigation.js`、`wallpaper-preloader.js`、`music-wallpaper-gallery.js/.css`；`ui/tests/` 下 10 个壁纸测试 |
+| **C 测试与脚本** | `tests/unit/` 下 12 个壁纸单测 + `support/wallpaper_engagement_fixture.h`；`tests/scripts/` 下 7 个壁纸脚本；`package-original-pages.ps1` / `verify-installer-shutdown.ps1` 的壁纸条目；`tools/wallpaper-diagnose.ps1`、`tools/signing/Signing-Common.ps1` 的 `lume-mpv-stream.dll` 签名项 |
+| **D Folia vendor 壁纸部分** | `music-runtime/vendor/folia/electron/wallpaper/`（9）；`src/components/modal/settings/pages/desktop/WallpaperDisplayRow.tsx`、`wallpaperDisplays.ts`；`src/hooks/useMacWallpaperHitRegions.ts`。**`electron/hifi/` 保留** |
+| **E 打包与文档** | `packaging/LuludeskSetup.iss`：`{app}\Wallpapers` 权限目录（89–91）、`wallpaper-runtime/` 整段（127–131）；`THIRD-PARTY.md` 的 mpv/FFmpeg/libplacebo 行（第 24 行），**保留 Folia 条目** |
+
+> **合规红线**：`ATTRIBUTION.md` 第 128–129 行、`THIRD-PARTY.md` 第 7 行
+> 目前写的是「已随壁纸模块移除 / 删除整个壁纸模块后」——这是**早于代码的预先声明**。
+> Step 2 源码删完后必须复核措辞与事实一致，不能让文档先于发行物宣称已移除。
+
+### 11.4 必须同步清理的引用（否则 configure / 链接断）
+
+| 位置 | 动作 |
+|---|---|
+| `cmake/LayerPlatform.cmake:26–32` | 删 `lume-mpv-stream` SHARED 目标 + `add_dependencies(lume-platform-windows lume-mpv-stream)` |
+| `cmake/LayerSessions.cmake:180–186` | 删 `lume-wallpaper-diagnostics`；`lume-diagnostic-report` 链接表去掉它 |
+| `cmake/LayerSessions.cmake:208–212` | 删 `lume-wallpaper-session` |
+| `cmake/LayerSessions.cmake:215` | `lume-desktop-application` 链接表去掉 `lume-wallpaper-session` |
+| `cmake/LayerCore.cmake`（6）、`StageUi.cmake`（1）、`LayerPlatform.cmake` 其余 | 逐处核源文件/资产列表 |
+| `CMakeLists.txt:32,75` | 删 `lume-wallpaper-session-test`、`lume-mpv-process-controller-test` |
+| `tests/unit/CMakeLists.txt`（92 处） | 删全部壁纸/mpv 测试注册、foreach、`EXCLUDE_FROM_ALL` 目标 |
+| `apps/shell/`：`desktop_application`、`diagnostic_report`、`self_check`、`resource_snapshot`、`dynamic_island_session`、`spectrum_session`、`organizer_session`、`music_background_session`、`music_library_worker`、`application_settings_session`、`account_session` | 清壁纸会话/诊断/自检/资源引用 |
+| `platform/windows/`：`installer_shutdown.cpp`、`webview_page_window.cpp`、`native_home_window.cpp`、`launchpad_window.cpp`、`island_preview.cpp`、`startup_task.cpp`、`credentials.cpp` 等 | 清壁纸 URL / 命令 / 路径 |
+| `ui/app.js:57–64`、`ui/pages.js:7`、`ui/music-settings.js:4`、`ui/music-view.js:11` | 删 import 与挂载调用 |
+
+### 11.5 执行顺序
+
+1. **先改引用**（CMake → C++ → UI），保证每一步仍可解析
+2. **再删文件**（`git rm`），避免半成品编译状态
+3. 重新 configure + 全量编译，`BUILD_EXIT=0`
+4. UI 测试 / CTest 对比 Step 1 基线（622/15/283、225/288）
+5. 残留扫描：全仓 `wallpaper|mpv`，排除 Folia hifi 与 C 类后应归零
+6. 复核 `ATTRIBUTION.md` / `THIRD-PARTY.md` 与发行物事实一致
+7. 提交推送
+
+### 11.6 验收标准
+
+- `CONFIGURE_EXIT=0`、`BUILD_EXIT=0`，主产物齐全
+- 全仓无 `lume-mpv-stream` / `wallpaper-runtime` / `{app}\Wallpapers` 残留
+- `grep -ri wallpaper` 只剩 Folia hifi 合法音乐运行时与 C 类法律文本
+- UI / CTest 通过率不低于 Step 1 基线（环境敏感项除外）
+- **B 类内部标识符与 C 类法律文件保持完好**

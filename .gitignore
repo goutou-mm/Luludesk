@@ -5,6 +5,7 @@
 /.workbuddy/
 
 # 构建产物
+/build-baseline/device-battery/
 /build-artifacts*/
 **/build-artifacts/
 **/CMakeFiles/

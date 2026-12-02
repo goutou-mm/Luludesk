@@ -1,0 +1,71 @@
+# 换设备 / 换 AI 交接文档
+
+clone 本仓库后按下面顺序读，就能直接接着改，不用把背景重新问一遍。
+
+---
+
+## 30 秒版
+
+- 产品：**Luludesk**，只支持 **Windows 11**（build ≥ 22000 / 21H2），x64，独立公开运营
+- 来源：**Lume / Lumedesktop 1.1.5** 的**一次性源码快照**（`0cde626d00cde7c924d6947496ff1a226c0ad42b`），
+  **不持续合并上游更新**
+- 许可：**AGPL-3.0**。上游按第 7 条 e) 保留商标 → 必须使用自有名称与图标，
+  **改名是分发前提，不是可选项**
+- 合规文件：`LICENSE`（原样）、`ATTRIBUTION.md`（**必读第 4 节**）、`THIRD-PARTY.md`
+- 当前阶段：两个上游项目的固定版本已拉取、编译、测试完基线；
+  正在做 **Step 1 身份替换**，施工图见 `build-baseline/IDENTITY-MAP.md`
+
+---
+
+## 按顺序读
+
+1. `README.md` — 产品定位、系统要求、首版范围
+2. `ATTRIBUTION.md` — 合规红线、上游溯源、显著修改声明、第三方清单、About 页要求
+3. `build-baseline/IDENTITY-MAP.md` — **当前施工图**：A/B/C 三类分法、关键文件、5 个风险、验收清单
+4. `build-baseline/BASELINE.md` — 两个上游项目的固定版本、编译结果、测试基线、环境坑
+5. `docs/project-memory/MEMORY.md` — 产品决策长期记录
+6. `BUILDING.md` — 构建说明
+
+---
+
+## 硬约束（别推翻）
+
+- 对外品牌一律 **Luludesk**；版权头 `Copyright (C) 2026 Lume 作者`、`LICENSE` 全文、
+  第三方组件原始名称、溯源段里的事实性 "Lume" 引用**必须保留**（C 类）
+- 内部标识符（`lume::` 命名空间、CMake target、`lume_*` 文件名）**建议保留**，别全局替换
+- **AppId GUID 必须新生成**，否则与 Lume 装同一台机器会互相覆盖/卸载
+- 首版不买域名、不买代码签名，0 元 GitHub 基础设施
+- **每个 Release 必须附完整源码归档**（AGPL-3.0 第 6 条 Corresponding Source）
+- 开发机是 **Windows 10 19045**：材质合成、DWM 玻璃、任务栏美化本地只能编译不能验，
+  GUI 验收需真 Win11 机器；CI（Server 2022）也顶不了
+- 上游 `v1.1.5` 与 `v1.1.4` 标签指向同一提交，**不代表 1.1.5 源码**，别拿标签当基线
+
+---
+
+## 编译环境配方（缺一步就报错）
+
+见 `BASELINE.md` 第四节。顺序固定：
+
+1. 清掉 `HTTPS_PROXY` / `https_proxy` 等大小写重复的代理变量
+   （否则 `Enter-VsDevShell` 因 .NET 大小写不敏感字典直接抛异常）
+2. `Import-Module Microsoft.VisualStudio.DevShell.dll` → `Enter-VsDevShell -arch=x64`
+3. 手动补 Windows SDK 的 `bin` 到 `PATH`，`um`/`ucrt` 到 `LIB`，
+   `ucrt`/`um`/`shared`/`winrt`/`cppwinrt` 到 `INCLUDE`
+4. 用绝对路径 `cmake.exe` 构建
+
+否则会依次撞上 `CMAKE_MT-NOTFOUND`、`LNK1104 kernel32.lib`、 `C1083 wrl/client.h`。
+源码目录必须短（现为 `native-rebuild/` 层级），否则触发 250 字符对象路径上限告警。
+
+---
+
+## 仓库约定
+
+- `upstream/` 与 `build-artifacts/` **不进仓库**（见 `.gitignore`）；
+  来源、归档 SHA256 与复现方式记在 `BASELINE.md`
+- 首个提交 `Import upstream Lume 1.1.5 source snapshot` 是**上游原样**，
+  之后的提交才是 Luludesk 自己的改动 —— 方便一眼分清"哪些是我改的"
+- 主分支 `main`
+- `docs/upstream-README.md`、`docs/upstream-THIRD-PARTY.md`、
+  `docs/UPSTREAM-SOURCE-REVISION.txt` 是上游原文备份，法律溯源用，**不要删**
+- 品牌资产在 `assets/brand/`，生成脚本 `tools/make-brand-icon.ps1`；
+  **ICO 必须是 DIB 帧**，改回 PNG 帧会让 `Icon.ToBitmap()` 抛异常

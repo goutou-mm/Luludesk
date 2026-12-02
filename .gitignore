@@ -1,0 +1,26 @@
+# 上游原始副本（仅本地参考；来源与归档 SHA256 记在 build-baseline/BASELINE.md）
+/upstream/
+
+# WorkBuddy 项目数据（决策记录已筛选进 docs/project-memory/）
+/.workbuddy/
+
+# 构建产物
+/build-artifacts*/
+**/build-artifacts/
+**/CMakeFiles/
+**/CMakeCache.txt
+**/cmake_install.cmake
+**/.ninja_deps
+**/.ninja_log
+**/Testing/
+**/node_modules/
+**/CTestTestfile.cmake
+
+# 本地下载的构建工具（4.4MB 第三方安装器，需要时按 BASELINE.md 重新下载）
+/tools/vs_BuildTools.exe
+
+# 本地临时文件
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db

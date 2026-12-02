@@ -1,0 +1,75 @@
+# Luludesk
+
+> **基于 Lume 1.1.5 的独立修改版（衍生作品），与上游作者无关联、未获其背书。**
+> 完整溯源、许可与修改声明见 [`ATTRIBUTION.md`](ATTRIBUTION.md)。
+
+面向 **Windows 11** 的桌面增强工具：Dock / 启动台 / 任务栏、效率组件、
+灵动岛与通知、本地音乐、设备电量。默认毛玻璃材质，明暗跟随系统。
+
+---
+
+## 来源与许可（请先读这段）
+
+Luludesk 的上游是 [HloongDev/Lumedesktop](https://github.com/HloongDev/Lumedesktop)，
+起点为 **1.1.5 客户端源码快照**（提交 `0cde626d00cde7c924d6947496ff1a226c0ad42b`，
+2026-11-30）。原版权 `Copyright (C) 2026 Lume 作者`。
+
+- 本作品整体按 **AGPL-3.0** 授权，全文见 [`LICENSE`](LICENSE)。
+- 上游依据 AGPL-3.0 **第 7 条 e)** 保留了商标条款：**本授权不包括使用 "Lume" 名称、
+  标志和图标的权利，分发修改版时请使用自己的名称和图标**。
+  因此本产品使用自有名称 **Luludesk** 与自有图标，不使用 Lume 的名称、图标、
+  Logo、截图、宣传语与域名。文中出现的 "Lume" 仅用于事实性标注来源与保留版权声明。
+- 第三方组件按各自许可使用，见 [`THIRD-PARTY.md`](THIRD-PARTY.md)。
+- 每个 Release 附完整源码归档；源码仓库：`https://github.com/<OWNER>/Luludesk`
+  ← **发布前填实**。
+
+> 上游是**一次性源码起点**，Luludesk 不持续合并上游更新，两者独立运营、可共存。
+
+---
+
+## 系统要求
+
+| 项 | 要求 |
+|---|---|
+| 操作系统 | **仅 Windows 11**，下限 build **22000 / 21H2** |
+| 架构 | x64 |
+| 运行时 | WebView2 Runtime（Evergreen） |
+
+不支持 Windows 10。安装器在低于下限的系统上直接拒绝安装。
+
+---
+
+## 首版范围
+
+**保留**：核心桌面（Dock / 启动台 / 任务栏）、效率组件、灵动岛与通知、本地音乐、设备电量。
+
+**移除**：整个壁纸模块（本地与在线壁纸、mpv 播放运行时）、账号与在线服务、
+在线音乐、原在线反馈与更新渠道。
+
+**设备电量**：作为独立本地后台模块运行，通过本机 JSON-RPC 2.0 / SSE 与主程序通信，
+仅提供设备识别、电量、充电状态、连接状态。
+
+---
+
+## 状态
+
+🚧 **施工中**。当前仓库已完成上游固定版本的拉取、编译与基线验证
+（见 [`build-baseline/BASELINE.md`](build-baseline/BASELINE.md)），
+产品化改造按 `build-baseline/IDENTITY-MAP.md` 推进。
+
+首个公开测试版本计划为 `0.1.0-alpha.1`。
+
+---
+
+## 构建
+
+见 `BUILDING.md` 与 `build-baseline/BASELINE.md`（含工具链版本、
+环境变量配方与已知环境敏感测试说明）。
+
+---
+
+## 品牌资产
+
+`assets/brand/` 下为白底深墨色 "Lu" 字标：`Luludesk.ico`（7 尺寸 DIB）、
+`Luludesk-1024/512/256.png`、`Luludesk.svg`。
+生成脚本 `tools/make-brand-icon.ps1`。

@@ -175,8 +175,24 @@
 
 ---
 
-## 八、仍待确认
+## 八、仓库落地状态（2026-12-02）
+
+- GitHub owner 已确认：**`goutou-mm`**；目标仓库 `https://github.com/goutou-mm/Luludesk`，
+  `ATTRIBUTION.md` / `README.md` 中的 `<OWNER>` 占位已填实。
+- **本地仓库已就绪**：`git init -b main`，两个提交
+  `Import upstream Lume 1.1.5 source snapshot (0cde626)` 与
+  `Add Luludesk compliance, brand assets and baseline docs`，5777 个受控文件，pack 39.55 MiB，
+  `LICENSE` SHA256 与上游一致。`upstream/` 与构建产物已由 `.gitignore` 排除。
+- **远程创建受阻（环境限制，非代码问题）**：
+  1. GitHub 连接器是 GitHub App，`POST /user/repos` 返回 `403 Resource not accessible by integration`，
+     没有「新建仓库」权限；
+  2. 本地 Git Credential Manager 里的 classic PAT（`ghp_…`）已失效，API 返回 `401 Bad credentials`；
+  3. 本地代理 `127.0.0.1:63370` 对 `github.com:443` 返回 `502 CONNECT tunnel failed`，
+     且大小写重复的 `HTTPS_PROXY`/`https_proxy` 会干扰 libcurl。
+- **解决方式**：由用户在浏览器建空仓库（一键链接：`https://github.com/new?name=Luludesk`），
+  然后运行 `tools/push-to-github.cmd`；首次会弹 GitHub 登录窗，登录后即完成推送。
+  换设备/正常网络下直接 clone 本仓库即可继续改，无需重新问背景（见 `CONTEXT.md`）。
+
+## 九、仍待确认
 
 1. **进程名前缀**：`Lulu*`（`LuluShell.exe` 等）还是 `Luludesk*`？
-2. GitHub owner / 仓库 URL 填实后替换 `ATTRIBUTION.md`、`README.md` 的 `<OWNER>` 占位。
-3. 是否现在创建远程仓库（需确认仓库名与描述）。

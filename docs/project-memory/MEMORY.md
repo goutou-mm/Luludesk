@@ -20,4 +20,5 @@
 - 默认毛玻璃，明暗跟随系统；标准可视化自定义：主题色、透明度、模糊、圆角、动效。
 - **仓库形态定案（2026-12-02）**：独立公开仓库 + README/ATTRIBUTION 显式溯源，**不做 GitHub Fork**。用户诉求是「上游不满足需求、要自己的仓库方便改和给别人下载」；Fork 出来的仓库同样归自己，多的只是元数据关系（forked from / PR / 同步提示），与「不持续合并上游」冲突。导入方式推荐单个 `Import upstream Lume 1.1.5` 提交（不保留上游完整 git 历史）；`upstream/` 原始副本不进产品仓库。
 - GitHub 公开仓库 + Actions + Releases + Pages；首版 0 元基础设施，不先买域名/代码签名。每个 Release 必须附源码归档（AGPL 第 6 条）。
+- **仓库落地（2026-12-02）**：owner `goutou-mm`，目标 `https://github.com/goutou-mm/Luludesk`。本地 git 仓库已就绪（`main` 分支、2 个提交、5777 文件、pack 39.55 MiB），远程建仓被环境挡住：GitHub App 无建仓权限（403）、本地 classic PAT 失效（401）、代理拦 `github.com:443`（502）。用户需在浏览器建空仓后运行 `tools/push-to-github.cmd`。仓库自带 `CONTEXT.md` 作为换设备/换 AI 交接文档。
 - 首个公开测试版本建议 0.1.0-alpha.1；以后可选同步电量引擎，不同步 Lume。

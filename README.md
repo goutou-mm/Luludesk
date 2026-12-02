@@ -20,8 +20,7 @@ Luludesk 的上游是 [HloongDev/Lumedesktop](https://github.com/HloongDev/Lumed
   因此本产品使用自有名称 **Luludesk** 与自有图标，不使用 Lume 的名称、图标、
   Logo、截图、宣传语与域名。文中出现的 "Lume" 仅用于事实性标注来源与保留版权声明。
 - 第三方组件按各自许可使用，见 [`THIRD-PARTY.md`](THIRD-PARTY.md)。
-- 每个 Release 附完整源码归档；源码仓库：`https://github.com/<OWNER>/Luludesk`
-  ← **发布前填实**。
+- 每个 Release 附完整源码归档；源码仓库：`https://github.com/goutou-mm/Luludesk`。
 
 > 上游是**一次性源码起点**，Luludesk 不持续合并上游更新，两者独立运营、可共存。
 

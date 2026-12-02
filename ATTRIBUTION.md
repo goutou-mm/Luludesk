@@ -122,7 +122,7 @@ to the whole of the work"，该条件随作品整体向下游传递。
 
 ## 六、Corresponding Source 获取（第 6 / 13 条）
 
-- 公开源码仓库：`https://github.com/<OWNER>/Luludesk` ← **发布前填实**
+- 公开源码仓库：`https://github.com/goutou-mm/Luludesk`
 - **每一个 Release 必须附完整源码归档**（source tarball / zip），
   与所发布二进制一一对应；仅给二进制不给源码即违反 AGPL-3.0。
 - 构建与复现方式见 `BUILDING.md` 与 `build-baseline/BASELINE.md`。

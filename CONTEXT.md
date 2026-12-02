@@ -64,7 +64,8 @@ clone 本仓库后按下面顺序读，就能直接接着改，不用把背景�
   来源、归档 SHA256 与复现方式记在 `BASELINE.md`
 - 首个提交 `Import upstream Lume 1.1.5 source snapshot` 是**上游原样**，
   之后的提交才是 Luludesk 自己的改动 —— 方便一眼分清"哪些是我改的"
-- 主分支 `main`
+- 主分支 `main`，远程 `https://github.com/goutou-mm/Luludesk`
+- 一键推送脚本 `tools/push-to-github.cmd`（首次会弹 GitHub 登录窗）
 - `docs/upstream-README.md`、`docs/upstream-THIRD-PARTY.md`、
   `docs/UPSTREAM-SOURCE-REVISION.txt` 是上游原文备份，法律溯源用，**不要删**
 - 品牌资产在 `assets/brand/`，生成脚本 `tools/make-brand-icon.ps1`；

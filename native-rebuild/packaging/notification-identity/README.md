@@ -8,7 +8,7 @@
 
 生产身份包必须由可信代码签名证书签署，并与 Shell 内嵌身份和配置中的 Publisher 完全一致。现有本机开发身份的低延迟实测不等于普通用户部署已完成；只有元数据的验收包以 `notification-identity=metadata-only-not-user-ready` 标明边界。仅签名包经过完整验证并随安装器交付时，记录 `notification-identity=signed-auto-registration` 及 `notification-identity-package-sha256=`。这些字段描述安装载荷和注册链，不能替代实机安装、升级、卸载和隐私授权验收。
 
-正式打包把已签名身份包传入 `tests/scripts/package-original-pages.ps1 -NotificationIdentityPackage <trusted-signed.msix>`。入口检查系统签名有效、证书 Subject、清单身份/版本、所需能力及虚拟化策略，再复制为固定名 `notification-identity/Luludesk.NotificationIdentity.msix`。未提供签名材料时只允许本地验收模式（`-WallpaperValidationOnly`），不自动注册，现有桌面接收路径保留为后备。
+正式打包把已签名身份包传入 `tests/scripts/package-original-pages.ps1 -NotificationIdentityPackage <trusted-signed.msix>`。入口检查系统签名有效、证书 Subject、清单身份/版本、所需能力及虚拟化策略，再复制为固定名 `notification-identity/Luludesk.NotificationIdentity.msix`。未提供签名材料时只允许本地验收模式（`-LocalAcceptance`），不自动注册，现有桌面接收路径保留为后备。
 
 也可以通过同一打包脚本的 `-CertificateThumbprint` 和 `-TimestampUrl` 自动重建匹配 Publisher、签署自有程序、制作身份包并签署安装器及卸载器，见 [签名流程](../../tools/signing/README.md)。私钥由已登记的本地或云端提供程序持有，项目不保存私钥、PIN 或手机验证码。
 

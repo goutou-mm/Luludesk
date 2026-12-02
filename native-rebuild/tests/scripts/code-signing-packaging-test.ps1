@@ -50,8 +50,8 @@ $cmakeProbe = Join-Path $root 'read-publisher.cmake'
 Check ($LASTEXITCODE -eq 0) 'The exact Publisher CMake cache must parse.'
 Check ([IO.File]::ReadAllText((Join-Path $root 'publisher.txt')) -ceq $context.Subject) 'CMake must preserve quotes, dollar signs, Unicode-safe text and semicolons in the certificate Subject.'
 $owned = @(Get-LumeOwnedSigningFiles)
-Check ($owned.Count -eq 11 -and @($owned | Sort-Object -Unique).Count -eq 11) 'The owned product allowlist must be complete and unique.'
-Check (@($owned | Where-Object {$_ -match 'taskbar|WebView|mpv\.exe|d3dcompiler|test'}).Count -eq 0) 'Pinned third-party binaries and test programs must not be selected for signing.'
+Check ($owned.Count -eq 10 -and @($owned | Sort-Object -Unique).Count -eq 10) 'The owned product allowlist must be complete and unique.'
+Check (@($owned | Where-Object {$_ -match 'taskbar|WebView|mpv\.exe|lume-mpv-stream|d3dcompiler|test'}).Count -eq 0) 'Pinned third-party binaries and test programs must not be selected for signing.'
 
 # These are explicit mocks: no certificate store, private-key provider or real
 # signing process is used by the following control-flow checks.

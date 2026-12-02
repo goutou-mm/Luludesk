@@ -3,9 +3,8 @@
 > 本清单基于上游 Lume 1.1.5 的 `THIRD-PARTY.md`，**原文备份**在
 > `docs/upstream-THIRD-PARTY.md`。
 >
-> 当前仓库处于**导入基线状态**，仍包含上游全部第三方组件。按首版范围
-> 删除整个壁纸模块后，mpv / FFmpeg / libplacebo 及 `lume-mpv-stream.dll`
-> 将从发行物中移除，届时须同步更新本清单。
+> 当前安装包配方已移除上游用于桌面壁纸验收的播放器载荷及 `lume-mpv-stream.dll`。
+> 下表保留上游壁纸播放器的来源记录。Folia 音乐的 HiFi 运行时代码仍在仓库中。
 > 完整合规边界与 copyleft 组件要点见 `ATTRIBUTION.md` 第五节。
 
 ---
@@ -21,7 +20,7 @@ Luludesk 客户端整体按 AGPL-3.0 发布（见 `LICENSE`）。其中包含的
 | Folia 在线音乐适配器 | AGPL-3.0 | `native-rebuild/music-runtime/vendor/folia/` | 四个平台适配器源码及上游信息见 `music-runtime/vendor/SOURCES.md`，宿主适配位于 `music-runtime/provider/` |
 | Mineradio（XxHuberrr/Mineradio） | GPL-3.0 | 星河粒子着色器与几何：`ui/music-effects/reference/`、`ui/music-visualizers/vendor/` | 经 Folia 移植 |
 | TranslucentTB 2026.1 | GPL-3.0 | `native-rebuild/vendor/taskbar-runtime/2026.1/` | Windows 11 任务栏核心，独立进程。上游源码提交 `322e2b7395a51975150126276308b415970e080b`，Lume 补丁 `lume-taskbar-core.patch`，详见同目录 `NOTICE.md` |
-| mpv（含 FFmpeg、libplacebo） | GPL-2.0+ / LGPL | 安装包 `wallpaper-runtime/mpv.exe`（不在本仓库） | 壁纸播放器，独立进程。版本：mpv v0.41.0-724-g71ebd0840，FFmpeg N-124864-gf8af47b64，libplacebo v7.365.0。源码见 https://github.com/mpv-player/mpv 、https://ffmpeg.org 、https://code.videolan.org/videolan/libplacebo |
+| mpv（含 FFmpeg、libplacebo） | GPL-2.0+ / LGPL | 上游验收包 `wallpaper-runtime/mpv.exe` | 历史载荷。版本为 mpv v0.41.0-724-g71ebd0840、FFmpeg N-124864-gf8af47b64、libplacebo v7.365.0。源码见 https://github.com/mpv-player/mpv 、https://ffmpeg.org 、https://code.videolan.org/videolan/libplacebo |
 | 组件菜单、颜色选择器、位置编辑器 | GPL（见目录 `LICENSE`） | `native-rebuild/platform/windows/widget_ui/` | 来源见同目录 `SOURCES.md` |
 
 ## 宽松许可组件

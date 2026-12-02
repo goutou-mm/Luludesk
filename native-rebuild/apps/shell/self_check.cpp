@@ -4,9 +4,7 @@
 
 #include <windows.h>
 #include <bcrypt.h>
-#include <d3d11.h>
 #include <tlhelp32.h>
-#include <wrl/client.h>
 
 #include <algorithm>
 #include <array>
@@ -19,7 +17,6 @@
 namespace lume::shell {
 namespace {
 namespace fs = std::filesystem;
-using Microsoft::WRL::ComPtr;
 using lume::text::Utf8;
 
 std::wstring Lower(std::wstring value) {
@@ -108,22 +105,6 @@ SelfCheck Runtime(const fs::path& install) {
     return check;
 }
 
-SelfCheck Wallpaper(const fs::path& install) {
-    SelfCheck check{"wallpaper", CheckStatus::Ok, "动态壁纸播放器", "mpv 与解密插件齐全", {}};
-    std::vector<std::string> missing;
-    for (const auto* name : {L"wallpaper-runtime\\mpv.exe", L"wallpaper-runtime\\lume-mpv-stream.dll", L"wallpaper-runtime\\d3dcompiler_43.dll"}) {
-        std::error_code error;
-        if (!fs::is_regular_file(install / name, error)) missing.push_back(Utf8(name));
-    }
-    if (!missing.empty()) {
-        check.status = CheckStatus::Problem;
-        check.detail = "缺少";
-        for (const auto& item : missing) check.detail += " " + item;
-        check.fix = "安全软件可能拦截或删除了壁纸播放器：把 Luludesk 安装目录加入信任区后重新安装 Luludesk。";
-    }
-    return check;
-}
-
 // Helper programs security software tends to quarantine: without
 // LuludeskIconHost.exe the organizer shows no icons (items still open in process).
 SelfCheck Helpers(const fs::path& install) {
@@ -137,48 +118,6 @@ SelfCheck Helpers(const fs::path& install) {
         check.status = CheckStatus::Problem;
         check.detail = "缺少 " + missing + "（图标收纳的图标、本地音乐可能无法使用）";
         check.fix = "安全软件可能删除了这些文件：把 Luludesk 安装目录加入信任区后重新安装 Luludesk。";
-    }
-    return check;
-}
-
-// Whether the GPU decodes the codecs official wallpapers use. Without it mpv
-// falls back to software decoding: it still plays, at a much higher CPU cost.
-SelfCheck GpuDecode() {
-    SelfCheck check{"gpu-decode", CheckStatus::Unknown, "壁纸显卡解码", {}, {}};
-    ComPtr<ID3D11Device> device;
-    D3D_FEATURE_LEVEL level{};
-    if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_VIDEO_SUPPORT, nullptr, 0,
-                                 D3D11_SDK_VERSION, &device, &level, nullptr))) {
-        if (FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION,
-                                     &device, &level, nullptr))) {
-            check.status = CheckStatus::Problem;
-            check.detail = "无法创建 Direct3D 11 硬件设备";
-            check.fix = "请安装或更新显卡驱动（不要使用 Windows 自带的“基本显示适配器”驱动）。";
-            return check;
-        }
-        check.status = CheckStatus::Problem;
-        check.detail = "显卡驱动不提供视频解码";
-        check.fix = "动态壁纸会改用 CPU 解码，耗电和占用更高：请更新显卡驱动，或在设置中开启平衡模式。";
-        return check;
-    }
-    ComPtr<ID3D11VideoDevice> video;
-    if (FAILED(device.As(&video))) { check.detail = "无法查询视频解码能力"; return check; }
-    static const GUID H264 = {0x1b81be68, 0xa0c7, 0x11d3, {0xb9, 0x84, 0x00, 0xc0, 0x4f, 0x2e, 0x73, 0xc5}};
-    static const GUID Hevc = {0x5b11d51b, 0x2f4c, 0x4452, {0xbc, 0xc3, 0x09, 0xf2, 0xa1, 0x16, 0x0c, 0xc0}};
-    bool h264 = false, hevc = false;
-    for (UINT i = 0, count = video->GetVideoDecoderProfileCount(); i < count; ++i) {
-        GUID profile{};
-        if (FAILED(video->GetVideoDecoderProfile(i, &profile))) continue;
-        h264 = h264 || IsEqualGUID(profile, H264);
-        hevc = hevc || IsEqualGUID(profile, Hevc);
-    }
-    if (h264) {
-        check.status = CheckStatus::Ok;
-        check.detail = std::string("支持 H.264") + (hevc ? " 与 HEVC" : "（不支持 HEVC，HEVC 壁纸将用 CPU 解码）") + " 硬件解码";
-    } else {
-        check.status = CheckStatus::Problem;
-        check.detail = "显卡不支持 H.264 硬件解码";
-        check.fix = "动态壁纸会改用 CPU 解码，耗电和占用更高：请更新显卡驱动，或在设置中开启平衡模式。";
     }
     return check;
 }
@@ -348,9 +287,7 @@ std::vector<SelfCheck> RunSelfChecks(const fs::path& installDirectory, const nlo
         catch (...) { checks.push_back({id, CheckStatus::Unknown, title, "检查时出错", {}}); }
     };
     guard(Runtime, "runtime", "运行库（msvcp140 等）");
-    guard(Wallpaper, "wallpaper", "动态壁纸播放器");
     guard(Helpers, "helpers", "辅助程序");
-    try { checks.push_back(GpuDecode()); } catch (...) { checks.push_back({"gpu-decode", CheckStatus::Unknown, "壁纸显卡解码", "检查时出错", {}}); }
     bool transparency = true;
     if (modules.is_object()) {
         const auto state = modules.find("taskbar-state");

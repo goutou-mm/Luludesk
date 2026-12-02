@@ -1,9 +1,7 @@
 ﻿param(
-    [switch]$IncludeWallpaperValidationRuntime,
-    [string]$WallpaperRuntimeRoot = '',
     [string]$MusicRuntimeRoot = '',
     [switch]$BundledMusicRuntime = $true,
-    [switch]$WallpaperValidationOnly,
+    [switch]$LocalAcceptance,
     [switch]$AllowDirtySource,
     [ValidateSet('Quick', 'Incremental', 'Full')][string]$VerificationMode = 'Incremental',
     [string]$OutputDirectory = 'H:\refactor\project',
@@ -62,7 +60,6 @@ function Set-ProbeEnvironment {
     $Info.EnvironmentVariables[$Name] = $Value
 }
 & (Join-Path $PSScriptRoot 'webview-runtime-packaging-test.ps1') -RepositoryRoot $repoRoot
-& (Join-Path $PSScriptRoot 'wallpaper-runtime-packaging-test.ps1') -RepositoryRoot $repoRoot
 & (Join-Path $PSScriptRoot 'notification-identity-packaging-test.ps1') -RepositoryRoot $repoRoot
 $releaseRoot = Join-Path $repoRoot 'build-artifacts\native-rebuild\release'
 $packageRoot = Join-Path $repoRoot ('build-artifacts\native-rebuild\package-original-pages\' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss-fff'))
@@ -86,12 +83,6 @@ $sourceDescription = if ($dirty) {
     "$commit + uncommitted working-tree changes"
 } else {
     $commit
-}
-if (-not $IncludeWallpaperValidationRuntime) {
-    throw 'Wallpaper runtime is validation-only until mpv provenance and dependency licenses are complete; use -IncludeWallpaperValidationRuntime for the explicitly labeled local acceptance package'
-}
-if ($WallpaperValidationOnly -and -not $IncludeWallpaperValidationRuntime) {
-    throw 'WallpaperValidationOnly requires IncludeWallpaperValidationRuntime'
 }
 # Bind the shipped products and statically linked probes to this clean checkout.
 # A passing probe alone cannot prove an older LuludeskShell.exe contains the change.
@@ -170,7 +161,7 @@ foreach ($path in @((Join-Path $releaseRoot 'ui\index.html'), (Join-Path $releas
 # x86 hosts/hooks already come from the normal Release build; do not rebuild
 # a separate verification-only tree on every isolated acceptance package.
 $animationTools = $null
-if (-not $WallpaperValidationOnly) {
+if (-not $LocalAcceptance) {
     do {
         $animationTools = Join-Path $repoRoot ('build-artifacts\av-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
     } while (Test-Path -LiteralPath $animationTools)
@@ -196,7 +187,6 @@ $settingsAccountProbes = @(
   'lume-ui-integrity-test',
   'lume-material-capture-retirement-test',
   'lume-material-presentation-recovery-test',
-  'lume-mpv-process-controller-test',
   'lume-interface-scale-window-test',
   'lume-window-layer-policy-test', 'lume-widget-display-restore-test',
   'lume-application-tray-menu-test',
@@ -210,7 +200,6 @@ $settingsAccountProbes = @(
   'lume-dock-interaction-test',
   'lume-dock-snapshot-cache-test',
   'lume-dock-reflection-test',
-  'lume-wallpaper-session-test',
   'lume-spectrum-capture-test',
   'lume-taskbar-controller-test', 'lume-taskbar-store-test', 'lume-taskbar-runtime-test', 'lume-taskbar-session-test',
   'lume-taskbar-payload-test', 'lume-taskbar-frameworks-test',
@@ -283,7 +272,7 @@ Copy-Item -LiteralPath $probeManifestPath -Destination (Join-Path $packageRoot '
 $probeSources = @{}
 foreach ($name in (@('lume-webview-page-window-test', 'lume-organizer-icon-fixture') + $settingsAccountProbes + $installerProbes + $updateProbes + $acceptanceProbes + $musicProbes)) {
     if ($name -eq 'minimize-runtime-test32') {
-        if ($WallpaperValidationOnly) { continue }
+        if ($LocalAcceptance) { continue }
         $source = Join-Path $animationTools 'minimize-runtime-test32.exe'
         $expectedRoot = $animationTools
     } else {
@@ -404,7 +393,7 @@ if ($NotificationIdentityPackage) {
         throw 'Signed notification identity package changed during staging.'
     }
     $notificationIdentityMode = 'signed-auto-registration'
-} elseif (-not $WallpaperValidationOnly) {
+} elseif (-not $LocalAcceptance) {
     throw 'A user-ready notification installer requires -NotificationIdentityPackage <trusted signed MSIX>. Metadata-only output is limited to local validation mode.'
 }
 $webViewRuntimeManifestPath = Join-Path $repoRoot 'native-rebuild\packaging\webview2-runtime.json'
@@ -435,56 +424,6 @@ if ((Get-FileHash -LiteralPath $webViewRuntimeInstaller -Algorithm SHA256).Hash 
     throw "Unexpected WebView2 runtime hash: $webViewRuntimeInstaller"
 }
 Copy-Item -LiteralPath $webViewRuntimeInstaller -Destination (Join-Path $stage $webViewRuntime.installerFile)
-$runtimeRoot = if ($WallpaperRuntimeRoot) {
-    [IO.Path]::GetFullPath($WallpaperRuntimeRoot)
-} else {
-    Join-Path $repoRoot 'build-artifacts\native-rebuild\wallpaper-runtime'
-}
-$allowedRuntimeRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot 'build-artifacts\native-rebuild\wallpaper-runtime')).TrimEnd('\', '/')
-if (-not $runtimeRoot.Equals($allowedRuntimeRoot, [StringComparison]::OrdinalIgnoreCase) -and
-    -not $runtimeRoot.StartsWith($allowedRuntimeRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
-    throw "Wallpaper runtime must remain under the repository validation directory: $runtimeRoot"
-}
-$runtimeExpectedHashes = @{
-    'mpv.exe' = '3BA74E88277E76E830967BEA421E63492A43603F6950858B1217CC57C2D1A4E5'
-    'd3dcompiler_43.dll' = '4B074A3976399DC735484F5D43D04B519B7BDEE8AC719D9AB8ED6BD4E6BE0345'
-}
-foreach ($runtimeFile in $runtimeExpectedHashes.Keys) {
-    $runtimeSource = Join-Path $runtimeRoot $runtimeFile
-    if (-not (Test-Path -LiteralPath $runtimeSource -PathType Leaf)) {
-        throw "Missing validation wallpaper runtime input: $runtimeSource"
-    }
-    $runtimeHash = (Get-FileHash -LiteralPath $runtimeSource -Algorithm SHA256).Hash
-    if ($runtimeHash -ne $runtimeExpectedHashes[$runtimeFile]) {
-        throw "Unexpected validation wallpaper runtime hash: $runtimeFile ($runtimeHash)"
-    }
-    $runtimeDestination = Join-Path $stage ("wallpaper-runtime\$runtimeFile")
-    New-Item -ItemType Directory -Force -Path (Split-Path $runtimeDestination -Parent) | Out-Null
-    Copy-Item -LiteralPath $runtimeSource -Destination $runtimeDestination
-}
-# Luludesk's own mpv plugin (built here) reads protected wallpapers over a named pipe.
-Copy-Item -LiteralPath (Join-Path $releaseRoot 'lume-mpv-stream.dll') -Destination (Join-Path $stage 'wallpaper-runtime\lume-mpv-stream.dll')
-$auditFiles = @('player-provenance.json', 'provenance-audit.json', 'REVIEW-HANDOFF.txt')
-if (@($auditFiles | Where-Object { -not (Test-Path -LiteralPath (Join-Path $runtimeRoot $_) -PathType Leaf) }).Count -eq 0) {
-    $auditRoot = Join-Path $packageRoot 'wallpaper-runtime-audit'
-    New-Item -ItemType Directory -Force -Path $auditRoot | Out-Null
-    foreach ($auditFile in $auditFiles) {
-        Copy-Item -LiteralPath (Join-Path $runtimeRoot $auditFile) -Destination (Join-Path $auditRoot $auditFile)
-    }
-} else {
-    Write-Warning 'Wallpaper runtime audit sidecars are unavailable; pinned payload hashes remain required and formal-release provenance remains pending.'
-}
-$runtimeHash = (Get-FileHash -LiteralPath (Join-Path $stage 'wallpaper-runtime\mpv.exe') -Algorithm SHA256).Hash
-$runtimeNotice = @"
-Luludesk 壁纸本机验收运行时
-
-本目录只用于本机功能验收，不代表正式商业发行载荷。
-播放器来自原版只读目录的验证副本，完整 mpv/FFmpeg/libplacebo 构建来源和依赖许可仍在审计。
-请在正式发行前完成来源、哈希、依赖和许可证核对。
-
-mpv.exe SHA-256: $runtimeHash
-"@
-$runtimeNotice | Set-Content -LiteralPath (Join-Path $stage 'wallpaper-runtime\VALIDATION-ONLY.txt') -Encoding utf8
 # Keep the narrowly pinned taskbar dependency complete without copying a stale
 # build directory or allowing extra executables into the installer.
 $taskbarFiles = @('LICENSE.md', 'NOTICE.md', 'SOURCE.md', 'lume-taskbar-core.patch', 'settings.json', 'SHA256SUMS.txt',
@@ -559,10 +498,10 @@ if ($notificationIdentityPackageHash) {
 } else {
     Add-Content -LiteralPath (Join-Path $stage 'AcceptanceNotes.txt') -Value '本包只有通知身份元数据，未携带受信签名 MSIX，不会自动注册身份。面向普通用户的即时通知部署尚未就绪；本机开发身份实测不能作为所有用户秒接收的证据。现有桌面接收路径继续作为后备。' -Encoding utf8
 }
-if ($WallpaperValidationOnly) {
+if ($LocalAcceptance) {
     Add-Content -LiteralPath (Join-Path $stage 'AcceptanceNotes.txt') -Value @"
 
-本包为音乐、设置、账号和壁纸本机验收模式。校验模式：$VerificationMode。每包重新检查完整解包、所有载荷哈希、播放器、WebView2 首屏/关闭、安装退出与真实磨砂和桌面层级；其他隔离回归可复用 24 小时内相同测试程序、运行依赖和环境的成功记录，具体执行/复用列表见打包记录 probe-results.json。Full 模式重新执行全部回归。
+本包为音乐、设置和账号本机验收模式。校验模式：$VerificationMode。每包重新检查完整解包、所有载荷哈希、WebView2 首屏/关闭、安装退出与真实磨砂和桌面层级；其他隔离回归可复用 24 小时内相同测试程序、运行依赖和环境的成功记录，具体执行/复用列表见打包记录 probe-results.json。Full 模式重新执行全部回归。
 依赖当前桌面焦点、鼠标位置或系统窗口时序的组件交互探针本轮未执行，不能据此判断全部组件验收通过。
 音乐采用固定 Folia 版本的网易云、QQ音乐、酷狗和汽水四个平台链路；原生界面/音频继续保留，协议运行时按需启动。运行时全部文件、生产依赖、来源和源码新鲜度已校验；真实账号登录、订阅歌曲、联网读写和播放仍待用户验收。
 新增本地库、元数据/封面、队列恢复、音量/静音、真实音频分析，以及默认隐藏的原生桌面音乐组件和系统媒体控制。
@@ -661,7 +600,6 @@ if ($codeSigningEnabled) {
     foreach ($relative in (Get-LumeOwnedSigningFiles)) {
         $installedRelative = switch ($relative) {
             'LuludeskSetupShutdown.exe' { '{tmp}/LuludeskSetupShutdown.exe' }
-            'lume-mpv-stream.dll' { '{app}/wallpaper-runtime/lume-mpv-stream.dll' }
             default { '{app}/' + $relative }
         }
         $record = Assert-LumeSignedFile -Path (Join-Path $extractRoot $installedRelative) -Context $codeSigningContext
@@ -679,32 +617,6 @@ if ($codeSigningEnabled) {
         ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $packageRoot 'signing-evidence.json') -Encoding utf8
     Complete-PackagePhase 'extracted-product-and-identity-signature-verification'
 }
-if ($IncludeWallpaperValidationRuntime) {
-    $runtimeProbe = Join-Path $extractRoot '{app}\wallpaper-runtime\mpv.exe'
-    $runtimeInfo = [System.Diagnostics.ProcessStartInfo]::new()
-    $runtimeInfo.FileName = $runtimeProbe
-    $runtimeInfo.Arguments = '--no-config --version'
-    $runtimeInfo.WorkingDirectory = Join-Path $extractRoot '{app}\wallpaper-runtime'
-    $runtimeInfo.UseShellExecute = $false
-    $runtimeInfo.CreateNoWindow = $true
-    $runtimeInfo.RedirectStandardOutput = $true
-    $runtimeInfo.RedirectStandardError = $true
-    Set-ProbeEnvironment $runtimeInfo 'PATH' "$env:SystemRoot\System32;$env:SystemRoot"
-    $runtimeProcess = [System.Diagnostics.Process]::Start($runtimeInfo)
-    try {
-        $runtimeStdout = $runtimeProcess.StandardOutput.ReadToEndAsync()
-        $runtimeStderr = $runtimeProcess.StandardError.ReadToEndAsync()
-        if (-not $runtimeProcess.WaitForExit(20000)) {
-            $runtimeProcess.Kill()
-            $runtimeProcess.WaitForExit()
-            throw 'Packaged wallpaper runtime probe timed out'
-        }
-        ($runtimeStdout.GetAwaiter().GetResult() + $runtimeStderr.GetAwaiter().GetResult()) |
-            Set-Content -LiteralPath (Join-Path $packageRoot 'clean-path-wallpaper-runtime.txt') -Encoding utf8
-        if ($runtimeProcess.ExitCode -ne 0) { throw 'Packaged wallpaper runtime probe failed' }
-    } finally { $runtimeProcess.Dispose() }
-}
-Complete-PackagePhase 'wallpaper-runtime-smoke'
 # Test executable is copied only to the verification extraction, never to the installer.
 Copy-Item -LiteralPath $probeSources['lume-organizer-icon-fixture'] -Destination (Join-Path $extractRoot '{app}\lume-organizer-icon-fixture.exe')
 $probe = Join-Path $extractRoot '{app}\lume-webview-page-window-test.exe'
@@ -738,10 +650,7 @@ try {
     $info.EnvironmentVariables.Remove('LUME_CORNER_DIAGNOSTICS')
 }
 Complete-PackagePhase 'webview-startup-smoke'
-$acceptanceRuns = @($settingsAccountProbes | ForEach-Object {
-    [pscustomobject]@{name=$_; mode=$(if($_ -eq 'lume-wallpaper-session-test'){'download-admission-only'}
-        elseif($_ -eq 'lume-mpv-process-controller-test'){'startup-visibility-only'}else{''})}
-})
+$acceptanceRuns = @($settingsAccountProbes | ForEach-Object { [pscustomobject]@{name=$_; mode=''} })
 # Keep online probes on fake transports, desktop controls offscreen, and desktop
 # composition in verification mode. Live/SMTC smoke switches are never automatic.
 $acceptanceRuns += @($musicProbes | ForEach-Object { [pscustomobject]@{name=$_; mode=''} })
@@ -750,12 +659,12 @@ $acceptanceRuns += @($updateProbes | ForEach-Object { [pscustomobject]@{name=$_;
 $acceptanceRuns += [pscustomobject]@{name='lume-update-presenter-test'; mode='real-material'}
 $acceptanceRuns += [pscustomobject]@{name='lume-widget-layer-stress-test'; mode=''}
 $acceptanceRuns += [pscustomobject]@{name='lume-material-capture-compatibility-test'; mode=''}
-# Exercise the extracted DLL even in the compact wallpaper-validation package.
+# Exercise the extracted DLL even in the local acceptance package.
 # Listing it as alwaysRun alone cannot include a probe omitted from this list.
 $acceptanceRuns += [pscustomobject]@{name='lume-native-material-test'; mode=''}
 $acceptanceRuns += [pscustomobject]@{name='lume-desktop-icons-session-test'; mode='persistence-only'}
 $acceptanceRuns += [pscustomobject]@{name='lume-organizer-session-test'; mode='large-collection'}
-if (-not $WallpaperValidationOnly) {
+if (-not $LocalAcceptance) {
     $acceptanceRuns += @($acceptanceProbes | Where-Object { $_ -notin @('lume-widget-layer-stress-test', 'lume-material-capture-compatibility-test', 'lume-native-material-test') } | ForEach-Object { [pscustomobject]@{name=$_; mode=''} })
     $acceptanceRuns += [pscustomobject]@{name='lume-native-widget-window-test'; mode='snap-system-release'}
     $acceptanceRuns += [pscustomobject]@{name='lume-organizer-session-test'; mode='editor-material'}
@@ -816,7 +725,7 @@ foreach ($run in $acceptanceRuns) {
         'lume-taskbar-store-test', 'lume-taskbar-session-test',
         'lume-taskbar-runtime-test', 'lume-diagnostic-report-test',
         'lume-material-capture-compatibility-test', 'lume-material-capture-retirement-test',
-        'lume-material-presentation-recovery-test', 'lume-native-material-test', 'lume-mpv-process-controller-test')
+        'lume-material-presentation-recovery-test', 'lume-native-material-test')
     # Quick: a build to try out. Packaging, unpack, payload hashes and the
     # install/update probes above still run; the isolated regressions do not.
     if ($VerificationMode -eq 'Quick' -and -not $alwaysRun) {
@@ -836,7 +745,7 @@ foreach ($run in $acceptanceRuns) {
         if ($name -notin $installerProbes -and $name -notin $updateProbes -and $name -ne 'lume-ui-integrity-test') {
             $cached = Get-PackageCachedPass $cachePath $cacheKey (Join-Path $repoRoot 'build-artifacts')
         }
-    } elseif ($VerificationMode -eq 'Incremental' -and $WallpaperValidationOnly -and -not $alwaysRun) {
+    } elseif ($VerificationMode -eq 'Incremental' -and $LocalAcceptance -and -not $alwaysRun) {
         $cached = Get-PackageCachedPass $cachePath $cacheKey (Join-Path $repoRoot 'build-artifacts')
     }
     if ($null -ne $cached) {
@@ -954,12 +863,11 @@ $verificationLines = @(
     'probe-evidence=probe-results.json; reused records are previous identical-input successes, not fresh runs',
     'integrity=pass',
     'all-payload-hashes=pass',
+    'desktop-wallpaper-runtime=excluded',
     'clean-path-webview-page-ready-and-close=pass',
     'first-visible-homepage=pass; startup-ready-gate-and-first-composed-frame',
     'install-upgrade-uninstall-and-commercial-release-eligibility=pending',
     'defaultDir=D:\Luludesk; existing install path reused',
-    'wallpaper-runtime=validation-only; formal-release-provenance-pending',
-    'clean-path-wallpaper-runtime-version-probe=pass'
     'clean-path-settings-account-isolated-and-lifecycle=pass'
     'clean-path-music-model-local-lyrics-session-host=pass'
     'clean-path-music-library-metadata-worker-protocol-and-persistence=pass'
@@ -990,8 +898,8 @@ if ($codeSigningEnabled) {
         "code-signing-certificate-thumbprint=$($codeSigningContext.Thumbprint)",
         "code-signing-publisher=$($codeSigningContext.Subject)", 'code-signing-evidence=signing-evidence.json')
 }
-if ($WallpaperValidationOnly) {
-    $verificationLines += 'interactive-acceptance-probes=skipped; wallpaper-validation-only-mode'
+if ($LocalAcceptance) {
+    $verificationLines += 'interactive-acceptance-probes=skipped; local-acceptance-mode'
     $verificationLines += 'desktop-state-dependent-component-probes=not-run'
 } else {
     $verificationLines += @(
@@ -1008,7 +916,7 @@ if ($WallpaperValidationOnly) {
         'clean-path-animation-x86-and-x64-cross-process-fixtures=pass'
     )
 }
-$verificationLines += 'scope=music-settings-account-wallpaper-validation-package; calendar-and-todo-local-only; live-system-matrix-see-acceptance-notes'
+$verificationLines += 'scope=music-settings-account-package; calendar-and-todo-local-only; live-system-matrix-see-acceptance-notes'
 $verificationLines | Set-Content -LiteralPath (Join-Path $packageRoot ($outputName + '.sha256.txt')) -Encoding utf8
 Complete-PackagePhase 'delivery'
 [ordered]@{totalSeconds=[math]::Round($totalWatch.Elapsed.TotalSeconds, 3); phases=@($phaseTimings.ToArray());

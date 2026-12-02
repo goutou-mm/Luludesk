@@ -18,7 +18,11 @@ clone 本仓库后按下面顺序读，就能直接接着改，不用把背景�
   产物全部 `Luludesk*`、UI 测试 622/920 通过）。Step 1 提交 `cc30bd0`
   已推送并经 GitHub 连接器复核，远程 `main` 与本地一致。
   施工脚本 `tools/rebrand.cjs` 幂等可复跑；**内部在线端点域名未改，留 Step 3 整段删**。
-  下一步是 **Step 2 删壁纸模块**，施工图见 `build-baseline/IDENTITY-MAP.md` 第十一节
+  **Step 2 删壁纸模块进行中**：打包脚本已移除桌面壁纸播放器载荷及专用验收参数，
+  本机验收改用 `-LocalAcceptance`。主程序已停用桌面壁纸会话，首页改为桌面美化目录。
+  启动自检和新诊断报告已移除壁纸专用探针与历史数据导出。下一步清理通用设置和遗留壁纸源码，
+  保留音乐背景自己的文件库。当前没有 Windows 11 测试环境，安装、升级、卸载和桌面效果验收待补。
+  施工图见 `build-baseline/IDENTITY-MAP.md` 第十一节
   （已定稿：98 个路径、CMake 深度耦合、Folia hifi mpv **必须保留**、
   `ATTRIBUTION.md` 存在早于代码的「已移除」预先声明需复核）。
 

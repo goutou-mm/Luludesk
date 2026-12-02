@@ -50,7 +50,7 @@ test('关闭工作进程创建时即加入退出保护，避免创建与挂接�
   assert.ok(worker.indexOf('PROC_THREAD_ATTRIBUTE_JOB_LIST')<worker.indexOf('CreateProcessW'));
 });
 
-test('验收包固定执行设置账号探针，壁纸模式不跳过新功能',()=>{
+test('本机验收包保留设置与账号探针',()=>{
   const packageScript=fs.readFileSync(new URL('../../tests/scripts/package-original-pages.ps1',import.meta.url),'utf8');
   const mainCmake=fs.readFileSync(new URL('../../CMakeLists.txt',import.meta.url),'utf8');
   for(const target of ['lume-account-security-test','lume-account-session-test','lume-account-rotation-test',
@@ -62,4 +62,13 @@ test('验收包固定执行设置账号探针，壁纸模式不跳过新功能',
   assert.match(packageScript,/\$acceptanceRuns = @\(\$settingsAccountProbes \|/);
   assert.match(packageScript,/clean-path-settings-account-isolated-and-lifecycle=pass/);
   assert.doesNotMatch(packageScript,/local-only-no-cloud/);
+});
+
+test('安装包排除桌面壁纸运行时并保留音乐运行时',()=>{
+  const installer=fs.readFileSync(new URL('../../packaging/LuludeskSetup.iss',import.meta.url),'utf8');
+  const packageScript=fs.readFileSync(new URL('../../tests/scripts/package-original-pages.ps1',import.meta.url),'utf8');
+  assert.doesNotMatch(installer,/wallpaper-runtime|\{app\}\\Wallpapers|lume-mpv-stream\.dll/i);
+  assert.doesNotMatch(packageScript,/IncludeWallpaperValidationRuntime|WallpaperValidationOnly|WallpaperRuntimeRoot|lume-mpv-stream\.dll/);
+  assert.match(packageScript,/\[switch\]\$LocalAcceptance/);
+  assert.match(installer,/\{app\}\\music-runtime/);
 });

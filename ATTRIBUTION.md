@@ -49,7 +49,9 @@ Luludesk 是 [Lume / Lumedesktop](https://github.com/HloongDev/Lumedesktop) 的*
 
 **实施进度（2026-12-02）**：上表是产品化路线，**当前已实际完成第 1、7 项，
 以及第 6 项中的安装器 `MinVersion=10.0.22000`、About 页第 5(d) 条法律声明、
-全部品牌图形资产替换**；第 2–5 项及第 6 项剩余部分为后续步骤，尚未实施。
+全部品牌图形资产替换**。第 2 项已移除打包链路中的桌面壁纸播放器载荷，主程序已停用壁纸会话和管理页入口。
+新诊断报告已移除壁纸历史数据导出。遗留设置和源码仍待清理。
+第 3–5 项及第 6 项剩余部分为后续步骤。
 逐项变更与日期以本仓库 Git 提交历史为准，施工与验收记录见
 `build-baseline/IDENTITY-MAP.md`、`build-baseline/BASELINE.md`。
 
@@ -125,8 +127,8 @@ to the whole of the work"，该条件随作品整体向下游传递。
 | Three.js / PixiJS / React / nlohmann/json 等 | MIT / ISC / BSD / Apache-2.0 | 各 vendor 目录 | 见 `THIRD-PARTY.md` |
 | WebView2 SDK | 微软 WebView2 SDK 许可 | nuget.org（构建时） | WebView 运行时 |
 
-**已随壁纸模块移除**：mpv / FFmpeg / libplacebo（GPL-2.0+ / LGPL）、
-`lume-mpv-stream.dll`。首版发行物中不包含这些组件。
+当前安装包配方已移除上游用于桌面壁纸验收的 mpv / FFmpeg / libplacebo
+（GPL-2.0+ / LGPL）载荷及 `lume-mpv-stream.dll`。Folia 音乐的 HiFi 运行时代码仍在仓库中。
 
 完整清单、许可原文位置与再分发义务见 [`THIRD-PARTY.md`](THIRD-PARTY.md)；
 上游原始清单保留在 `upstream/lume/THIRD-PARTY.md` 备查。

@@ -939,12 +939,11 @@ test("wallpaper filters render dark glass menus with native value hooks", () => 
   assert.doesNotMatch(detail,/wallpaper-download-status|wallpaper-detail-download/);
 });
 
-test("search includes host catalog and local library but never advertises bundled previews as downloaded", () => {
-  const state={...ready(),query:"video"};
+test("manager search excludes the legacy wallpaper catalog and library", () => {
+  const state={...ready(),query:""};
   const html=search(state);
-  assert.match(html,/My video/);
-  assert.match(html,/data-wallpaper-source="local"/);
-  assert.doesNotMatch(html,/内置壁纸预览|Floating In Space/);
+  assert.match(html,/data-open="dock"/);
+  assert.doesNotMatch(html,/data-wallpaper-source|My video|Floating In Space/);
 });
 
 test("detail shows download progress and recovers after failure, and application uses the downloaded library identity", () => {

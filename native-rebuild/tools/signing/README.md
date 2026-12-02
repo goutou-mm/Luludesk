@@ -9,7 +9,7 @@ After the certificate has been activated and the provider is available, run
 from the repository root, replacing the public certificate thumbprint:
 
 ```powershell
-.\build-artifacts\native-rebuild\msvc-run.ps1 -Command ".\tests\scripts\package-original-pages.ps1 -IncludeWallpaperValidationRuntime -WallpaperValidationOnly -AllowDirtySource -VerificationMode Full -CertificateThumbprint '<40-digit certificate thumbprint>' -TimestampUrl 'http://time.certum.pl'"
+.\build-artifacts\native-rebuild\msvc-run.ps1 -Command ".\tests\scripts\package-original-pages.ps1 -LocalAcceptance -AllowDirtySource -VerificationMode Full -CertificateThumbprint '<40-digit certificate thumbprint>' -TimestampUrl 'http://time.certum.pl'"
 ```
 
 `CertificateStoreLocation` defaults to `CurrentUser`; `LocalMachine` can be

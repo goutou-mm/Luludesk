@@ -86,9 +86,6 @@ VersionInfoProductVersion=1.1.5
 Name: "chinesesimp"; MessagesFile: "{#SourcePath}\installer-languages\ChineseSimplified.isl"
 
 [Dirs]
-; Downloaded wallpapers live beside the program. Luludesk runs as the signed-in user,
-; so that user must be able to write here; uninstalling keeps the library.
-Name: "{app}\Wallpapers"; Permissions: users-modify; Flags: uninsneveruninstall
 ; Account, to-dos, music library and settings live here by default. Same rule:
 ; the signed-in user writes it and an uninstall keeps it.
 Name: "{app}\Data"; Permissions: users-modify; Flags: uninsneveruninstall
@@ -124,12 +121,6 @@ Source: "{#SourceDir}\LuludeskMinimizeHook32.dll"; DestDir: "{app}"; Flags: igno
 Source: "{#SourceDir}\LuludeskMinimizeHook64.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LuludeskMinimize.NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LuludeskMinimize.SOURCES.md"; DestDir: "{app}"; Flags: ignoreversion
-#if FileExists(SourceDir + "\wallpaper-runtime\mpv.exe")
-Source: "{#SourceDir}\wallpaper-runtime\mpv.exe"; DestDir: "{app}\wallpaper-runtime"; Flags: ignoreversion
-Source: "{#SourceDir}\wallpaper-runtime\d3dcompiler_43.dll"; DestDir: "{app}\wallpaper-runtime"; Flags: ignoreversion
-Source: "{#SourceDir}\wallpaper-runtime\lume-mpv-stream.dll"; DestDir: "{app}\wallpaper-runtime"; Flags: ignoreversion
-Source: "{#SourceDir}\wallpaper-runtime\VALIDATION-ONLY.txt"; DestDir: "{app}\wallpaper-runtime"; Flags: ignoreversion
-#endif
 Source: "{#SourceDir}\taskbar-runtime\*"; DestDir: "{app}\taskbar-runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\AcceptanceNotes.txt"; DestDir: "{app}"; Flags: ignoreversion
 #if FileExists(SourceDir + "\WidgetUI-LICENSE.txt")

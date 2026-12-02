@@ -219,8 +219,6 @@ int Run(const std::filesystem::path& phasePath, int rounds, DWORD dwell, DWORD c
     options.applicationSettings.preferencesPath = (config / "application.json").u8string();
     options.accountOptions.storageDirectory = (config / "account").u8string();
     options.updateNotification.statePath = (config / "updates.json").u8string();
-    options.wallpaperOptions.root = (config / "wallpaper").u8string();
-    options.wallpaperOptions.executable = L"";
     options.verificationDesktopIcons = [] { return std::vector<lume::platform::windows::DesktopIconsTarget>{}; };
     options.verification = true;
     options.startHidden = true;

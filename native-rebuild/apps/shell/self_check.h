@@ -6,12 +6,12 @@
 
 namespace lume::shell {
 // Startup self-check for the problems users ask about most: missing runtime
-// libraries (the "msvcp140.dll" error), the wallpaper player and its GPU
-// decoding, and what keeps the transparent taskbar from starting. A check
+// libraries (the "msvcp140.dll" error), helper processes, and what keeps
+// the transparent taskbar from starting. A check
 // that cannot tell reports Unknown, never Ok. Read-only; safe off the UI thread.
 enum class CheckStatus { Ok, Problem, Unknown };
 struct SelfCheck {
-    std::string id;       // runtime | wallpaper | helpers | gpu-decode | taskbar
+    std::string id;       // runtime | helpers | taskbar
     CheckStatus status = CheckStatus::Unknown;
     std::string title;    // Chinese, shown to the user
     std::string detail;   // what was found

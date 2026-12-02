@@ -104,7 +104,7 @@ function Get-LumeOwnedSigningFiles {
     # must retain their original bytes and are never selected recursively.
     return @('LuludeskLauncher.exe', 'LuludeskShell.exe', 'LuludeskMusicHost.exe', 'LuludeskIconHost.exe', 'LuludeskGlass.dll',
         'LuludeskMinimizeHost32.exe', 'LuludeskMinimizeHost64.exe', 'LuludeskMinimizeHook32.dll', 'LuludeskMinimizeHook64.dll',
-        'LuludeskSetupShutdown.exe', 'lume-mpv-stream.dll')
+        'LuludeskSetupShutdown.exe')
 }
 
 function Write-LumeSigningCMakeCache {

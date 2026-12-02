@@ -65,7 +65,6 @@ template<class Options> void Verify(const std::filesystem::path& root, bool inAp
         options.desktopIconsPreferencesPath = (root / "icons.json").u8string();
         options.taskbarPaths.stateFile = (root / "taskbar.json").u8string();
         options.minimizePreferencesPath = (root / "minimize.json").u8string();
-        options.wallpaperOptions.root = (root / "wallpapers").u8string();
         options.accountOptions.storageDirectory = (root / "account").u8string();
         auto settings = std::make_shared<File>();
         settings->value = {application_settings::ReadStatus::Loaded,

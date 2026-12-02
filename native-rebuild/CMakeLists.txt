@@ -29,7 +29,6 @@ set(lume_acceptance_probe_targets
   lume-window-layer-policy-test
   lume-widget-display-restore-test
   lume-application-tray-menu-test
-  lume-wallpaper-session-test
   lume-dynamic-island-test lume-desktop-dynamic-island-test
   lume-island-almanac-test
   lume-island-shape-mask-test lume-island-animation-updates-test lume-island-content-motion-test
@@ -72,7 +71,6 @@ set(lume_acceptance_probe_targets
   lume-reminder-ledger-test lume-local_reminder_runtime-test lume-reminder_presenter-test
   lume-todo-session-test lume-todo-board-test lume-desktop-reminder-test lume-native-material-test lume-material-shader-test
   lume-material-capture-compatibility-test lume-material-capture-retirement-test lume-material-presentation-recovery-test
-  lume-mpv-process-controller-test
   lume-material-capture-permission-test lume-material-capture-permission-session-test
   lume-desktop-service-lifecycle-test lume-music-library-coordinator-test
   lume-island-media-adapter-test lume-diagnostic-job-session-test

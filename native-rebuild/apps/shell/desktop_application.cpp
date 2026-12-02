@@ -91,16 +91,6 @@ MinimizeAnimationScope AnimationScope(const DesktopApplicationOptions& options) 
     if(!scope.threadId){scope.threadId=GetCurrentThreadId();scope.processId=GetCurrentProcessId();}
     return scope;
 }
-WallpaperSessionOptions WallpaperOptions(const DesktopApplicationOptions& options,bool balancedMode,
-    std::function<void(std::string,std::string)> downloaded,
-    std::function<void(std::string,std::string,std::function<void(std::string)>)> authorize) {
-    auto wallpaper=options.wallpaperOptions;
-    wallpaper.verification=options.verification;
-    wallpaper.balancedMode=balancedMode;
-    if(!wallpaper.downloadCompleted)wallpaper.downloadCompleted=std::move(downloaded);
-    if(!options.verification)wallpaper.authorizeDownload=std::move(authorize);
-    return wallpaper;
-}
 ApplicationSettingsOptions SettingsOptions(const DesktopApplicationOptions& options) {
     auto settings=options.applicationSettings;settings.verification=options.verification;return settings;
 }
@@ -128,7 +118,6 @@ MusicBackgroundSessionOptions MusicBackgroundOptions(const DesktopApplicationOpt
     background.verification = options.verification;
     background.initiallyVisible = false;
     background.wake = std::move(wake);
-    if(background.wallpaperLibraryRoot.empty())background.wallpaperLibraryRoot=options.wallpaperOptions.root;
     return background;
 }
 MusicFontAssetSessionOptions MusicFontOptions(const DesktopApplicationOptions& options,
@@ -491,14 +480,7 @@ struct DesktopApplication::State {
                 }
                 Post(message);
                 if(!exiting){dynamicIsland.SetEnglish(applicationSettings.Preferences().language=="en");lume::platform::windows::TodoSheetWindow::SetEnglish(applicationSettings.Preferences().language=="en");lume::platform::windows::ControlCenterWindow::SetEnglish(applicationSettings.Preferences().language=="en");updateNotifications.SetLanguage(applicationSettings.Preferences().language=="en");updateNotifications.Wake();Wake();}
-            },
-            [this](bool balanced){return wallpaper.SetBalancedMode(balanced);}),
-        wallpaper(instance,WallpaperOptions(this->options,applicationSettings.BalancedMode(),
-            [this](std::string id,std::string source){if(!exiting)account.RecordWallpaperDownload(std::move(id),std::move(source));},
-            [this](std::string id,std::string source,std::function<void(std::string)> completed){
-                if(exiting){completed("WALLPAPER_CANCELLED");return;}
-                account.AuthorizeWallpaperDownload(std::move(id),std::move(source),std::move(completed));}),
-            Poster()),
+            }, [](bool){return true;}),
         musicBackground(MusicBackgroundOptions(this->options,[this]{Wake();}),files),
         account(instance,AccountOptions(this->options),
             Poster()),
@@ -535,20 +517,6 @@ struct DesktopApplication::State {
             if(remindersStarted)reminders.Refresh();
             if(ready&&visible)Post(todoBoard.State());
         });
-        window.ConfigureWallpaper(
-            [this](const ui::WallpaperPageCommand& command){
-                if(exiting)return;
-                if(command.action==ui::WallpaperAction::Stats||command.action==ui::WallpaperAction::Like||
-                    command.action==ui::WallpaperAction::EndStats) {
-                    if(command.action!=ui::WallpaperAction::EndStats&&!wallpaper.IsOfficialId(command.id)) {
-                        account.HandleWallpaper({ui::WallpaperAction::EndStats});return;
-                    }
-                    account.HandleWallpaper(command);
-                }
-                else wallpaper.HandlePage(command,window.Handle());
-            },
-            wallpaper.MediaDirectory(),
-            [this](std::vector<std::wstring> paths){wallpaper.HandleDroppedFiles(std::move(paths));});
         window.ConfigureMusicDrop([this](std::vector<std::wstring> paths){
             if(!this->options.musicLibrary.root.empty()) {
                 if(!musicLibrary.Import(std::move(paths)))musicLibraryCoordinator.Failure("busy");
@@ -892,7 +860,6 @@ struct DesktopApplication::State {
         };};
         // Registration is startup order. Priorities preserve the production
         // teardown order independently of how features are declared below.
-        lifecycle.Add({"wallpaper",150,start(wallpaper),stop(wallpaper),[this]{return wallpaper.HasWork();}});
         lifecycle.Add({"clock",290,start(clock),stop(clock),[this]{return clock->Running();}});
         lifecycle.Add({"calendar",280,start(calendar),stop(calendar),[this]{return calendar->Running();}});
         lifecycle.Add({"performance",250,start(performance),stop(performance),[this]{return performance.Handle()!=nullptr;}});
@@ -992,7 +959,7 @@ struct DesktopApplication::State {
         auto modules=nlohmann::json::object();
         for(const auto& snapshot:{clock.State(),calendar.State(),performance.State(),spectrum.State(),pomodoro.State(),countdown.State(),moments.State(),
             almanac.State(),todayTodo.State(),weather.State(),organizer.State(),dock.State(),desktopIcons.State(),
-            taskbar.State(),minimize.State(),wallpaper.State(),applicationSettings.State()}) {
+            taskbar.State(),minimize.State(),applicationSettings.State()}) {
             const auto value=nlohmann::json::parse(Utf8(snapshot),nullptr,false);
             if(value.is_object())modules[value.value("type",std::string("unknown"))]=value;
         }
@@ -1175,7 +1142,6 @@ struct DesktopApplication::State {
     bool ObserveGame(const window_layer::Context& state) {
         if(exiting)return false;
         const bool idle=gamePolicy.Observe(state,GetTickCount64());
-        wallpaper.SetGameIdle(idle);
         // Keep a manager visible on another screen usable. Only suspend a
         // covered manager, and wake it immediately on Alt+Tab.
         const HWND manager=window.Handle();
@@ -1234,12 +1200,9 @@ struct DesktopApplication::State {
         Post(desktopIcons.State());
         Post(taskbar.State());
         if(options.minimizeVisible)Post(minimize.State());
-        const auto wallpaperState=wallpaper.State();
-        if(!wallpaperState.empty())Post(wallpaperState);
         Post(musicBackground.State());
         Post(applicationSettings.State());
         Post(account.State());
-        Post(account.WallpaperState());
         Post(music.State());
         Post(musicAccounts.State());
         Post(musicDesktop.State());
@@ -1344,7 +1307,7 @@ struct DesktopApplication::State {
         // Capture initial state only when the diagnostics feature is enabled.
         if constexpr(diagnostics::FeatureEnabled)for(const auto& snapshot:{clock.State(),calendar.State(),performance.State(),spectrum.State(),
             almanac.State(),todayTodo.State(),weather.State(),organizer.State(),dock.State(),desktopIcons.State(),
-            taskbar.State(),minimize.State(),wallpaper.State(),applicationSettings.State()})
+            taskbar.State(),minimize.State(),applicationSettings.State()})
             RecordDiagnosticMessage(Utf8(snapshot));
         updateNotifications.SetLanguage(applicationSettings.Preferences().language=="en");updateNotifications.Start();
         reminders.UpdateAppearance(Appearance());remindersStarted=true;reminders.Start();
@@ -1377,9 +1340,6 @@ struct DesktopApplication::State {
                 musicLibrary.SetVisible(false);
                 musicFonts.Cancel();musicBackground.CancelActive();musicBackground.SetVisible(false);
                 visible=false;ready=false;dynamicIsland.SetToolsVisible(false);dynamicIsland.ReleasePreview();radial.CancelCapture();calendar.ForEach([](CalendarSession& session){session.CancelEditor();});dock.Refresh();
-                ui::WallpaperPageCommand releasePreview;releasePreview.action=ui::WallpaperAction::EndPreview;
-                wallpaper.HandlePage(releasePreview);
-                account.HandleWallpaper({ui::WallpaperAction::EndStats});
             }
             // WebView Run consumes its own WM_QUIT and releases all COM ownership.
             // Retain this same native composition until its final widget closes.
@@ -1443,7 +1403,6 @@ struct DesktopApplication::State {
     TaskbarSession taskbar;
     MinimizeAnimationSession minimize;
     ApplicationSettingsSession applicationSettings;
-    WallpaperSession wallpaper;
     MusicBackgroundSession musicBackground;
     AccountSession account;
     MusicSession music;
@@ -1587,7 +1546,6 @@ int RunDesktopApplication(HINSTANCE instance){
     if(executableLength&&executableLength<executable.size()) {
         executable.resize(executableLength);
         options.taskbarPaths.payloadRoot=std::filesystem::path(executable).parent_path()/L"taskbar-runtime";
-        options.wallpaperOptions.executable=(std::filesystem::path(executable).parent_path()/L"wallpaper-runtime"/L"mpv.exe").wstring();
         options.music.executable=(std::filesystem::path(executable).parent_path()/L"LuludeskMusicHost.exe").wstring();
     }
     // 音符律动 melody analysis: whole-song decode and analysis on the session worker.
@@ -1615,8 +1573,7 @@ int RunDesktopApplication(HINSTANCE instance){
         options.musicFonts.root=std::filesystem::u8path(options.musicPreferencesPath).parent_path()/L"music-fonts";
     options.musicBackground.root=lume::platform::windows::GetMusicBackgroundRootPath();
     options.musicBackground.statePath=lume::platform::windows::GetMusicBackgroundPreferencesPath();
-    // The wallpaper folder is resolved once, before any window exists: an
-    // explicit choice from Settings wins, otherwise it follows the program.
+    // Keep legacy image imports available to the independent music background library.
     std::string wallpaperDirectory;
     if(!options.applicationSettings.preferencesPath.empty()){
         lume::platform::windows::LocalSettingsFileStore settingsFile;
@@ -1626,7 +1583,7 @@ int RunDesktopApplication(HINSTANCE instance){
             if(decoded.error.empty())wallpaperDirectory=decoded.preferences.wallpaperDirectory;
         }
     }
-    options.wallpaperOptions.root=lume::platform::windows::GetWallpaperRootPath(wallpaperDirectory);
+    options.musicBackground.wallpaperLibraryRoot=lume::platform::windows::GetWallpaperRootPath(wallpaperDirectory);
     int result=1;
     {lume::shell::DesktopApplication app(instance,std::move(options));result=app.Run();}
     lume::platform::windows::diag::Log("app","exited, code "+std::to_string(result));

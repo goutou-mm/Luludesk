@@ -153,7 +153,6 @@ int main() {
     options.calendarPreferencesPath = (root / "calendar.json").u8string();
     options.applicationSettings.preferencesPath = (root / "application.json").u8string();
     options.accountOptions.storageDirectory = (root / "account").u8string();
-    options.wallpaperOptions.root = (root / "wallpapers").u8string();
     options.musicPreferencesPath = (root / "music.json").u8string();
     Probe probe;
     options.musicAccounts.pollInterval = std::chrono::milliseconds(10);

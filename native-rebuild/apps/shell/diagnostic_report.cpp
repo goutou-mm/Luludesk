@@ -1,7 +1,6 @@
 #include "apps/shell/diagnostic_report.h"
 #include "apps/shell/resource_snapshot.h"
 #include "apps/shell/self_check.h"
-#include "apps/shell/wallpaper_resource_history.h"
 #include "platform/windows/diagnostics/runtime_log.h"
 #include "platform/windows/text_util.h"
 
@@ -417,7 +416,7 @@ Json RelatedSoftware() {
 
 Json Installation(const fs::path& install) {
     Json result{{"directory", install.u8string()}};
-    for (const auto* name : {L"LuludeskShell.exe",L"LuludeskGlass.dll", L"wallpaper-runtime\\mpv.exe", L"LuludeskMusicHost.exe", L"WebView2Loader.dll"}) {
+    for (const auto* name : {L"LuludeskShell.exe",L"LuludeskGlass.dll", L"LuludeskMusicHost.exe", L"WebView2Loader.dll"}) {
         const auto file = install / name;
         std::error_code error;
         if (!fs::is_regular_file(file, error)) { result["files"][Utf8(name)] = "missing"; continue; }
@@ -437,7 +436,7 @@ Json Installation(const fs::path& install) {
     return result;
 }
 
-// Windows' own records of Luludesk, mpv or WebView processes crashing or hanging.
+// Windows' own records of Luludesk or WebView processes crashing or hanging.
 struct CrashRecords {
     std::string text;
     std::vector<std::string> rows;  // Newest first, one readable line each.
@@ -509,7 +508,7 @@ CrashRecords CrashEvents() {
                 xml.resize(wcslen(xml.c_str()));
                 const auto lower = Lower(xml);
                 if (records.rows.size() < MaxEventRecords &&
-                    (Contains(lower, L"lume") || Contains(lower, L"mpv.exe") || Contains(lower, L"msedgewebview2"))) {
+                    (Contains(lower, L"lume") || Contains(lower, L"msedgewebview2"))) {
                     const auto text = Utf8(xml);
                     records.rows.push_back(EventRow(text));
                     raw += text + "\r\n\r\n";
@@ -522,7 +521,7 @@ CrashRecords CrashEvents() {
     records.truncated=records.truncated||scanned>=MaxScanned||GetTickCount64()-started>=3000;
     const std::string truncated=records.truncated?"Event scan stopped at its time, record or byte budget; absence of a match does not rule out older errors.\r\n":"";
     if (records.rows.empty()) {
-        records.text = records.truncated?truncated:"No Luludesk, mpv or WebView2 crash or hang records in the last 30 days.\r\n";
+        records.text = records.truncated?truncated:"No Luludesk or WebView2 crash or hang records in the last 30 days.\r\n";
         return records;
     }
     for (const auto& row : records.rows) records.text += row + "\r\n";
@@ -675,7 +674,6 @@ std::vector<std::string> Problems(const Json& modules) {
             const auto value = item.value().find(field);
             if (value == item.value().end() || !value->is_string()) continue;
             const auto text = value->get<std::string>();
-            if(std::string_view(field)=="catalogError"&&text=="WALLPAPER_CATALOG_CACHED")continue;
             const bool bad = (std::string(field).find("rror") != std::string::npos && !text.empty()) ||
                 text == "failed" || text == "unavailable" || text == "degraded" || text == "error" ||
                 (std::string_view(field)=="materialStatus"&&text=="transparent-fallback") ||
@@ -750,20 +748,11 @@ std::string Summary(const DiagnosticReportInput& input, const Json& system, cons
             "  slow_frame_gaps 是超过 1.6 个刷新周期的 UI 帧消息间隔次数，不是 GPU 实际丢帧数；耗时分项有嵌套，不能直接相加。\r\n"
             "  每手势仅写一条汇总，无图标路径、名称或原始坐标；日志约 1 MiB 轮转，保留当前与上一份。\r\n"
             "  processes.json 是导出时单点快照；显存 coverage=unavailable 表示未采集到，不代表占用为零。\r\n";
-    text += "\r\n动态壁纸长时间占用的采集方法:\r\n"
-            "  本版本运行时每分钟记录一次 Luludesk 拥有的壁纸进程 CPU、内存、显存及播放状态，无需额外开启采集。\r\n"
-            "  持续记录最近 72 小时，轮转文件总量上限 8 MiB；数据多时实际保留时段可能更短。\r\n"
-            "  出现整夜占用升高、游戏退出或息屏恢复后停住时，请在问题反馈中生成报告，并注明异常的大致时间。\r\n"
-            "  wallpaper-resource-summary.txt / .json 汇总记录时段、异常时间、峰值与变化、进程更换和播放器重建线索；CSV 可按时间核对。\r\n"
-            "  显存计数仅作辅助分析，缺测不是零；占用升高或一次计数不能单独判定泄漏。\r\n"
-            "  历史用于归因 Luludesk 壁纸进程占用，不能单独证明动态壁纸导致全机异常。旧版本未记录的时段不会凭空补出历史。\r\n"
-            "  诊断 ZIP 自动保留最多 5 份、总量不超过 160 MiB，成功生成新包后清理最旧的自有报告；解压目录和其他文件不会清理。\r\n";
+    text += "\r\n  诊断 ZIP 自动保留最多 5 份、总量不超过 160 MiB，成功生成新包后清理最旧的自有报告；解压目录和其他文件不会清理。\r\n";
     text += "\r\n文件说明:\r\n"
             "  system.json      系统、显卡、显示器、外观与任务栏环境\r\n"
             "  processes.json   Luludesk 进程树（内存、显存、命令行）\r\n"
             "  modules.json     各组件当前状态\r\n"
-            "  wallpaper-resources.jsonl / .csv  脱敏的壁纸资源历史与表格\r\n"
-            "  wallpaper-resource-summary.txt / .json  壁纸资源历史摘要与采集覆盖情况\r\n"
             "  logs/            Luludesk 运行日志（错误时间线、退出码、内存心跳）\r\n"
             "  logs/launchpad-frames*.log  启动台打开与图标拖动汇总（新版才有拖动数据）\r\n"
             "  crashes/         Luludesk 崩溃转储\r\n"
@@ -852,14 +841,6 @@ DiagnosticReportResult WriteDiagnosticReport(const DiagnosticReportInput& input)
         add("windows-events.txt", crashes.text);
         const auto checks = RunSelfChecks(input.installDirectory, input.modules);
         add("self-check.json", dump(SelfChecksJson(checks)));
-        // Read once so all four exports describe the same bounded, redacted
-        // history. Preserve them ahead of the larger logs and crash dumps.
-        auto wallpaperHistory = ReadWallpaperResourceHistory(input.logDirectory);
-        add("wallpaper-resource-summary.json", dump(wallpaperHistory.summaryState));
-        add("wallpaper-resource-summary.txt", "\xEF\xBB\xBF" + wallpaperHistory.summary);
-        add("wallpaper-resources.jsonl", std::move(wallpaperHistory.records));
-        add("wallpaper-resources.csv", std::move(wallpaperHistory.csv));
-
         std::error_code error;
         const auto newest = [](std::vector<fs::directory_entry>& list) {
             std::sort(list.begin(), list.end(), [](const auto& left, const auto& right) {
@@ -895,7 +876,7 @@ DiagnosticReportResult WriteDiagnosticReport(const DiagnosticReportInput& input)
             for (const auto* werFolder : {L"Microsoft\\Windows\\WER\\ReportArchive", L"Microsoft\\Windows\\WER\\ReportQueue"})
                 for (const auto& entry : fs::directory_iterator(fs::path(local) / werFolder, error)) {
                     const auto name = Lower(entry.path().filename().wstring());
-                    if (Contains(name, L"lume") || Contains(name, L"mpv.exe") || Contains(name, L"msedgewebview2")) reports.push_back(entry);
+                    if (Contains(name, L"lume") || Contains(name, L"msedgewebview2")) reports.push_back(entry);
                 }
             newest(reports);
             for (std::size_t i = 0; i < reports.size() && i < MaxWerReports; ++i)

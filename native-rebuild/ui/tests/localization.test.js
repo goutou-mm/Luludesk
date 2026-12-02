@@ -137,7 +137,7 @@ test("English navigation, search and wallpaper type controls keep their original
   const html = pages.toolbar("wallpaperLocal", "我的壁纸");
   for (const label of ["Home", "My wallpapers", "Official wallpapers", "Desktop styles",
     "All wallpapers", "Dynamic wallpapers", "Static wallpapers", "Clear search"]) assert.ok(html.includes(label), label);
-  assert.match(html, /placeholder="Search wallpapers, desktop styles, and mods"/);
+  assert.match(html, /placeholder="Search desktop styles and widgets"/);
   assert.match(html, /value="我的壁纸"/);
   assert.deepEqual(selectors(html), selectors(chinese));
   assert.match(back(), /aria-label="Back"/);
@@ -181,7 +181,8 @@ test("wallpaper pagination and detail actions translate without changing names, 
   assert.match(pages.home(state), /Dynamic wallpapers/);
   assert.match(pages.home(state), /天气 &amp; &lt;我的收藏&gt;/);
   assert.match(pages.library({ ...state, view: "wallpaperLocal" }), /title="Add wallpaper"/);
-  assert.match(pages.search({ ...state, query: "天气" }), /天气 &amp; &lt;我的收藏&gt;/);
+  assert.match(pages.search({ ...state, query: "天气" }), /data-open="weather"/);
+  assert.doesNotMatch(pages.search({ ...state, query: "天气" }), /data-wallpaper-source/);
   assert.deepEqual(state, before);
   state.wallpaper.download = { id: "custom-1", status: "running", received: 32, total: 100, error: "" };
   assert.match(pages.wallpaperDetail(state), />32%<\/span>/);

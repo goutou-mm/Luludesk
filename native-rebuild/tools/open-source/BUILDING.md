@@ -72,14 +72,14 @@ node --test tests/
 目标目录须为空。构建脚本使用锁文件安装依赖，生成运行库清单并核对哈希。打包时可以通过 `-MusicRuntimeRoot <运行库目录>` 复用已验证的运行库。
 
 需要 Inno Setup 6 和 innounp。默认在 `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe` 和 WinGet 的 innounp 位置查找，
-也可以用环境变量 `LUME_ISCC`、`LUME_INNOUNP` 指定。还需要上一节提到的 `wallpaper-runtime/mpv.exe`。
+也可以用环境变量 `LUME_ISCC`、`LUME_INNOUNP` 指定。使用 `-LocalAcceptance` 可生成本机验收包，通知身份注册需要另行提供受信签名的 MSIX。
 
 打包脚本要求源码在一个干净的 git 工作区里（它记录源码提交号）。在仓库根目录先 `git init` 并提交一次，然后：
 
 ```bat
 cd native-rebuild
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\scripts\package-original-pages.ps1 ^
-  -IncludeWallpaperValidationRuntime -WallpaperValidationOnly -VerificationMode Quick -OutputDirectory <输出目录>
+  -LocalAcceptance -VerificationMode Quick -OutputDirectory <输出目录>
 ```
 
 ## 5. 重新生成音乐特效包（可选）

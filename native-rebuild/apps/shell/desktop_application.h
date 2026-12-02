@@ -1,6 +1,5 @@
 #pragma once
 #include "core/ui/page_bridge.h"
-#include "apps/shell/wallpaper_session.h"
 #include "apps/shell/application_settings_session.h"
 #include "apps/shell/update_notification_session.h"
 #include "apps/shell/account_session.h"
@@ -48,7 +47,6 @@ struct DesktopApplicationOptions {
     platform::windows::TaskbarPaths taskbarPaths;
     std::string minimizePreferencesPath;
     std::string diagnosticsPath;
-    WallpaperSessionOptions wallpaperOptions;
     ApplicationSettingsOptions applicationSettings;
     UpdateNotificationOptions updateNotification;
     AccountSessionOptions accountOptions;

@@ -90,7 +90,6 @@ int main() {
     options.diagnosticsPath = (root / "diagnostics.json").u8string();
     {std::ofstream previous(root / "diagnostics.json");previous<<R"({"previous-record":"preserved"})";}
     options.accountOptions.storageDirectory = (root / "account").u8string();
-    options.wallpaperOptions.root = (root / "wallpapers").u8string();
     options.readyScript = LR"JS(
         let scaleStage=0;
         const settingsProbe = setInterval(() => {

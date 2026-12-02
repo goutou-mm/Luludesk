@@ -252,6 +252,7 @@ target_compile_definitions(lume-wallpaper-native-coverage-probe PRIVATE UNICODE 
 lume_enable_native_warnings(lume-wallpaper-native-coverage-probe)
 
 add_executable(lume-wallpaper-static-playback-test EXCLUDE_FROM_ALL wallpaper_static_playback_test.cpp)
+add_dependencies(lume-wallpaper-static-playback-test lume-mpv-stream)
 target_link_libraries(lume-wallpaper-static-playback-test PRIVATE lume-wallpaper-session ws2_32)
 target_compile_definitions(lume-wallpaper-static-playback-test PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 lume_enable_native_warnings(lume-wallpaper-static-playback-test)
@@ -261,15 +262,6 @@ target_link_libraries(lume-static-wallpaper-resource-probe PRIVATE lume-platform
 target_compile_definitions(lume-static-wallpaper-resource-probe PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 lume_enable_native_warnings(lume-static-wallpaper-resource-probe)
 
-add_executable(lume-desktop-wallpaper-test EXCLUDE_FROM_ALL desktop_wallpaper_test.cpp)
-target_link_libraries(lume-desktop-wallpaper-test PRIVATE lume-desktop-application)
-target_compile_definitions(lume-desktop-wallpaper-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-set_target_properties(lume-desktop-wallpaper-test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
-if(MINGW)
-  target_link_options(lume-desktop-wallpaper-test PRIVATE -static)
-endif()
-lume_enable_native_warnings(lume-desktop-wallpaper-test)
-add_dependencies(lume-desktop-wallpaper-test lume-ui-assets lume-material-dll)
 
 add_executable(lume-desktop-icons-policy-test desktop_icons_policy_test.cpp)
 target_link_libraries(lume-desktop-icons-policy-test PRIVATE lume-core)

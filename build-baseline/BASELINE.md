@@ -343,9 +343,20 @@ trademarks, or service marks`。该条是第 7 条**明确列举允许**的附�
 
 ## 九、Step 1 身份替换结果（2026-12-02）
 
-远程仓库已上线：`https://github.com/goutou-mm/Luludesk`，`main` HEAD `a6789dd`
-与本地一致；根目录 12 项及 `LICENSE`、`Luludesk.ico` 的 blob SHA 经 GitHub 连接器
+远程仓库已上线：`https://github.com/goutou-mm/Luludesk`，`main` HEAD
+`cc30bd07069fccf2462910838a683b2d3106f0e8`（Step 1 提交）与本地完全一致；
+共 5 个提交、根目录 12 项及 `LICENSE`、`Luludesk.ico` 的 blob SHA 经 GitHub 连接器
 逐字节校验吻合。
+
+**推送踩坑（重要）**：Step 1 提交 `cc30bd0` 的远程推送连续撞三种通道错误 ——
+① Git 自带 OpenSSL `unexpected eof while reading`（默认 HTTP/2）；
+② 本地代理 `127.0.0.1:63370` 对 `github.com:443` 返回 `CONNECT tunnel failed, 502`；
+③ 清代理直连 `Could not connect to github.com:443 after 21076 ms`。
+期间 `api.github.com/user` 始终 `API_HTTP=200`、`curl https://github.com` 也返回 200，
+证明是**网络/代理通道波动，不是凭据失效**。保持 `git -c http.version=HTTP/1.1`
+通道原样重试即成功：`a6789dd..cc30bd0 main -> main`，`PUSH_EXIT=0`；
+再经 GitHub 连接器 `list_commits` 复核远程 HEAD 一致。
+**教训：凭据有效（`API_HTTP=200`）时不要改认证方式、不要用 MCP 硬推 375 个文件，重试即可。**
 
 **执行**：`tools/rebrand.cjs`（幂等白名单脚本）+ `tools/make-runtime-assets.ps1`。
 358 个文本文件改动、3 个文件重命名、全部品牌图形资产替换、28 个 C 类文件整文件跳过。

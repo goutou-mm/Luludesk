@@ -15,7 +15,8 @@ clone 本仓库后按下面顺序读，就能直接接着改，不用把背景�
 - 当前阶段：两个上游项目的固定版本已拉取、编译、测试完基线；
   **Step 1 身份替换已完成**（2026-12-02：A 类对外品牌归零、C 类法律记录完好、
   新 AppId GUID、全套品牌图标、About 页法律声明、全量 + 增量编译均 `BUILD_EXIT=0`、
-  产物全部 `Luludesk*`、UI 测试 622/920 通过）。远程 `main` 与本地一致。
+  产物全部 `Luludesk*`、UI 测试 622/920 通过）。Step 1 提交 `cc30bd0`
+  已推送并经 GitHub 连接器复核，远程 `main` 与本地一致。
   施工脚本 `tools/rebrand.cjs` 幂等可复跑；**内部在线端点域名未改，留 Step 3 整段删**。
   下一步是 **Step 2 删壁纸模块**，施工图与实测结果见 `build-baseline/IDENTITY-MAP.md`。
 
@@ -70,6 +71,10 @@ clone 本仓库后按下面顺序读，就能直接接着改，不用把背景�
   之后的提交才是 Luludesk 自己的改动 —— 方便一眼分清"哪些是我改的"
 - 主分支 `main`，远程 `https://github.com/goutou-mm/Luludesk`
 - 一键推送脚本 `tools/push-to-github.cmd`（首次会弹 GitHub 登录窗）
+- 推送报 `OpenSSL unexpected eof` / 代理 `502 CONNECT tunnel failed` 时，
+  先用 `api.github.com/user` 确认凭据有效（返回 200 即没问题），
+  保持 `git -c http.version=HTTP/1.1` 通道**原样重试**即可；
+  这是代理波动，不要改认证方式、更不要用 MCP 逐文件硬推
 - `docs/upstream-README.md`、`docs/upstream-THIRD-PARTY.md`、
   `docs/UPSTREAM-SOURCE-REVISION.txt` 是上游原文备份，法律溯源用，**不要删**
 - 品牌资产在 `assets/brand/`，生成脚本 `tools/make-brand-icon.ps1`；

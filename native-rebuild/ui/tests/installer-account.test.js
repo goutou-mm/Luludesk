@@ -5,15 +5,9 @@ import fs from 'node:fs';
 const installer=fs.readFileSync(new URL('../../packaging/LuludeskSetup.iss',import.meta.url),'utf8');
 const cmake=fs.readFileSync(new URL('../../tests/unit/CMakeLists.txt',import.meta.url),'utf8');
 
-test('管理员安装的登录协议对普通使用者可见',()=>{
-  assert.match(installer,/^PrivilegesRequired=admin$/m);
+test('安装包不注册旧版登录回调',()=>{
   const registrations=installer.split(/\r?\n/).filter(line=>line.startsWith('Root:')&&line.includes('Software\\Classes\\luludesk'));
-  assert.equal(registrations.length,4);
-  for(const registration of registrations) {
-    assert.match(registration,/^Root: HKLM;/);
-    assert.doesNotMatch(registration,/uninsdeletekey/i);
-  }
-  assert.match(installer,/^ChangesAssociations=yes$/m);
+  assert.deepEqual(registrations,[]);
 });
 
 test('卸载仅清理仍属于当前安装目录的登录协议',()=>{

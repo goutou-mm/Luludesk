@@ -143,12 +143,6 @@ Source: "{#SourceDir}\ui-integrity.stamp"; DestDir: "{app}"; Flags: ignoreversio
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加快捷方式："
 
-[Registry]
-Root: HKLM; Subkey: "Software\Classes\luludesk"; ValueType: string; ValueName: ""; ValueData: "URL:Luludesk"
-Root: HKLM; Subkey: "Software\Classes\luludesk"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKLM; Subkey: "Software\Classes\luludesk\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\LuludeskShell.exe,0"
-Root: HKLM; Subkey: "Software\Classes\luludesk\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\LuludeskShell.exe"" --login-callback ""%1"""
-
 [UninstallDelete]
 ; Hook DLLs moved aside during an update while another process still had them loaded.
 Type: files; Name: "{app}\LuludeskMinimizeHook*.dll.*.old"
@@ -216,14 +210,6 @@ begin
   #endif
 end;
 
-procedure PrepareInstalledLume;
-begin
-  InstallPreparedForLaunch := False;
-  VerifyAllInstalledUi;
-  RegisterSignedNotificationIdentity;
-  InstallPreparedForLaunch := True;
-end;
-
 procedure RemoveOwnedLoginProtocol(RootKey: Integer);
 var
   ProtocolCommand: String;
@@ -235,6 +221,16 @@ begin
     if CompareText(ProtocolCommand, ExpectedProtocolCommand) = 0 then
       RegDeleteKeyIncludingSubkeys(RootKey, 'Software\Classes\luludesk');
   end;
+end;
+
+procedure PrepareInstalledLume;
+begin
+  InstallPreparedForLaunch := False;
+  VerifyAllInstalledUi;
+  RemoveOwnedLoginProtocol(HKLM);
+  RemoveOwnedLoginProtocol(HKCU);
+  RegisterSignedNotificationIdentity;
+  InstallPreparedForLaunch := True;
 end;
 
 function WebView2RuntimeVersion(RootKey: Integer; const Key: String): String;

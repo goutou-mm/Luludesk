@@ -195,6 +195,8 @@ struct DynamicIslandSession::Impl {
             target.SetMonitor(targets[index]);
             if(!target.SetDisplay(released)||!target.Start(next,released))return false;
         }
+        const auto& settings=toolsPreferences.Snapshot();
+        if(!window.SetClipboardShortcut(settings.clipboardEnabled&&settings.clipboardShortcut))toolsError="shortcut";
         mirrors.resize(targets.size()-1);
         RefreshAnalysisVisibility();
         return true;
@@ -429,7 +431,7 @@ struct DynamicIslandSession::Impl {
         }
         const auto& p=toolsPreferences.Snapshot();
         const Json state{{"version",1},{"type","island-tools-state"},
-            {"preferences",{{"clipboardEnabled",p.clipboardEnabled},{"stashEnabled",p.stashEnabled},{"clipboardLimit",p.clipboardLimit}}},
+            {"preferences",{{"clipboardEnabled",p.clipboardEnabled},{"stashEnabled",p.stashEnabled},{"clipboardLimit",p.clipboardLimit},{"clipboardShortcut",p.clipboardShortcut}}},
             {"revision",toolsRevision},{"items",std::move(items)},{"stashCount",tools->files.size()},
             {"result",result},{"saved",saved},{"error",toolsError}};
         const auto encoded=state.dump(-1,' ',true);return {encoded.begin(),encoded.end()};
@@ -496,11 +498,16 @@ struct DynamicIslandSession::Impl {
             auto next=toolsPreferences.Snapshot();
             const auto key=message["key"].get<std::string>();const auto& value=message["value"];
             if(key=="clipboardEnabled"&&value.is_boolean())next.clipboardEnabled=value.get<bool>();
+            else if(key=="clipboardShortcut"&&value.is_boolean())next.clipboardShortcut=value.get<bool>();
             else if(key=="stashEnabled"&&value.is_boolean())next.stashEnabled=value.get<bool>();
             else if(key=="clipboardLimit"&&value.is_number_integer()&&value>=1&&value<=1000)next.clipboardLimit=value.get<int>();
             else return invalid();
             ++toolsRevision;
-            if(!toolsPreferences.Commit(next)){toolsError=toolsPreferences.Error();return ToolsState(result,false);}
+            const auto previous=toolsPreferences.Snapshot();
+            if(!window.SetClipboardShortcut(next.clipboardEnabled&&next.clipboardShortcut)){
+                toolsError="shortcut";return ToolsState(result,false);
+            }
+            if(!toolsPreferences.Commit(next)){window.SetClipboardShortcut(previous.clipboardEnabled&&previous.clipboardShortcut);toolsError=toolsPreferences.Error();return ToolsState(result,false);}
             toolsError.clear();toolsApplying=true;
             tools->ApplyPreferences(next.clipboardEnabled,next.stashEnabled,static_cast<std::size_t>(next.clipboardLimit));
             EachWindow([](auto& target){target.RefreshTools();});toolsApplying=false;

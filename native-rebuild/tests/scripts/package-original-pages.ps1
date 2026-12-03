@@ -298,6 +298,7 @@ $products = @('LuludeskSetupShutdown.exe', 'LuludeskLauncher.exe', 'LuludeskShel
 foreach ($name in $products) {
     Copy-Item -LiteralPath (Join-Path $releaseRoot $name) -Destination (Join-Path $stage $name)
 }
+Copy-Item -LiteralPath (Join-Path $repoRoot 'native-rebuild/tools/agent-hooks') -Destination (Join-Path $stage 'agent-hooks') -Recurse
 $notificationIdentityRoot = Join-Path $releaseRoot 'notification-identity'
 $notificationIdentityEnabled = Select-String -LiteralPath (Join-Path $releaseRoot 'CMakeCache.txt') -Pattern '^LUME_NOTIFICATION_IDENTITY:BOOL=ON$' -Quiet
 $notificationIdentityMode = 'metadata-only-not-user-ready'

@@ -60,6 +60,12 @@ Windows 10 可运行兼容功能。依赖 Windows 11 的桌面材质和任务栏
 
 ---
 
+## 灵动岛工具
+
+在灵动岛的工具设置中可启用 Ctrl+Shift+V 打开剪贴板。快捷翻译使用本机 WebView2 提供的语言模型，支持情况取决于运行时和语言包。
+
+Claude Code 可通过可选的命令钩子向已运行的灵动岛发送「正在处理」「等待输入」「已完成」。将安装目录中 `agent-hooks/claude-settings.example.json` 的三项事件配置合并至 Claude Code 设置的 `hooks`，并将示例命令的脚本路径改为实际安装路径。该脚本仅发送状态和会话编号，原有钩子可以保留。
+
 ## 构建
 
 见 `BUILDING.md` 与 `build-baseline/BASELINE.md`（含工具链版本、

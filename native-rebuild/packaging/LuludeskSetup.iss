@@ -127,6 +127,9 @@ Source: "{#SourceDir}\THIRD-PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\WidgetUI-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\WidgetUI-SOURCES.md"; DestDir: "{app}"; Flags: ignoreversion
 #endif
+#if DirExists(SourceDir + "\agent-hooks")
+Source: "{#SourceDir}\agent-hooks\*"; DestDir: "{app}\agent-hooks"; Flags: ignoreversion
+#endif
 #if DirExists(SourceDir + "\licenses")
 Source: "{#SourceDir}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 #endif

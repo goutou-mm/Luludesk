@@ -7,16 +7,17 @@ using Json = nlohmann::json;
 constexpr std::size_t MaxFileBytes = 1024;
 Json Encode(const IslandToolsSettings& value) {
     return {{"clipboardEnabled", value.clipboardEnabled}, {"stashEnabled", value.stashEnabled},
-        {"clipboardLimit", value.clipboardLimit}};
+        {"clipboardLimit", value.clipboardLimit},{"clipboardShortcut",value.clipboardShortcut}};
 }
 bool Decode(const Json& value, IslandToolsSettings& out) {
-    if (!value.is_object() || value.size() != 3 || !value.contains("clipboardEnabled") ||
+    if (!value.is_object() || value.size() != (value.contains("clipboardShortcut")?4u:3u) ||
+        (value.contains("clipboardShortcut")&&!value["clipboardShortcut"].is_boolean()) || !value.contains("clipboardEnabled") ||
         !value["clipboardEnabled"].is_boolean() || !value.contains("stashEnabled") ||
         !value["stashEnabled"].is_boolean() || !value.contains("clipboardLimit") ||
         !value["clipboardLimit"].is_number_integer() || value["clipboardLimit"] < 1 ||
         value["clipboardLimit"] > 1000) return false;
     out = {value["clipboardEnabled"].get<bool>(), value["stashEnabled"].get<bool>(),
-        value["clipboardLimit"].get<int>()};
+        value["clipboardLimit"].get<int>(),value.value("clipboardShortcut",false)};
     return true;
 }
 }

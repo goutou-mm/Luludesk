@@ -290,6 +290,8 @@ struct IslandWindow::Impl {
     std::vector<std::wstring> arrivingFiles;
     double fileArrivalAt=-1;
     unsigned stagedCount=0;
+    static constexpr int ClipboardShortcutId=0x4c56;
+    bool shortcutRegistered=false;
     bool clipboardListening = false,fileDropAttached=false;
     std::size_t clipboardOffset=0,fileOffset=0;
     organizer::Interaction toolInteraction;
@@ -2626,6 +2628,8 @@ struct IslandWindow::Impl {
         instances.erase(std::remove(instances.begin(),instances.end(),this),instances.end());
         if (hwnd) {
             const auto old = hwnd;
+            if(shortcutRegistered)UnregisterHotKey(old,ClipboardShortcutId);
+            shortcutRegistered=false;
             if(clipboardListening)RemoveClipboardFormatListener(old);
             clipboardListening=false;
             hwnd = nullptr;
@@ -3108,6 +3112,14 @@ struct IslandWindow::Impl {
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
         }
         if (!self) return DefWindowProcW(hwnd, message, w, l);
+        static const UINT agentStatus=RegisterWindowMessageW(L"Luludesk.AgentStatus.v1");
+        if(agentStatus&&message==agentStatus){
+            if(w<1||w>3||l<=0||l>0xffffff)return 0;
+            const auto session=std::to_string(l);
+            const auto status=w==1?(self->view.english?L"Working":L"正在处理"):
+                w==2?(self->view.english?L"Needs input":L"等待输入"):(self->view.english?L"Finished":L"已完成");
+            return self->ShowNotification({"agent:"+session,L"Claude Code · "+std::to_wstring(l),status,{},"","agent:"+session});
+        }
         if(message==desktop_level::Message()) {
             self->CheckForeground();
             if(!self->suppressed&&!window_layer::Suppressed(hwnd)) {
@@ -3347,6 +3359,13 @@ struct IslandWindow::Impl {
         case WM_KEYDOWN:
             if(w==VK_ESCAPE&&self->toolInteraction.Dragging()){self->EndToolDrag(false);return 0;}
             break;
+        case WM_HOTKEY:
+            if(w==ClipboardShortcutId&&self->shortcutRegistered&&self->tools->clipboardEnabled&&
+               !self->suppressed&&!window_layer::Suppressed(hwnd)){
+                self->Expand(true);
+                if(!self->notificationDetail)self->SetPage(IslandPage::Clipboard);
+            }
+            return 0;
         case WM_CONTEXTMENU: return 0;
         case WM_RBUTTONUP: {
             self->hoverHit = self->Hit(l);
@@ -3396,6 +3415,12 @@ void IslandWindow::SetToolsData(std::shared_ptr<IslandToolsData> value){
     impl_->tools=std::move(value);impl_->clipboardOffset=impl_->fileOffset=0;
     impl_->RefreshTools();
     if(impl_->hwnd&&!impl_->animating)impl_->Place();
+}
+bool IslandWindow::SetClipboardShortcut(bool enabled){
+    if(!impl_->hwnd||enabled==impl_->shortcutRegistered)return true;
+    if(enabled)impl_->shortcutRegistered=RegisterHotKey(impl_->hwnd,Impl::ClipboardShortcutId,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,'V')!=FALSE;
+    else if(UnregisterHotKey(impl_->hwnd,Impl::ClipboardShortcutId))impl_->shortcutRegistered=false;
+    return impl_->shortcutRegistered==enabled;
 }
 void IslandWindow::RefreshTools(){impl_->RefreshTools();}
 std::optional<performance::Snapshot> IslandWindow::PerformanceReading() const { return impl_->performanceSample; }

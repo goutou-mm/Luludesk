@@ -1,0 +1,38 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -NonInteractive -File \"C:\\Program Files (x86)\\Luludesk\\agent-hooks\\claude-status.ps1\"",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -NonInteractive -File \"C:\\Program Files (x86)\\Luludesk\\agent-hooks\\claude-status.ps1\"",
+            "timeout": 8
+          }
+        ],
+        "matcher": "permission_prompt|idle_prompt"
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell.exe -NoProfile -NonInteractive -File \"C:\\Program Files (x86)\\Luludesk\\agent-hooks\\claude-status.ps1\"",
+            "timeout": 8
+          }
+        ]
+      }
+    ]
+  }
+}

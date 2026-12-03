@@ -263,6 +263,16 @@ void Scenario(){
         island.SetMonitor({L"tools-fixture",{0,0,2560,1440},{0,0,2560,1400},true});
         widget::Preferences prefs;prefs.enabled=true;
         Check(island.Start(prefs,display),"island starts in the isolated window station");
+        // An isolated window station can refuse desktop-wide hotkeys.
+        if(island.SetClipboardShortcut(true)){
+            SendMessageW(island.Handle(),WM_HOTKEY,0x4c56,MAKELPARAM(MOD_CONTROL|MOD_SHIFT,'V'));
+            island.Settle();Check(island.Expanded()&&island.Page()==IslandPage::Clipboard,"shortcut opens the clipboard page");
+            Check(island.SetClipboardShortcut(false),"clipboard shortcut releases");
+            island.Expand(false);island.Settle();
+        }else{
+            SendMessageW(island.Handle(),WM_HOTKEY,0x4c56,0);
+            Check(!island.Expanded(),"unregistered shortcut is ignored");
+        }
         island.Expand(true);island.Settle();
         Save(island,L"components.png");
         const auto owner=island.Handle();

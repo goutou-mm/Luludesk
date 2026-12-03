@@ -7,6 +7,7 @@ struct IslandToolsSettings {
     bool clipboardEnabled = true;
     bool stashEnabled = true;
     int clipboardLimit = 20;
+    bool clipboardShortcut = false;
 };
 
 class IslandToolsPreferences final {

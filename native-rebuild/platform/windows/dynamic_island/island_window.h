@@ -151,6 +151,7 @@ public:
     void SetToolsData(std::shared_ptr<IslandToolsData>);
     // Reconcile shared tool preferences/data after a management-page command.
     void RefreshTools();
+    bool SetClipboardShortcut(bool enabled);
     bool Start(const widget::Preferences&, const IslandDisplay& = {});
     // Bind this window to one screen; the session owns the all-screen group.
     void SetMonitor(const IslandMonitor&);

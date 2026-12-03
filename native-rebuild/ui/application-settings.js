@@ -18,7 +18,7 @@ const text={
     supportCreate:'生成诊断报告',supportLogs:'打开日志文件夹',supportWorking:'正在生成诊断报告…',
     supportCopy:'复制诊断信息',supportCopying:'正在收集诊断信息…',supportCopied:'诊断信息已复制，可直接粘贴到评论区或聊天里。',
     supportChecks:'启动自检',supportChecking:'正在检查…',supportCheckOk:'正常',supportCheckProblem:'异常',supportCheckUnknown:'未知',supportFix:'建议：',
-    supportHelp:'解决方式请查看',supportDocument:'官方bug解决文档',
+    supportHelp:'解决方式请查看',supportDocument:'Luludesk 问题跟踪',
     supportDone:'已保存到桌面：{file}，请把这个文件发给我们。',supportFailed:'生成失败：{error}',supportUnavailable:'当前无法生成诊断报告。',
     language:'语言',languageDescription:'选择 Luludesk 的显示语言。',
     interfaceScale:'界面缩放',interfaceScaleRatio:'缩放比例',
@@ -56,7 +56,7 @@ const text={
     supportCreate:'Create diagnostic report',supportLogs:'Open log folder',supportWorking:'Creating the diagnostic report…',
     supportCopy:'Copy diagnostic info',supportCopying:'Collecting diagnostic info…',supportCopied:'Diagnostic info copied. Paste it into a comment or chat.',
     supportChecks:'Startup self-check',supportChecking:'Checking…',supportCheckOk:'OK',supportCheckProblem:'Problem',supportCheckUnknown:'Unknown',supportFix:'Suggestion: ',
-    supportHelp:'For solutions, see',supportDocument:'Official bug troubleshooting guide',
+    supportHelp:'For solutions, see',supportDocument:'Luludesk issue tracker',
     supportDone:'Saved to your desktop: {file}. Please send this file to us.',supportFailed:'Could not create the report: {error}',supportUnavailable:'The diagnostic report is not available right now.',
     language:'Language',languageDescription:'Choose the display language for Luludesk.',
     interfaceScale:'Interface scale',interfaceScaleRatio:'Scale',
@@ -165,7 +165,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     <div class="application-settings__field"><div class="application-settings__label" data-settings-text="supportChecks"></div>
     <div class="application-settings__diagnostics-evidence" data-support-checks></div></div>
     <p class="application-settings__support-help"><span data-settings-text="supportHelp"></span>
-    <a href="https://www.lumedesktop.com/bugs.html" target="_blank" rel="noopener" data-support-action="open-help" data-settings-text="supportDocument"></a></p></div>
+    <a href="https://github.com/goutou-mm/Luludesk/issues" target="_blank" rel="noopener" data-support-action="open-help" data-settings-text="supportDocument"></a></p></div>
     <div class="application-settings__panel application-settings__diagnostics" data-settings-panel="diagnostics" hidden>
     <div class="application-settings__diagnostics-intro"><div class="application-settings__label" data-settings-text="diagnostics"></div>
     <p class="application-settings__description" data-settings-text="diagnosticDescription"></p>
@@ -186,8 +186,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     <div class="application-settings__panel application-settings__about" data-settings-panel="about" hidden>
     <div class="application-settings__brand"><div class="application-settings__logo">${LUME_LOGO}</div><div class="application-settings__brand-name">Luludesk</div>
     <div class="application-settings__version"><span data-settings-text="version"></span> 1.1.5</div>
-    <div class="application-settings__update-actions">${['checkUpdate','downloadUpdate','installUpdate'].map(action=>`<button type="button" data-settings-action="${action}">${action==='checkUpdate'?REFRESH_ICON:`<span class="application-settings__glyph" aria-hidden="true">${action==='downloadUpdate'?'&#xE896;':'&#xE74E;'}</span>`}<span data-settings-text="${action}"></span></button>`).join('')}</div>
-    <div data-update-status role="status" aria-live="polite"></div><progress data-update-progress max="100" hidden></progress></div>
+    </div>
     <div class="application-settings__copyright">Copyright 2026 Luludesk · <button type="button" class="application-settings__legal" data-settings-legal data-settings-text="agreement"></button></div><div class="application-settings__legal-text" data-settings-legal-text hidden></div></div></div>
     <p class="application-settings__message" data-settings-message role="status" aria-live="polite"></p></section>`;
   host.replaceChildren(root);
@@ -237,17 +236,6 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
       syncSettingsControlBusy(control,busy);
     }
     const u=state.update,updateBusy=busy || ['checking','downloading','installing'].includes(u.status);
-    for(const action of ['checkUpdate','downloadUpdate','installUpdate']) {
-      const button=$(`[data-settings-action="${action}"]`);
-      button.hidden=action==='downloadUpdate'?u.status!=='available':action==='installUpdate'?u.status!=='ready':false;
-      syncSettingsControlBusy(button,updateBusy);
-    }
-    const status=$('[data-update-status]');
-    status.textContent=u.status==='idle'?'':`${t[u.status] || ''}${['available','ready'].includes(u.status)&&u.version?` ${u.version}`:''}${u.status==='downloading'?` ${u.progress}%`:''}`;
-    status.setAttribute('role',u.status==='error'?'alert':'status');
-    $('[data-update-progress]').hidden=u.status!=='downloading';
-    $('[data-update-progress]').value=u.progress;
-    $('[data-update-progress]').setAttribute('aria-label',t.downloading);
     const error=localError || state.error,message=$('[data-settings-message]');
     const code=error.toLowerCase().replaceAll('_','-');
     const errorKey=errorKeys[code] || 'failure';

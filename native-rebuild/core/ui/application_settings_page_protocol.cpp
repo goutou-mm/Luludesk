@@ -25,9 +25,6 @@ std::optional<ApplicationSettingsPageCommand> ParseApplicationSettingsPageJson(s
         ApplicationSettingsPageCommand command;
         bool hasValue = false;
         if (action == "snapshot") command.action = ApplicationSettingsAction::Snapshot;
-        else if (action == "checkUpdate") command.action = ApplicationSettingsAction::CheckUpdate;
-        else if (action == "downloadUpdate") command.action = ApplicationSettingsAction::DownloadUpdate;
-        else if (action == "installUpdate") command.action = ApplicationSettingsAction::InstallUpdate;
         else if (action == "chooseDataDirectory") command.action = ApplicationSettingsAction::ChooseDataDirectory;
         else if (action == "language") { command.action = ApplicationSettingsAction::Language; hasValue = true; }
         else if (action == "uiTheme") { command.action = ApplicationSettingsAction::UiTheme; hasValue = true; }

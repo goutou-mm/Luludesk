@@ -3,7 +3,7 @@
 > **基于 Lume 1.1.5 的独立修改版（衍生作品），与上游作者无关联、未获其背书。**
 > 完整溯源、许可与修改声明见 [`ATTRIBUTION.md`](ATTRIBUTION.md)。
 
-面向 **Windows 11** 的桌面增强工具：Dock / 启动台 / 任务栏、效率组件、
+面向 **Windows 10 / 11 x64** 的桌面增强工具：Dock / 启动台 / 任务栏、效率组件、
 灵动岛与通知、本地音乐、设备电量。默认毛玻璃材质，明暗跟随系统。
 
 ---
@@ -30,11 +30,11 @@ Luludesk 的上游是 [HloongDev/Lumedesktop](https://github.com/HloongDev/Lumed
 
 | 项 | 要求 |
 |---|---|
-| 操作系统 | **仅 Windows 11**，下限 build **22000 / 21H2** |
+| 操作系统 | Windows 10 22H2（build 19045）及以上，含 Windows 11 |
 | 架构 | x64 |
 | 运行时 | WebView2 Runtime（Evergreen） |
 
-不支持 Windows 10。安装器在低于下限的系统上直接拒绝安装。
+Windows 10 可运行兼容功能。依赖 Windows 11 的桌面材质和任务栏效果按系统能力提供。
 
 ---
 

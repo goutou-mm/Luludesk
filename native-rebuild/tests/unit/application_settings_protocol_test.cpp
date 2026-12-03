@@ -35,9 +35,9 @@ int main() {
             Check(!ParseApplicationSettingsPageJson(std::wstring(L"{\"version\":1,\"scope\":\"app-settings\",\"action\":\"")+
                 action+L"\",\"value\":"+value+L"}"),"reject invalid scale commands");
     }
-    for (const auto* action : {L"snapshot", L"checkUpdate", L"downloadUpdate", L"installUpdate"}) {
+    for (const auto* action : {L"checkUpdate", L"downloadUpdate", L"installUpdate"}) {
         Check(ParseApplicationSettingsPageJson(std::wstring(L"{\"version\":1,\"scope\":\"app-settings\",\"action\":\"") +
-            action + L"\"}").has_value(), "read-only actions contain no value");
+            action + L"\"}").has_value() == false, "upstream update actions are retired");
     }
     Check(ParseApplicationSettingsPageJson(
         LR"({"version":1,"scope":"app-settings","action":"autostart","value":true})").has_value(), "autostart is boolean");

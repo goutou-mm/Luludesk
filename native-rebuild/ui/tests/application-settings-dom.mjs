@@ -93,23 +93,9 @@ try {
   controller.render();
   assert.equal(input.value,'未保存草稿');
   controller.show('about');
-  find('[data-settings-action="checkUpdate"]').click();
-  assert.deepEqual(commands.at(-1),['checkUpdate',{}]);
-  controller.handleMessage(snapshot(20,{language:'en',update:{status:'incompatible',version:'2.0',progress:0}}));
-  assert.match(find('[data-update-status]').textContent,/compatible/i);
-  assert.equal(find('[data-settings-action="downloadUpdate"]').hidden,true);
-  assert.equal(find('[data-settings-action="installUpdate"]').hidden,true);
-  for(const [revision,status,action] of [[21,'available','downloadUpdate'],[22,'ready','installUpdate']]) {
-    controller.handleMessage(snapshot(revision,{update:{status,version:'2.0',progress:0}}));
-    assert.equal(find(`[data-settings-action="${action}"]`).hidden,false);
-    find(`[data-settings-action="${action}"]`).click();
-    assert.deepEqual(commands.at(-1),[action,{}]);
-  }
-  controller.handleMessage(snapshot(23,{busy:true,update:{status:'downloading',version:'2.0',progress:54}}));
-  assert.equal(find('[data-update-progress]').value,54);
-  controller.handleMessage(snapshot(24,{error:'network',update:{status:'error',version:'2.0',progress:54}}));
-  assert.equal(find('[data-settings-action="checkUpdate"]').disabled,false);
-  assert.match(find('[data-settings-message]').textContent,/网络/);
+  controller.handleMessage(snapshot(24,{update:{status:'available',version:'2.0',progress:0}}));
+  for(const action of ['checkUpdate','downloadUpdate','installUpdate'])
+    assert.equal(host.querySelector(`[data-settings-action="${action}"]`),null);
   controller.show('diagnostics');
   assert.equal(find('[data-settings-heading]').textContent,'通用');
   assert.equal(host.querySelector('[data-settings-section="diagnostics"]'),null,'诊断入口本版隐藏');
@@ -122,8 +108,8 @@ try {
   assert.equal(find('[data-settings-panel="support"]').hidden,false,'正式反馈页面允许通过导航打开');
   assert.equal(find('[data-settings-text="supportHelp"]').textContent,'解决方式请查看');
   const supportDocument=find('a[data-support-action="open-help"]');
-  assert.equal(supportDocument.textContent,'官方bug解决文档');
-  assert.equal(supportDocument.href,'https://www.lumedesktop.com/bugs.html');
+  assert.equal(supportDocument.textContent,'Luludesk 问题跟踪');
+  assert.equal(supportDocument.href,'https://github.com/goutou-mm/Luludesk/issues');
   supportDocument.click();
   assert.deepEqual(commands.at(-1),['diagnostic-report','open-help','']);
   controller.show('general');

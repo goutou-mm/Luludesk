@@ -28,7 +28,7 @@ export function validApplicationSettingsCommand(action, fields) {
     return exact(fields, ["value"]) && ["dark-violet", "light-blue"].includes(fields.value);
   if (action === "autostart")
     return exact(fields, ["value"]) && typeof fields.value === "boolean";
-  return ["snapshot", "checkUpdate", "downloadUpdate", "installUpdate",
+  return ["snapshot",
     "chooseDataDirectory", "chooseGame"].includes(action) && exact(fields, []);
 }
 

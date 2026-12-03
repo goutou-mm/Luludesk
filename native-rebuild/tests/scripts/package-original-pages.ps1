@@ -236,10 +236,6 @@ $musicProbes = @(
   'lume-music-online_lyrics-test', 'lume-music-online_provider-test', 'lume-music-online_session-test',
   'lume-music-provider_credential_lease-test', 'lume-music-desktop_controls-test', 'lume-music-desktop_session-test'
 )
-$updateProbes = @(
-  'lume-application-settings-update-observer-test', 'lume-application-settings-installer-test', 'lume-update-notification-policy-test',
-  'lume-update-notification-session-test', 'lume-update-presenter-test', 'lume-desktop-update-notification-test'
-)
 $acceptanceProbes = @(
   'lume-reminder-ledger-test', 'lume-local_reminder_runtime-test', 'lume-reminder_presenter-test',
   'lume-todo-session-test', 'lume-desktop-reminder-test', 'lume-native-material-test', 'lume-material-shader-test',
@@ -268,7 +264,7 @@ $probeManifestPath = Join-Path $releaseRoot 'acceptance-probes-Release.json'
 $probeManifest = Get-Content -LiteralPath $probeManifestPath -Raw | ConvertFrom-Json
 Copy-Item -LiteralPath $probeManifestPath -Destination (Join-Path $packageRoot 'acceptance-probes-Release.json')
 $probeSources = @{}
-foreach ($name in (@('lume-webview-page-window-test', 'lume-organizer-icon-fixture') + $settingsAccountProbes + $installerProbes + $updateProbes + $acceptanceProbes + $musicProbes)) {
+foreach ($name in (@('lume-webview-page-window-test', 'lume-organizer-icon-fixture') + $settingsAccountProbes + $installerProbes + $acceptanceProbes + $musicProbes)) {
     if ($name -eq 'minimize-runtime-test32') {
         if ($LocalAcceptance) { continue }
         $source = Join-Path $animationTools 'minimize-runtime-test32.exe'
@@ -295,7 +291,7 @@ foreach ($entry in (Get-Content -LiteralPath (Join-Path $packageRoot 'acceptance
     $probeHashes[$entry.target] = $entry.sha256
 }
 New-Item -ItemType Directory -Force -Path $stage, $outputRoot, $extractRoot, (Split-Path $output -Parent) | Out-Null
-$products = @('LuludeskLauncher.exe', 'LuludeskShell.exe', 'LuludeskMusicHost.exe', 'LuludeskIconHost.exe', 'LuludeskGlass.dll', 'LuludeskGlass.NOTICE',
+$products = @('LuludeskSetupShutdown.exe', 'LuludeskLauncher.exe', 'LuludeskShell.exe', 'LuludeskMusicHost.exe', 'LuludeskIconHost.exe', 'LuludeskGlass.dll', 'LuludeskGlass.NOTICE',
   'WebView2Loader.dll', 'WebView2-LICENSE.txt', 'WebView2-NOTICE.txt',
   'LuludeskMinimizeHost32.exe', 'LuludeskMinimizeHost64.exe', 'LuludeskMinimizeHook32.dll', 'LuludeskMinimizeHook64.dll',
   'LuludeskMinimize.NOTICE.md', 'LuludeskMinimize.SOURCES.md')
@@ -599,8 +595,6 @@ $acceptanceRuns = @($settingsAccountProbes | ForEach-Object { [pscustomobject]@{
 # composition in verification mode. Live/SMTC smoke switches are never automatic.
 $acceptanceRuns += @($musicProbes | ForEach-Object { [pscustomobject]@{name=$_; mode=''} })
 $acceptanceRuns += @($installerProbes | ForEach-Object { [pscustomobject]@{name=$_; mode=''} })
-$acceptanceRuns += @($updateProbes | ForEach-Object { [pscustomobject]@{name=$_; mode=''} })
-$acceptanceRuns += [pscustomobject]@{name='lume-update-presenter-test'; mode='real-material'}
 $acceptanceRuns += [pscustomobject]@{name='lume-widget-layer-stress-test'; mode=''}
 $acceptanceRuns += [pscustomobject]@{name='lume-material-capture-compatibility-test'; mode=''}
 # Exercise the extracted DLL even in the local acceptance package.
@@ -654,7 +648,7 @@ foreach ($run in $acceptanceRuns) {
     $context = Get-PackageProbeContext $name $runtimeHash $uiHash
     $cacheKey = Get-PackageTextHash ($policyHash + '|' + $probeHashes[$name] + '|' + $logName + '|' + $context)
     $cachePath = Join-Path $cacheRoot ($cacheKey + '.json')
-    $alwaysRun = $name -in @('lume-installer-shutdown-test', 'lume-update-presenter-test',
+    $alwaysRun = $name -in @('lume-installer-shutdown-test', 'lume-application-settings-protocol-test',
         'lume-todo-sheet-native-test', 'lume-control-center-native-test',
         'lume-ui-integrity-test',
         'lume-interface-scale-window-test',
@@ -686,7 +680,7 @@ foreach ($run in $acceptanceRuns) {
         # update probes test this very package and always run.
         $cacheKey = Get-PackageTextHash ($cacheKey + '|quick|' + $uiHash)
         $cachePath = Join-Path $cacheRoot ($cacheKey + '.json')
-        if ($name -notin $installerProbes -and $name -notin $updateProbes -and $name -ne 'lume-ui-integrity-test') {
+        if ($name -notin $installerProbes -and $name -ne 'lume-ui-integrity-test') {
             $cached = Get-PackageCachedPass $cachePath $cacheKey (Join-Path $repoRoot 'build-artifacts')
         }
     } elseif ($VerificationMode -eq 'Incremental' -and $LocalAcceptance -and -not $alwaysRun) {
@@ -701,11 +695,6 @@ foreach ($run in $acceptanceRuns) {
     # A forced run that fails must invalidate an older success for this key.
     if (Test-Path -LiteralPath $cachePath -PathType Leaf) { Remove-Item -LiteralPath $cachePath -Force }
     $acceptanceProbe = Join-Path $extractRoot ('{app}\' + $name + '.exe')
-    if ($name -eq 'lume-update-presenter-test' -and -not $run.mode) {
-        $fallbackRoot = Join-Path $packageRoot 'update-presenter-fallback'
-        New-Item -ItemType Directory -Force -Path $fallbackRoot | Out-Null
-        $acceptanceProbe = Join-Path $fallbackRoot ($name + '.exe')
-    }
     Copy-Item -LiteralPath $probeSources[$name] -Destination $acceptanceProbe
     $info.FileName = $acceptanceProbe
     $info.Arguments = if ($name -eq 'lume-native-material-test') {

@@ -137,6 +137,11 @@ int main(int argc,char** argv) {
             await send('navigate',{message:{version:1,type:'navigate',page:page==='applicationSettings'||section!=='general'?'applicationSettings':page,
               ...(page==='applicationSettings'||section!=='general'?{section}:{})}});
           }
+          if(page==='music'){
+            const deadline=performance.now()+5000;
+            while(!document.querySelector('[data-music-root]')&&performance.now()<deadline)await settle();
+            if(!document.querySelector('[data-music-root]'))throw Error('music module did not mount');
+          }
           for(const percent of [75,50,62,75]){
             await send('scale',{value:percent});
             // The native ACK confirms window resizing, not the renderer's

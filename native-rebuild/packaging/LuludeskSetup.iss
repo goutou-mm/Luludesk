@@ -66,8 +66,8 @@ LZMAUseSeparateProcess=yes
 #endif
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
-; Luludesk targets Windows 11 only (21H2 / build 22000 minimum).
-MinVersion=10.0.22000
+; Windows 10 22H2 is the oldest locally exercised build.
+MinVersion=10.0.19045
 PrivilegesRequired=admin
 ChangesAssociations=yes
 DisableDirPage=no
@@ -93,6 +93,7 @@ Name: "{app}\Data"; Permissions: users-modify; Flags: uninsneveruninstall
 [Files]
 Source: "{#ShutdownHelperFile}"; DestDir: "{tmp}"; DestName: "LuludeskSetupShutdown.exe"; Flags: dontcopy
 Source: "{#WebView2RuntimeInstallerFile}"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebView2Setup.exe"; Flags: dontcopy
+Source: "{#SourceDir}\LuludeskSetupShutdown.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LuludeskLauncher.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LuludeskShell.exe"; DestDir: "{app}"; Flags: ignoreversion
 #if DirExists(SourceDir + "\notification-identity")
@@ -280,6 +281,17 @@ begin
     Result := GetExceptionMessage;
     Log(Result);
   end;
+end;
+
+function InitializeUninstall: Boolean;
+var
+  ExitCode: Integer;
+begin
+  Result := Exec(ExpandConstant('{app}\LuludeskSetupShutdown.exe'),
+    '--directory "' + ExpandConstant('{app}\.') + '"', ExpandConstant('{app}'),
+    SW_HIDE, ewWaitUntilTerminated, ExitCode) and ((ExitCode = 0) or (ExitCode = 10));
+  if not Result then
+    SuppressibleMsgBox('未能关闭此目录中的 Luludesk，请退出程序后重试卸载。', mbError, MB_OK, IDOK);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

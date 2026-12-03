@@ -114,16 +114,6 @@ MusicFontAssetSessionOptions MusicFontOptions(const DesktopApplicationOptions& o
     if(!fonts.selectedFamilies)fonts.selectedFamilies=std::move(selected);
     return fonts;
 }
-UpdateNotificationOptions UpdateOptions(const DesktopApplicationOptions& options,
-                                       UpdateNotificationSession::RequestCheck check,
-                                       std::function<bool(const update_notification::Notice&)> show) {
-    auto notifications=options.updateNotification;notifications.verification=options.verification;
-    // Only an explicitly injected update transport may drive a verification schedule.
-    if(options.verification&&options.applicationSettings.testPorts.updates&&!notifications.testPorts.requestCheck)
-        notifications.testPorts.requestCheck=std::move(check);
-    if(!notifications.showInApp)notifications.showInApp=std::move(show);
-    return notifications;
-}
 }
 struct DesktopApplication::State {
     void DrainMaterialCapturePermission() {
@@ -466,7 +456,7 @@ struct DesktopApplication::State {
                     SetGamePreferences(settings);
                 }
                 Post(message);
-                if(!exiting){dynamicIsland.SetEnglish(applicationSettings.Preferences().language=="en");lume::platform::windows::TodoSheetWindow::SetEnglish(applicationSettings.Preferences().language=="en");lume::platform::windows::ControlCenterWindow::SetEnglish(applicationSettings.Preferences().language=="en");updateNotifications.SetLanguage(applicationSettings.Preferences().language=="en");updateNotifications.Wake();Wake();}
+                if(!exiting){dynamicIsland.SetEnglish(applicationSettings.Preferences().language=="en");lume::platform::windows::TodoSheetWindow::SetEnglish(applicationSettings.Preferences().language=="en");lume::platform::windows::ControlCenterWindow::SetEnglish(applicationSettings.Preferences().language=="en");Wake();}
             }, [](bool){return true;}),
         musicBackground(MusicBackgroundOptions(this->options,[this]{Wake();}),files),
         music(PlaybackOptions()),
@@ -478,9 +468,6 @@ struct DesktopApplication::State {
             Poster()}),
         musicPreferences(std::filesystem::u8path(this->options.musicPreferencesPath),files),
         musicFonts(MusicFontOptions(this->options,[this]{return SelectedFontFamilies();})),
-        updateNotifications(instance,UpdateOptions(this->options,[this](bool manual){return RequestUpdate(manual);},
-            [this](const update_notification::Notice& notice){return PresentUpdate(notice);}),
-            [this](bool manual){return RequestUpdate(manual);},[this]{Wake();}),
         reminders(instance,files,todos->BaseDirectory().empty()?std::string{}:todos->BaseDirectory()+"/local/reminder-ledger.json",
             LocalReminderPorts{[this]{return todos->Read();},&todos->Time(),WindowsLocalTime::NowMillis,
                 [this]{todos->RefreshTime();},[this](const std::string& id){return !exiting&&calendar->OpenTodo(id);},
@@ -488,11 +475,6 @@ struct DesktopApplication::State {
                 this->options.verification ? this->options.verificationReminderAllowed : std::function<bool()>{},
                 // With the dynamic island on, reminders appear in it instead of the popup.
                 [this](const ReminderNotice& notice){return !exiting&&dynamicIsland.ShowNotice(notice.taskId,notice.title,notice.time);}}) {
-        applicationSettings.SetUpdateObserver([this](bool manual,const application_settings::ManifestResult& result){
-            if(exiting)return;
-            updateNotifications.SetLanguage(applicationSettings.Preferences().language=="en");
-            updateNotifications.OnCheckCompleted(manual,result);
-        });
         todos->SetChanged([this]{
             if(exiting)return;
             islandTodos.Changed();
@@ -515,7 +497,7 @@ struct DesktopApplication::State {
             if(const auto report=ParseDiagnosticReportCommand(message)) {
                 if(report->action=="open-logs")OpenLogFolder();
                 else if(report->action=="open-help")
-                    ShellExecuteW(window.Handle(),L"open",L"https://www.lumedesktop.com/bugs.html",nullptr,nullptr,SW_SHOWNORMAL);
+                    ShellExecuteW(window.Handle(),L"open",L"https://github.com/goutou-mm/Luludesk/issues",nullptr,nullptr,SW_SHOWNORMAL);
                 else if(report->action=="copy")StartDiagnosticJob(DiagnosticJob::Copy,report->note);
                 else if(report->action=="self-check")StartDiagnosticJob(DiagnosticJob::Check,{});
                 else StartDiagnosticJob(DiagnosticJob::Report,report->note);
@@ -530,9 +512,7 @@ struct DesktopApplication::State {
                     window.SetInterfaceScale(command->scalePercent);
                     return;
                 }
-                if(command->action==ui::ApplicationSettingsAction::CheckUpdate&&updateNotifications.RequestManual()) {
-                    if(!exiting)Post(applicationSettings.State());
-                } else if(const auto reply=applicationSettings.HandlePage(*command,window.Handle()))Post(*reply);
+                if(const auto reply=applicationSettings.HandlePage(*command,window.Handle()))Post(*reply);
             }
             else if(const auto notificationReply=dynamicIsland.HandleNotifications(message))Post(*notificationReply);
             else if(const auto toolsReply=dynamicIsland.HandleTools(message))Post(*toolsReply);
@@ -623,7 +603,7 @@ struct DesktopApplication::State {
             if(!visible)materialPermission.Cancel();
             if(!visible)dynamicIsland.ReleasePreview();
             if(!visible){radial.CancelCapture();musicLibrary.SetVisible(false);musicFonts.Cancel();musicBackground.CancelActive();musicBackground.SetVisible(false);}
-            if(visible && ready && !exiting) {PostCurrentState();updateNotifications.RetryPresentation();}
+            if(visible && ready && !exiting) {PostCurrentState();}
         });
         ConfigureServiceLifecycle();
     }
@@ -775,28 +755,6 @@ struct DesktopApplication::State {
         }
         return result;
     }
-    bool RequestUpdate(bool manual){
-        if(exiting||!applicationSettings.RequestUpdateCheck(manual))return false;
-        Post(applicationSettings.State());return true;
-    }
-    bool PresentUpdate(const update_notification::Notice& notice){
-        if(exiting)return false;
-        // Never open/restore the manager for an asynchronous update result. A
-        // user may have switched to a game since requesting a manual check.
-        const auto manager=window.Handle();
-        if(!notice.manual||!ready||!visible||!manager||IsIconic(manager)||
-            GetAncestor(GetForegroundWindow(),GA_ROOT)!=manager)return true;
-        using update_notification::NoticeKind;
-        const char* kind=notice.kind==NoticeKind::Current?"current":
-            notice.kind==NoticeKind::Available?"available":
-            notice.kind==NoticeKind::Incompatible?"incompatible":
-            notice.kind==NoticeKind::Disabled?"disabled":"error";
-        const auto message=nlohmann::json{{"version",1},{"type","app-update-notice"},
-            {"kind",kind},{"updateVersion",notice.kind==NoticeKind::Error?"":notice.version},
-            {"error",notice.error},{"manual",notice.manual}}.dump(-1,' ',true);
-        Post(std::wstring(message.begin(),message.end()));
-        return !exiting;
-    }
     // Every session callback that only forwards a state message to the page.
     std::function<void(const std::wstring&)> Poster(){return [this](const std::wstring& message){Post(message);Wake();};}
     // The same, and on attention brings the manager up on page.
@@ -842,7 +800,6 @@ struct DesktopApplication::State {
         lifecycle.Add({"music-fonts",80,{},stop(musicFonts),{}});
         lifecycle.Add({"music-save-queue",90,{},[this]{musicLibraryCoordinator.SaveQueue(music.Snapshot());return true;},{}});
         lifecycle.Add({"music",100,{},stop(music),[this]{return music.HasWork();}});
-        lifecycle.Add({"update-notifications",140,{},[this]{updateNotifications.Shutdown();applicationSettings.SetUpdateObserver({});return true;},[this]{return updateNotifications.HasWork();}});
         lifecycle.Add({"settings-flush",144,{},[this]{applicationSettings.FlushPreferences();glassSettings.Flush();return true;},{}});
         lifecycle.Add({"settings-join",160,{},[this]{applicationSettings.JoinShutdown();return true;},{}});
         lifecycle.Add({"reminders",180,{},stop(reminders),[this]{return reminders.HasWork();}});
@@ -1163,7 +1120,7 @@ struct DesktopApplication::State {
     void CloseManager(){materialPermission.Cancel();radial.CancelCapture();calendar.ForEach([](CalendarSession& session){session.CancelEditor();});window.RequestClose();}
     void Exit(){
         if(exiting)return;
-        exiting=true;materialPermission.Cancel();updateNotifications.Shutdown();applicationSettings.SetUpdateObserver({});reminders.Shutdown();calendar.ForEach([](CalendarSession& session){session.CancelEditor();});
+        exiting=true;materialPermission.Cancel();reminders.Shutdown();calendar.ForEach([](CalendarSession& session){session.CancelEditor();});
         // WM_QUIT also unwinds a native editor, which reposts it to the page loop.
         if(window.Handle())window.RequestClose();else {awaitingQuit=true;PostQuitMessage(0);}
         Wake();
@@ -1185,7 +1142,6 @@ struct DesktopApplication::State {
         if(command==ui::PageCommand::Ready){
             ready=true;dynamicIsland.SetToolsVisible(visible&&!exiting);PostCurrentState();
             if(!exiting)Navigate();
-            if(!exiting)updateNotifications.RetryPresentation();
             return;
         }
         if(command==ui::PageCommand::PerformanceResourceSnapshot) {
@@ -1251,7 +1207,6 @@ struct DesktopApplication::State {
             almanac.State(),todayTodo.State(),weather.State(),organizer.State(),dock.State(),desktopIcons.State(),
             taskbar.State(),minimize.State(),applicationSettings.State()})
             RecordDiagnosticMessage(Utf8(snapshot));
-        updateNotifications.SetLanguage(applicationSettings.Preferences().language=="en");updateNotifications.Start();
         reminders.UpdateAppearance(Appearance());remindersStarted=true;reminders.Start();
         // Restack desktop widgets when Explorer replaces the desktop host after
         // they were shown (late desktop at boot, wallpaper WorkerW, Explorer restart).
@@ -1363,7 +1318,6 @@ struct DesktopApplication::State {
         },[this](const std::wstring& state){Post(state);}};
     MusicPreferencesSession musicPreferences;
     MusicFontAssetSession musicFonts;
-    UpdateNotificationSession updateNotifications;
     std::deque<ui::MusicPageCommand> musicCommands;
     LocalReminderRuntime reminders;
     WebViewPageWindow window;

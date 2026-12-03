@@ -43,7 +43,7 @@ AppPublisher=Luludesk
 AppPublisherURL=https://github.com/goutou-mm/Luludesk
 AppSupportURL=https://github.com/goutou-mm/Luludesk
 AppUpdatesURL=https://github.com/goutou-mm/Luludesk
-DefaultDirName=D:\Luludesk
+DefaultDirName={autopf}\Luludesk
 UsePreviousAppDir=yes
 UsePreviousTasks=yes
 UninstallLogMode=overwrite
@@ -110,10 +110,6 @@ Source: "{#SourceDir}\LuludeskGlass.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LuludeskGlass.NOTICE"; DestDir: "{app}"; Flags: ignoreversion
 #endif
 Source: "{#SourceDir}\LuludeskMusicHost.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\music-runtime.json"; DestDir: "{app}"; Flags: ignoreversion
-#if DirExists(SourceDir + "\music-runtime")
-Source: "{#SourceDir}\music-runtime\*"; DestDir: "{app}\music-runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
-#endif
 Source: "{#SourceDir}\LuludeskIconHost.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LuludeskMinimizeHost32.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\LuludeskMinimizeHost64.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -123,6 +119,9 @@ Source: "{#SourceDir}\LuludeskMinimize.NOTICE.md"; DestDir: "{app}"; Flags: igno
 Source: "{#SourceDir}\LuludeskMinimize.SOURCES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\taskbar-runtime\*"; DestDir: "{app}\taskbar-runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#SourceDir}\AcceptanceNotes.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\ATTRIBUTION.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\THIRD-PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
 #if FileExists(SourceDir + "\WidgetUI-LICENSE.txt")
 Source: "{#SourceDir}\WidgetUI-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\WidgetUI-SOURCES.md"; DestDir: "{app}"; Flags: ignoreversion

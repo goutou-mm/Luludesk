@@ -22,7 +22,9 @@ int main() {
           "theme selection reaches the typed backend");
     const auto balanced = ParseApplicationSettingsPageJson(
         LR"({"version":1,"scope":"app-settings","action":"balancedMode","value":false})");
-    Check(balanced && !balanced->flag, "false is not treated as a missing value");
+    Check(!balanced, "retired wallpaper playback setting is rejected");
+    Check(!ParseApplicationSettingsPageJson(LR"({"version":1,"scope":"app-settings","action":"chooseWallpaperDirectory"})"),
+          "retired wallpaper directory picker is rejected");
     for(const auto* action:{L"interfaceScale",L"previewInterfaceScale"}) {
         for(const int percent:{50,62,75}) {
             const auto command=ParseApplicationSettingsPageJson(std::wstring(L"{\"version\":1,\"scope\":\"app-settings\",\"action\":\"")+

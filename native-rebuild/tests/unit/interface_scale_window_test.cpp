@@ -120,14 +120,14 @@ int main(int argc,char** argv) {
           return {ready:false,elapsedMs:performance.now()-started,expectedDpr:baselineDpr*percent/75,actualDpr:devicePixelRatio};
         };
         await document.fonts.ready;
-        const routes=['home','wallpaperLocal','wallpaperOfficial','desktopBeauty','widgets',
+        const routes=['home','desktopBeauty','widgets',
           'clock','calendar','performance','spectrum','almanac','todayTodo','weather','organizer','icons','taskbar','minimize','music','dock','dynamicIsland',
           'applicationSettings','user','autostart','support','about','modal'];
         for(const page of routes){
           if(page==='modal'){
             const {createLumeModalController}=await import('https://lume.local/lume-modal.js');
             createLumeModalController(document).showQuota(false);
-          }else if(['home','wallpaperLocal','wallpaperOfficial','desktopBeauty','widgets'].includes(page)){
+          }else if(['home','desktopBeauty','widgets'].includes(page)){
             if(page!=='home'){
               const link=document.querySelector(`[data-view="${page}"],[data-open="${page}"]`);
               if(!link)throw Error('missing real navigation '+page);link.click();
@@ -165,7 +165,7 @@ int main(int argc,char** argv) {
       })().catch(error=>chrome.webview.postMessage({scope:'scale-probe',action:'error',detail:String(error)}));
     )JS",dpi);
     if(timeout)KillTimer(nullptr,timeout);
-    Check(result==0&&finished&&count==100,"all 24 manager routes and the top-layer modal finish four native scale transitions");
+    Check(result==0&&finished&&count==92,"all 22 manager routes and the top-layer modal finish four native scale transitions");
     std::ofstream("interface-scale-"+std::to_string(dpi)+"-evidence.json")<<samples.dump(2);
     if(!failed)std::cout<<"PASS: "<<count<<" real WebView page samples at DPI "<<dpi<<", anchor and proportional text/control geometry\n";
     return failed?1:0;

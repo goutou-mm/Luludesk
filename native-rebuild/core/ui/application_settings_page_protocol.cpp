@@ -28,11 +28,9 @@ std::optional<ApplicationSettingsPageCommand> ParseApplicationSettingsPageJson(s
         else if (action == "checkUpdate") command.action = ApplicationSettingsAction::CheckUpdate;
         else if (action == "downloadUpdate") command.action = ApplicationSettingsAction::DownloadUpdate;
         else if (action == "installUpdate") command.action = ApplicationSettingsAction::InstallUpdate;
-        else if (action == "chooseWallpaperDirectory") command.action = ApplicationSettingsAction::ChooseWallpaperDirectory;
         else if (action == "chooseDataDirectory") command.action = ApplicationSettingsAction::ChooseDataDirectory;
         else if (action == "language") { command.action = ApplicationSettingsAction::Language; hasValue = true; }
         else if (action == "uiTheme") { command.action = ApplicationSettingsAction::UiTheme; hasValue = true; }
-        else if (action == "balancedMode") { command.action = ApplicationSettingsAction::BalancedMode; hasValue = true; }
         else if (action == "chooseGame") command.action=ApplicationSettingsAction::ChooseGame;
         else if (action == "removeGame") { command.action=ApplicationSettingsAction::RemoveGame; hasValue=true; }
         else if (action == "autostart") { command.action = ApplicationSettingsAction::Autostart; hasValue = true; }

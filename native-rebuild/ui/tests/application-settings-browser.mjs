@@ -72,7 +72,8 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 let browser;
 const results=[],errors=[],remoteRequests=[];
 try {
-  browser=await chromium.launch({headless:true,channel:'msedge'});
+  browser=await chromium.launch({headless:true,...(process.env.LUME_BROWSER_EXECUTABLE
+    ? {executablePath:process.env.LUME_BROWSER_EXECUTABLE} : {channel:'msedge'})});
   for(const viewport of [{width:1536,height:864},{width:1280,height:720},{width:960,height:540},{width:800,height:600},{width:680,height:864}]) {
     // Exercise settings state deterministically; shared transitions have their own real-browser suite.
     const page=await browser.newPage({viewport,reducedMotion:'reduce'});
@@ -117,7 +118,7 @@ try {
     await page.locator('[data-titlebar-settings]').click();
     await page.evaluate(()=>harness.settingsSnapshot({gamePrograms:['C:/Games/Example.exe']}));
     assert.equal(await page.locator('[data-game-settings]').count(),0);
-    assert.equal(await page.locator('[data-setting="balancedMode"]').isVisible(),true);
+    assert.equal(await page.locator('[data-setting="balancedMode"]').count(),0);
     await page.evaluate(()=>harness.settingsSnapshot({gamePrograms:[]}));
     for(const section of ['general','user',...(DIAGNOSTICS_ENABLED?['diagnostics']:[]),'support','about']) {
       await page.locator(`button[data-settings-section="${section}"]`).click();
@@ -147,7 +148,7 @@ try {
           }),
         }));
         assert.equal(surface.descriptions,0,'general omits the explanatory small text');
-        assert.equal(surface.cards.length,6);
+        assert.equal(surface.cards.length,4);
         for(const card of surface.cards){assert.ok(Math.abs(card.width-surface.width)<1);assert.equal(card.radius,viewport.width<=820?22:26);assert.equal(card.background,'rgb(25, 27, 32)');}
         for(const control of surface.switches){assert.equal(control.width,34);assert.equal(control.height,20);}
         geometry.surface=surface;
@@ -303,10 +304,10 @@ try {
   await restored.addInitScript(installNativeFixture,{language:'en',balancedMode:false,error:'balanced-runtime'});
   await restored.goto(`http://127.0.0.1:${server.address().port}/`);
   await restored.waitForFunction(()=>document.documentElement.lang==='en');
-  assert.equal(await restored.locator('[data-view="home"]').textContent(),'Home');
+  assert.equal(await restored.locator('.SearchInput').getAttribute('aria-label'),'Search desktop styles and widgets');
   await restored.locator('[data-titlebar-settings]').click();
   assert.equal(await restored.locator('[data-settings-heading]').textContent(),'General');
-  assert.equal(await restored.locator('[data-setting="balancedMode"]').isChecked(),false);
+  assert.equal(await restored.locator('[data-setting="balancedMode"]').count(),0);
   assert.match(await restored.locator('[data-settings-message]').textContent(),/wallpaper.*policy/i);
   await restored.screenshot({path:path.join(output,'960-en-restored-error.png')});
   await restored.close();
@@ -333,7 +334,7 @@ try {
   assert.equal(await fixedTheme.locator('[data-settings-text="language"]').textContent(),'語言');
   assert.equal(await fixedTheme.locator('[data-setting="uiTheme"], [data-settings-text="uiTheme"]').count(),0);
   await fixedTheme.evaluate(()=>harness.settingsSnapshot({uiTheme:'light-blue',balancedMode:false}));
-  assert.equal(await fixedTheme.locator('[data-setting="balancedMode"]').isChecked(),false);
+  assert.equal(await fixedTheme.locator('[data-setting="balancedMode"]').count(),0);
   assert.deepEqual(await fixedTheme.evaluate(()=>({
     theme:document.documentElement.dataset.uiTheme,
     scheme:getComputedStyle(document.documentElement).colorScheme,

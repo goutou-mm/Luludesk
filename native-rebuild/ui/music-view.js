@@ -7,12 +7,12 @@ import {MUSIC_PANEL_TABS,updateMusicPlayerPanel} from './music-player-panel.js';
 import {mountMusicBackground} from './music-background-view.js';
 import {mountMusicEffects} from './music-effects.js';
 import {copySongInfo} from './music-cover-actions.js';
-import {mountMusicProviderAccountView,MUSIC_PROVIDERS} from './music-provider-account.js';
+import {MUSIC_PROVIDERS} from './music-provider-account.js';
 import {createMusicWallpaperGallery} from './music-wallpaper-gallery.js';
 import {openMusicPlaylistSelection} from './music-playlist-selection.js';
 import {musicTrackLiked,canLikeMusicTrack} from './music-online.js';
 
-const NAVS = ["recommendations", "albums", "favorites", "recent", "local", "playlists"];
+const NAVS = ["local"];
 const SCROLLERS = "[data-music-home-content], [data-music-home-sidebar], [data-music-scroll], .MusicContent, .MusicMain, .MusicPanelBody, .MusicPlayerPanel, .MusicPlaylistItems, .MusicSettingsBody, [data-music-font-list]";
 const FOCUS_KEYS = ["id", "data-music-search", "data-music-list-search", "data-music-progress", "data-music-rail-search", "data-music-rail-tab", "data-music-rail-playlist",
   "data-music-action", "data-music-quality-trigger", "data-music-quality-option", "data-music-nav", "data-music-playlist", "data-music-playlist-group", "data-music-online-provider", "data-music-provider-open", "data-music-file-input", "data-music-panel-tab", "data-music-preference", "data-music-setting", "data-music-color-reset", "data-music-sonnet-color", "data-music-sonnet-reset", "data-music-background-action", "data-music-cover-copy", "data-music-font-search", "data-music-font-family", "data-music-font-trigger"];
@@ -25,7 +25,7 @@ const loadMaterial=async(surface,options)=>{
   return mountMusicMaterial(surface,options);
 };
 
-const initialView = () => ({nav:"recommendations", screen:"home", panel:"", query:"", search:"",
+const initialView = () => ({nav:"local", screen:"home", panel:"", query:"", search:"",
   listQuery:"", listSearchOpen:false, playlistGroup:"owned",visualizer:DEFAULT_MUSIC_VISUALIZER,panelTab:'globalSettings'});
 function restoreViewState(saved, scrollPositions) {
   const view=initialView();
@@ -797,7 +797,7 @@ export function mountMusicView(root, {snapshot = initialMusicState(), viewState,
       localLibrary?.page(Math.max(0,offset+(action==='local-more'?limit:-limit)));
     } else if(action==='online-retry')online?.retry();
     else if(action==='account-home') {
-      render({screen:'home',panel:'',nav:'recommendations',playlistId:'',query:'',search:'',listQuery:'',listSearchOpen:false});
+      render({screen:'home',panel:'',nav:'local',playlistId:'',query:'',search:'',listQuery:'',listSearchOpen:false});
     }
     else if(action==='insert-next' && rowId) {
       if(MUSIC_PROVIDERS.some(provider=>rowId.startsWith(`${provider}:`))&&!button.closest('[data-music-panel="queue"]'))online?.request('insertNext',{id:rowId});
@@ -1128,8 +1128,6 @@ export function mountMusicView(root, {snapshot = initialMusicState(), viewState,
   };
 
   render();
-  accountView=mountMusicProviderAccountView(root,providerAccount,{onSelect:provider=>online?.select(provider),
-    onSync:()=>online?.refresh()});
   function canLoadMore(target) {
     return !disposed&&owned(target)&&!document.hidden&&nativeVisible&&state.pageVisible&&
       library.signedIn&&!library.loading&&!library.busy&&!library.error&&library.more&&
@@ -1187,7 +1185,7 @@ export function mountMusicView(root, {snapshot = initialMusicState(), viewState,
       if(accountKey(library)!==accountKey(next)) {
         closePlaylistDialog();
         view={...view,railPlaylist:'',railQuery:'',railSearch:false};
-        if(view.nav!=='local')view={...view,nav:'recommendations',playlistId:'',query:'',search:'',listQuery:'',listSearchOpen:false};
+        if(view.nav!=='local')view={...view,nav:'local',playlistId:'',query:'',search:'',listQuery:'',listSearchOpen:false};
       }
       library=next;
       fillVisibleList();

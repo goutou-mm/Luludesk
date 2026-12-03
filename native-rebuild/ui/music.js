@@ -81,7 +81,7 @@ export function initialMusicState() {
     timeline:{position:0, duration:0}, repeat:'none', shuffle:false,volume:1,muted:false,
     analysis:{energy:0,bins:Array(32).fill(0)},
     capabilities:{canPrevious:false, canNext:false, canToggle:false, canSeek:false},
-    error:'', query:'', nav:'recommendations', lyrics:[], score:null,
+    error:'', query:'', nav:'local', lyrics:[], score:null,
   };
 }
 
@@ -214,20 +214,9 @@ function navButton(id, label, name, active) {
   return `<button class="MusicNavItem${active === id ? ' is-active' : ''}" type="button" data-music-nav="${id}" aria-current="${active === id ? 'page' : 'false'}">${icon(name)}<span>${label}</span></button>`;
 }
 
-function sidebar(state, view, library) {
-  const playlists = (library.playlists || []).filter(item => (item.owned ? 'owned' : 'subscribed') === (view.playlistGroup || 'owned'));
-  const empty = view.playlistGroup === 'subscribed' ? '还没有收藏歌单' : '还没有自建歌单';
+function sidebar(view) {
   return `<aside class="MusicSidebar" data-music-home-sidebar aria-label="音乐导航">
     <div class="MusicBrand">音乐</div>
-    <div class="MusicNavLabel">在线音乐</div><nav class="MusicNav" aria-label="在线音乐">
-      ${navButton('recommendations','首页','home',view.nav)}${navButton('albums','探索','discover',view.nav)}</nav>
-    <div class="MusicNavLabel MusicNavLabel--library">我的音乐</div><nav class="MusicNav" aria-label="我的音乐">
-      ${navButton('favorites','喜欢','heart',view.nav)}${navButton('recent','最近播放','recent',view.nav)}</nav>
-    <section class="MusicPlaylistLibrary"><div class="MusicPlaylistTabs">
-      <button type="button" data-music-playlist-group="owned" aria-pressed="${view.playlistGroup !== 'subscribed'}">自建歌单</button><span>|</span>
-      <button type="button" data-music-playlist-group="subscribed" aria-pressed="${view.playlistGroup === 'subscribed'}">收藏歌单</button>
-      ${control('create-playlist','新建歌单','plus',{disabled:!library.signedIn||library.loading})}</div>
-      <div class="MusicPlaylistItems">${playlists.length ? playlists.map(item => `<button type="button" class="MusicPlaylistItem" data-music-playlist="${escapeHtml(musicCollectionKey(item))}" aria-current="${musicCollectionKey(item)===view.playlistId?'page':'false'}">${artwork(item,'MusicPlaylistArtwork')}<span>${escapeHtml(item.title)}</span></button>`).join('') : `<p class="MusicPlaylistEmpty">${empty}</p>`}</div></section>
     <div class="MusicLocalLibrary">${navButton('local','本地音乐','queue',view.nav)}
       <button class="MusicImportButton" type="button" data-music-action="import-local">${icon('upload')}<span>导入本地音乐</span></button></div>
   </aside>`;
@@ -280,7 +269,7 @@ function trackTable(state, tracks, query='', {queue=false,rail=false,library={}}
 }
 
 function homeContent(state, view, library) {
-  const isLocal = !view.search && view.nav === 'local';
+  const isLocal = view.nav === 'local';
   if (!isLocal && !library.signedIn && !view.search) return guestState(library);
   const collection = (library.playlists || []).concat(library.recommendations || []).find(item=>musicCollectionKey(item)===view.playlistId);
   const tracks = isLocal ? library.localTracks||state.queue.filter(track=>!onlineTrack(track)) :
@@ -318,7 +307,7 @@ function playerBar(state, library, options) {
   return `<footer class="MusicPlayerBar" data-music-session="${state.session}">
     <div class="MusicProgressLine"><input type="range" data-music-progress min="0" max="${state.timeline.duration || 1}" step="1" value="${state.timeline.position}" aria-label="播放进度" ${state.capabilities.canSeek && state.timeline.duration > 0 ? '' : 'disabled'}></div>
     <div class="MusicPlayerLayout"><div class="MusicNowPlaying">${artwork(state.current,'MusicPlayerArtwork')}<div class="MusicNowPlayingMeta"><strong>${escapeHtml(state.current?.title || '暂无播放')}</strong><span>${escapeHtml(state.current?.artist || '')}</span></div></div>
-    <div class="MusicPlayerControls">${control('like',liked?'取消喜欢':'喜欢','heart',{disabled:!canLikeMusicTrack(library,state.current?.id),active:liked,extra:`aria-pressed="${liked}"`})}${control('play-mode',state.shuffle ? '随机播放（当前列表）' : state.repeat==='one' ? '单曲循环' : state.repeat==='all' ? '列表循环' : '顺序播放',state.shuffle ? 'shuffle' : state.repeat==='one' ? 'repeatOne' : state.repeat==='all' ? 'repeat' : 'ordered',{disabled:!state.current})}
+    <div class="MusicPlayerControls">${control('play-mode',state.shuffle ? '随机播放（当前列表）' : state.repeat==='one' ? '单曲循环' : state.repeat==='all' ? '列表循环' : '顺序播放',state.shuffle ? 'shuffle' : state.repeat==='one' ? 'repeatOne' : state.repeat==='all' ? 'repeat' : 'ordered',{disabled:!state.current})}
       ${control('previous','上一首','previous',{disabled:!state.capabilities.canPrevious})}<button class="MusicPlayButton" type="button" data-music-action="toggle" aria-label="${state.playing ? '暂停' : '播放'}" title="${state.playing ? '暂停' : '播放'}" ${canPlay ? '' : 'disabled'}>${icon(state.playing ? 'pause' : 'play')}</button>${control('next','下一首','next',{disabled:!state.capabilities.canNext})}</div>
     <div class="MusicPlayerActions">${control('queue','播放队列','queue')}
       ${audioQualityControl(state,library)}
@@ -327,19 +316,11 @@ function playerBar(state, library, options) {
 }
 
 function playlistRail(state,view,library) {
-  const playlists=view.railTab==='playlists';
-  const pending=library.loading&&!library.appending&&(view.railSearch||playlists&&view.railPlaylist);
-  const error=library.error&&!library.appending&&(view.railSearch||playlists&&view.railPlaylist);
-  const songs=tracks=>trackTable(state,tracks,view.railSearch?'':view.railQuery||'',{queue:!view.railSearch&&!playlists,rail:true,library});
-  const body=pending?'<p role="status">正在加载歌曲</p>':error?`<p role="status">${escapeHtml(musicOnlineError(error))}${control('online-retry','重试','reset')}</p>`:
-    view.railSearch?songs(library.searchTracks||[]):!playlists?songs(state.queue):
-    (library.playlists||[]).map(item=>`<section class="MusicRailCollection"><button type="button" data-music-rail-playlist="${escapeHtml(musicCollectionKey(item))}" aria-expanded="${view.railPlaylist===musicCollectionKey(item)}">${artwork(item,'MusicRailCover')}<strong>${escapeHtml(item.title)}</strong>${icon('down')}</button>${view.railPlaylist===musicCollectionKey(item)?songs(library.tracks||[]):''}</section>`).join('')||'<p>还没有歌单</p>';
-  return `<div class="MusicPlaylistRail" data-music-panel="queue" data-music-rail><aside class="MusicPanel MusicQueuePanel" aria-label="歌单 / 队列">
-    <header><div><h2>歌单 / 队列</h2><p>PLAYLISTS · QUEUE</p></div>${control('rail-pin','固定歌单面板','pin',{active:view.railPinned,extra:`aria-pressed="${!!view.railPinned}"`})}${control('close-panel','关闭歌单','close')}</header>
+  const body=trackTable(state,state.queue,view.railQuery||'',{queue:true,rail:true,library});
+  return `<div class="MusicPlaylistRail" data-music-panel="queue" data-music-rail><aside class="MusicPanel MusicQueuePanel" aria-label="播放队列">
+    <header><h2>播放队列</h2>${control('rail-pin','固定队列面板','pin',{active:view.railPinned,extra:`aria-pressed="${!!view.railPinned}"`})}${control('close-panel','关闭队列','close')}</header>
     <form class="MusicRailSearch" data-music-rail-search-form>${icon('search')}<input data-music-rail-search aria-label="搜索所有歌曲" placeholder="搜索所有歌曲" maxlength="512" value="${escapeHtml(view.railQuery||'')}">${control('rail-clear-search','清空搜索','close',{extra:view.railQuery?'':'hidden'})}</form>
-    <div class="MusicRailTabs" role="tablist" aria-label="歌单 / 队列">${[['queue','当前队列'],['playlists','我的歌单']].map(([tab,label])=>`<button type="button" role="tab" data-music-rail-tab="${tab}" aria-selected="${(view.railTab||'queue')===tab}">${label}</button>`).join('')}</div>
-    ${playlists?`<div class="MusicRailLibrary"><span>在线音乐歌单</span>${control('rail-refresh','刷新歌单','reset',{disabled:!library.signedIn||library.loading||library.busy})}</div>`:''}
-    <div class="MusicPanelBody">${body}${library.appending&&library.loading?'<div class="MusicLoadMore" role="status">正在加载...</div>':''}${library.appending&&library.error?`<div class="MusicLoadMore" role="status">${escapeHtml(musicOnlineError(library.error))}${control('online-retry','重试','reset')}</div>`:''}</div></aside></div>`;
+    <div class="MusicPanelBody">${body}</div></aside></div>`;
 }
 
 function panel(state, view, preferences, background, library) {
@@ -366,7 +347,7 @@ export function musicDesktopPage(controls={pending:true},tab='settings') {
 
 export function musicPage(input = initialMusicState(), options = {}) {
   const state = normalizeMusicState(input);
-  const view = {nav:'recommendations',screen:'home',panel:'',query:'',...options.view};
+  const view = {nav:'local',screen:'home',panel:'',query:'',...options.view};
   const library = options.library || {};
   if(options.fragment==='home-content')return homeContent(state,view,library);
   if(view.screen==='desktop')return musicDesktopPage(options.desktopControls,view.desktopTab);
@@ -375,7 +356,7 @@ export function musicPage(input = initialMusicState(), options = {}) {
     <canvas class="MusicBackground" data-music-background aria-hidden="true"></canvas>
     <input class="MusicFileInput" type="file" data-music-file-input accept="audio/*,.flac,.m4a,.ogg,.wma" multiple>
     ${player ? `<section class="MusicPlayback" data-music-drop-zone="local"><div class="MusicStage" data-music-stage aria-label="歌词"></div>${control('back-home','返回音乐','back',{extra:'data-music-return'})}<div class="MusicImmersiveHoverZone" data-music-immersive-zone aria-hidden="true"></div>${playerBar(state,library,{...options,view})}</section><div class="MusicRailHotspot" data-music-rail-hotspot aria-hidden="true"></div>` :
-      `${sidebar(state,view,library)}<main class="MusicMain"><header class="MusicTopbar"><form class="MusicSearchShell" data-music-search-form role="search"><button type="submit" aria-label="搜索">${icon('search')}</button><input data-music-search type="search" maxlength="512" value="${escapeHtml(view.query)}" placeholder="搜索歌曲、歌手或歌单" aria-label="搜索歌曲、歌手或歌单">${control('clear-search','清空搜索','close',{extra:view.query?'':'hidden'})}</form></header><div class="MusicContent" data-music-drop-zone="local">${homeContent(state,view,library)}</div></main>${state.current ? control('open-player','返回播放器','forward',{extra:'data-music-open-player'}) : ''}`}
+      `${sidebar(view)}<main class="MusicMain"><header class="MusicTopbar"><form class="MusicSearchShell" data-music-search-form role="search"><button type="submit" aria-label="搜索">${icon('search')}</button><input data-music-search type="search" maxlength="512" value="${escapeHtml(view.query)}" placeholder="搜索本地歌曲或歌手" aria-label="搜索本地歌曲或歌手">${control('clear-search','清空搜索','close',{extra:view.query?'':'hidden'})}</form></header><div class="MusicContent" data-music-drop-zone="local">${homeContent(state,view,library)}</div></main>${state.current ? control('open-player','返回播放器','forward',{extra:'data-music-open-player'}) : ''}`}
     ${control('lyrics','音乐设置','settings',{active:view.panel==='lyrics',extra:'data-music-settings-toggle'})}
     ${panel(state,view,options.preferences,options.background,library)}<span class="MusicPlayerStatus" role="status">${escapeHtml(musicPlaybackError(state.error))}</span></div>`;
 }

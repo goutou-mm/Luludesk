@@ -44,16 +44,11 @@ try {
   await import("../app.js");
   await finishStartup(commands, true);
   await Promise.resolve();
-  click('[data-view="wallpaperOfficial"]');
-  const filter = find("#wallpaper-kind");
-  filter.value = "image"; filter.dispatchEvent(new window.Event("change", { bubbles: true }));
-  click('[data-wallpaper-page="2"]');
-  const grid = find(".wallpaper-grid");
-  grid.scrollTop = 430;
+  click('[data-open="widgets"]');
   click("[data-titlebar-settings]");
   await Promise.resolve();
   const root = find(".application-settings");
-  assert.equal(find('[data-setting="balancedMode"]').checked, true);
+  assert.equal(document.querySelector('[data-setting="balancedMode"]'), null);
   click('[data-settings-section="user"]');
   const input = find("[data-account-name-input]");
   input.value = "\u672a\u4fdd\u5b58\u8349\u7a3f";
@@ -74,8 +69,7 @@ try {
   assert.ok(commands.some((command) => command.scope === "account" && command.action === "updateName"));
   receive({ ...account, revision: 3, error: "network" });
   click("[data-settings-back]");
-  assert.equal(find(".wallpaper-grid").scrollTop, 430, "return preserves list scroll");
-  assert.equal(find('.wallpaper-page-button[aria-current="page"]').textContent, "2");
+  assert.ok(find('.widget-catalog [data-open="clock"]'), "return restores the widget catalog");
   click("[data-titlebar-settings]");
   click('[data-settings-section="user"]');
   assert.equal(find("[data-account-name-input]"), input, "settings keeps the same draft node");
@@ -87,7 +81,7 @@ try {
   assert.equal(document.documentElement.lang, "en");
   assert.equal(find('[data-titlebar-settings]').getAttribute("aria-label"), "Settings");
   click("[data-settings-back]");
-  assert.equal(find('[data-view="home"]').textContent, "Home");
+  assert.match(find('.widget-catalog [data-open="clock"]').getAttribute("aria-label"), /Clock/i);
   receive({ version: 1, type: "navigate", page: "applicationSettings", section: "user" });
   assert.equal(find(".application-settings").dataset.settingsSection, "user");
   assert.equal(find("[data-account-name-input]").value, "\u672a\u4fdd\u5b58\u8349\u7a3f");

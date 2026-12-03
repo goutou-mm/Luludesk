@@ -20,12 +20,11 @@ const text={
     supportChecks:'启动自检',supportChecking:'正在检查…',supportCheckOk:'正常',supportCheckProblem:'异常',supportCheckUnknown:'未知',supportFix:'建议：',
     supportHelp:'解决方式请查看',supportDocument:'官方bug解决文档',
     supportDone:'已保存到桌面：{file}，请把这个文件发给我们。',supportFailed:'生成失败：{error}',supportUnavailable:'当前无法生成诊断报告。',
-    language:'语言',languageDescription:'选择 Luludesk 的显示语言。',balancedMode:'均衡模式',
+    language:'语言',languageDescription:'选择 Luludesk 的显示语言。',
     interfaceScale:'界面缩放',interfaceScaleRatio:'缩放比例',
     interfaceScaleDescription:'等比例调整管理界面的窗口、文字和控件大小，默认 75%。',
-    balancedDescription:'动态壁纸以 30 fps 播放。',autostartLabel:'开机时自动启动 Luludesk',
+    autostartLabel:'开机时自动启动 Luludesk',
     dataFolder:'用户数据目录',dataFolderDescription:'账号、待办、音乐库和设置保存在这里；更改后会在下次启动时搬移并生效。',
-    wallpaperFolder:'壁纸下载目录',wallpaperFolderDescription:'壁纸文件保存在这里；更改后从下次启动开始，只影响之后下载的壁纸。',
     changeFolder:'更改…',
     autostartDescription:'登录 Windows 后自动启动 Luludesk。',version:'版本',checkUpdate:'检查更新',
     downloadUpdate:'下载并安装',installUpdate:'立即安装',loading:'正在读取设置...',saving:'正在保存...',
@@ -59,12 +58,11 @@ const text={
     supportChecks:'Startup self-check',supportChecking:'Checking…',supportCheckOk:'OK',supportCheckProblem:'Problem',supportCheckUnknown:'Unknown',supportFix:'Suggestion: ',
     supportHelp:'For solutions, see',supportDocument:'Official bug troubleshooting guide',
     supportDone:'Saved to your desktop: {file}. Please send this file to us.',supportFailed:'Could not create the report: {error}',supportUnavailable:'The diagnostic report is not available right now.',
-    language:'Language',languageDescription:'Choose the display language for Luludesk.',balancedMode:'Balanced mode',
+    language:'Language',languageDescription:'Choose the display language for Luludesk.',
     interfaceScale:'Interface scale',interfaceScaleRatio:'Scale',
     interfaceScaleDescription:'Scale the manager window, text and controls together. Default: 75%.',
-    balancedDescription:'Play animated wallpapers at 30 fps.',autostartLabel:'Start Luludesk with Windows',
+    autostartLabel:'Start Luludesk with Windows',
     dataFolder:'User data folder',dataFolderDescription:'Account, to-dos, music library and settings are stored here. A change is moved and applied at the next launch.',
-    wallpaperFolder:'Wallpaper folder',wallpaperFolderDescription:'Wallpaper files are stored here. A change applies from the next launch and only to wallpapers downloaded afterwards.',
     changeFolder:'Change…',
     autostartDescription:'Start Luludesk automatically when you sign in to Windows.',version:'Version',checkUpdate:'Check for updates',
     downloadUpdate:'Download and install',installUpdate:'Install now',loading:'Loading settings...',saving:'Saving...',
@@ -150,14 +148,10 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     <div class="application-settings__field" data-interface-scale-control>
     <div class="application-settings__label" data-settings-text="interfaceScale"></div>
     ${settingsRange('application-interface-scale','缩放比例',75,50,75,'%',true,'app-settings','interfaceScale')}</div>
-    <div class="application-settings__field"><label class="application-settings__switch-row"><span class="application-settings__label" data-settings-text="balancedMode"></span>
-    <input type="checkbox" role="switch" data-setting="balancedMode"></label></div>
     <div class="application-settings__field"><div class="application-settings__label" data-settings-text="dataFolder"></div>
     <div class="application-settings__path-row"><code class="application-settings__path" data-settings-path="data">—</code>
     <button type="button" class="application-settings__path-button" data-settings-action="chooseDataDirectory" data-settings-text="changeFolder"></button></div></div>
-    <div class="application-settings__field"><div class="application-settings__label" data-settings-text="wallpaperFolder"></div>
-    <div class="application-settings__path-row"><code class="application-settings__path" data-settings-path="wallpaper">—</code>
-    <button type="button" class="application-settings__path-button" data-settings-action="chooseWallpaperDirectory" data-settings-text="changeFolder"></button></div></div></div></div>
+    </div></div>
     <div class="application-settings__panel" data-settings-panel="user" hidden><div data-account-host></div></div>
     <div class="application-settings__panel application-settings__diagnostics" data-settings-panel="support" hidden>
     <div class="application-settings__diagnostics-intro"><div class="application-settings__label" data-settings-text="support"></div>
@@ -199,8 +193,8 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
   host.replaceChildren(root);
   const $=selector=>root.querySelector(selector),panels=[...root.querySelectorAll('[data-settings-panel]')];
   const account=mountAccount($('[data-account-host]'),{bridge,onBusyChange:onAccountBusyChange});
-  let state={revision:-1,language:'zh-CN',balancedMode:true,autostart:true,busy:false,error:'',update:{status:'idle',version:'',progress:0}};
-  let confirmed={language:'zh-CN',balancedMode:true,autostart:true,interfaceScale:75};
+  let state={revision:-1,language:'zh-CN',autostart:true,busy:false,error:'',update:{status:'idle',version:'',progress:0}};
+  let confirmed={language:'zh-CN',autostart:true,interfaceScale:75};
   let section='general',pending=null,localError='',localNotice='',disposed=false,requested=false,
     displayLanguage='zh-CN',pendingDiagnosticClear=null;
   const scroll=new Map();
@@ -235,11 +229,8 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     });
     const busy=state.busy || !!pending || state.revision<0;
     interfaceScale.sync(effective('interfaceScale'),busy,t.interfaceScaleRatio);
-    // 两个目录只读显示：数据目录固定，壁纸目录由宿主解析后下发。
     $('[data-settings-path="data"]').textContent=state.dataDirectory || '—';
-    $('[data-settings-path="wallpaper"]').textContent=state.wallpaperDirectory || '—';
-    syncSettingsControlBusy($('[data-settings-action="chooseWallpaperDirectory"]'),busy);
-    for(const key of ['language','balancedMode','autostart']) {
+    for(const key of ['language','autostart']) {
       const control=root.querySelector('[data-setting="'+key+'"]');
       if(key==='language')control.value=effective(key);
       else {control.checked=effective(key);control.setAttribute('aria-checked',String(effective(key)));}
@@ -353,8 +344,8 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
   function request(action,fields={}) {
     if(disposed) return false;
     const snapshot=action==='snapshot';
+    const picking=action==='chooseDataDirectory' || action==='chooseGame';
     // 选择目录由用户直接取消或确认，不进入“保存中”，否则取消后界面会卡在保存态。
-    const picking=action==='chooseWallpaperDirectory';
     if(!snapshot && (state.revision<0 || state.busy || pending)) return false;
     if(action==='downloadUpdate' && state.update.status!=='available')return false;
     if(action==='installUpdate' && state.update.status!=='ready')return false;
@@ -400,7 +391,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     if(message.revision<=state.revision)return true;
     state={...message,update:{...message.update}};
     // settled 快照始终携带 native 已确认值；回滚失败也必须显示实际值，不能捏造恢复成功。
-    if(!message.busy)confirmed={language:message.language,balancedMode:message.balancedMode,
+    if(!message.busy)confirmed={language:message.language,
       autostart:message.autostart,interfaceScale:message.interfaceScale??75};
     if(pending && !message.busy && message.revision>pending.revision)pending=null;
     localError='';sync();
@@ -498,7 +489,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
   };
   const onChange=event=>{
     const key=event.target.dataset.setting;
-    if(!['language','balancedMode','autostart'].includes(key))return;
+    if(!['language','autostart'].includes(key))return;
     if(event.target.getAttribute('aria-disabled')==='true') {sync();return;}
     const value=key==='language'?event.target.value:event.target.checked;
     if(key==='language' && !['zh-CN','zh-TW','en'].includes(value)) {sync();return;}

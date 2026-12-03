@@ -74,13 +74,7 @@ node --test tests/
 
 ## 4. 生成安装程序（可选）
 
-在线音乐运行库的源码位于 `native-rebuild/music-runtime/`，Folia 适配器原始源码、修改记录和许可保存在其 `vendor/` 下。生成运行库需要官方 Node.js 24.15.0，在 `native-rebuild/` 下运行：
-
-```powershell
-.\tools\build-folia-runtime.ps1 -Destination ..\build-artifacts\music-runtime-stage -NodePath 'C:\Program Files\nodejs\node.exe'
-```
-
-目标目录须为空。构建脚本使用锁文件安装依赖，生成运行库清单并核对哈希。打包时可以通过 `-MusicRuntimeRoot <运行库目录>` 复用已验证的运行库。
+本地音乐由原生 LuludeskMusicHost 播放。安装包已移除四个平台的在线适配器运行库及下载清单。
 
 需要 Inno Setup 6 和 innounp。默认在 `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe` 和 WinGet 的 innounp 位置查找，
 也可以用环境变量 `LUME_ISCC`、`LUME_INNOUNP` 指定。使用 `-LocalAcceptance` 可生成本机验收包，通知身份注册需要另行提供受信签名的 MSIX。

@@ -64,11 +64,13 @@ test('本机验收包保留设置与账号探针',()=>{
   assert.doesNotMatch(packageScript,/local-only-no-cloud/);
 });
 
-test('安装包排除桌面壁纸运行时并保留音乐运行时',()=>{
+test('安装包排除桌面壁纸运行时并保留本地音乐宿主',()=>{
   const installer=fs.readFileSync(new URL('../../packaging/LuludeskSetup.iss',import.meta.url),'utf8');
   const packageScript=fs.readFileSync(new URL('../../tests/scripts/package-original-pages.ps1',import.meta.url),'utf8');
   assert.doesNotMatch(installer,/wallpaper-runtime|\{app\}\\Wallpapers|lume-mpv-stream\.dll/i);
   assert.doesNotMatch(packageScript,/IncludeWallpaperValidationRuntime|WallpaperValidationOnly|WallpaperRuntimeRoot|lume-mpv-stream\.dll/);
   assert.match(packageScript,/\[switch\]\$LocalAcceptance/);
-  assert.match(installer,/\{app\}\\music-runtime/);
+  assert.match(installer,/LuludeskMusicHost\.exe/);
+  assert.doesNotMatch(installer,/music-runtime/);
+  assert.doesNotMatch(packageScript,/build-folia-runtime|package-folia-runtime/);
 });

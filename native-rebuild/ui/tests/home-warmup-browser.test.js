@@ -39,6 +39,10 @@ test('manager starts with desktop modules and ignores the old wallpaper cover ca
     await page.locator('.SearchResultsHead [data-action="back"]').click();
     await page.locator('[data-open="widgets"]').click();
     await page.locator('[data-open="clock"]').waitFor();
+    await page.locator('[data-titlebar-settings]').click();
+    await page.locator('[data-settings-panel="general"]').waitFor();
+    assert.equal(await page.locator('[data-setting="balancedMode"],[data-settings-action="chooseWallpaperDirectory"]').count(),0);
+    assert.equal(await page.locator('[data-settings-action="chooseDataDirectory"]').isVisible(),true);
 
     await page.evaluate(()=>window.managerFixture.hide());
     await page.waitForFunction(()=>window.managerFixture.commands.some(command=>

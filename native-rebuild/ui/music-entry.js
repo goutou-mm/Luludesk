@@ -1,8 +1,6 @@
 import {mountMusicView} from './music-view.js';
 import {createMusicPreferences} from './music-preferences.js';
 import {createMusicBackground,createMusicBackgroundCatalogQuery} from './music-background.js';
-import {createMusicProviderAccount} from './music-provider-account.js';
-import {createMusicOnline,musicOnlineError} from './music-online.js';
 import {createMusicLibrary} from './music-library.js';
 import {createMusicDesktop} from './music-desktop.js';
 import {createMusicFontQuery} from './music-font-query.js';
@@ -49,15 +47,6 @@ export function createMusicRuntime({
       throw error;
     }
   };
-  const musicProviderAccount=createMusicProviderAccount({
-    send:(action,fields)=>bridge.musicProviderAccount(action,fields),
-  });
-  const musicOnline=createMusicOnline({
-    send:(action,fields)=>bridge.musicOnline(action,fields),
-    cache:true,
-    onChange:()=>refreshMusicLibrary(),
-    onError:error=>showNotice?.(musicOnlineError(error)),
-  });
   const musicLibrary=createMusicLibrary({
     send:(action,fields)=>bridge.musicLibrary(action,fields),
     onChange:()=>refreshMusicLibrary(),
@@ -87,14 +76,9 @@ export function createMusicRuntime({
       : error==='conflict' ? translate?.('音乐背景已更改，请重试','Music background changed. Please try again.')
       : translate?.('音乐背景保存失败，已保留此前背景','Could not save music background. Previous background retained.')),
   });
-  musicProviderAccount.subscribe(value=>{
-    musicOnline.accounts(value);
-    musicOnline.select(value.selected);
-  });
-
   function musicLibraryView() {
     const local=musicLibrary.state;
-    return {...musicOnline.snapshot(),localTracks:local.tracks,localTotal:local.total,
+    return {localTracks:local.tracks,localTotal:local.total,
       localOffset:local.offset,localMore:local.offset+local.tracks.length<local.total,
       localError:local.error,localLoading:local.pending};
   }
@@ -112,8 +96,6 @@ export function createMusicRuntime({
     sendMusic('load-home',{},musicState);
     musicPreferences.load();
     musicBackground.load();
-    musicProviderAccount.load();
-    musicOnline.setVisible(true);
     musicLibrary.setVisible(true);
     musicLibrary.load();
     if(!musicDesktop.state.pending)musicDesktop.load();
@@ -123,7 +105,6 @@ export function createMusicRuntime({
     if(captured)musicViewState=captured;
     musicView?.dispose();
     musicView=null;
-    musicOnline.setVisible(false);
     musicLibrary.setVisible(false);
     musicLibrary.releasePageData();
     if(!musicViewOpen)return;
@@ -138,8 +119,8 @@ export function createMusicRuntime({
     open(musicState);
     if(musicView)musicView.update(musicState,{syncClock:false});
     else musicView=mountMusicView(content,{
-      snapshot:musicState,providerAccount:musicProviderAccount,library:musicLibraryView(),
-      online:musicOnline,localLibrary:musicLibrary,desktopControls:musicDesktop,
+      snapshot:musicState,library:musicLibraryView(),
+      localLibrary:musicLibrary,desktopControls:musicDesktop,
       onDesktopBack:()=>closeAndNavigate?.(),onExitFullscreen,onImmersiveChange,
       queryFonts:queryAvailableMusicFonts,getFontLabel:family=>musicFontAssets.labelFor(family),
       ensureFont:ensureMusicFont,onFontUpload:uploadMusicFont,queryBackgrounds:queryMusicBackgrounds,
@@ -161,7 +142,6 @@ export function createMusicRuntime({
     close,
     setVisible(visible,musicState) {
       musicView?.setVisible(visible);
-      musicOnline.setVisible(musicViewOpen&&visible);
       musicLibrary.setVisible(musicViewOpen&&visible);
       if(musicViewOpen&&musicNativeVisible!==visible) {
         musicNativeVisible=visible;
@@ -172,8 +152,6 @@ export function createMusicRuntime({
     receive(message) {
       if(message.type==='music-preferences-state')return musicPreferences.receive(message);
       if(message.type==='music-background-state')return musicBackground.receive(message);
-      if(message.type==='music-provider-account-state')return musicProviderAccount.receive(message);
-      if(message.type==='music-online-state')return musicOnline.receive(message);
       if(message.type==='music-library-state')return musicLibrary.receive(message);
       if(message.type==='music-desktop-state')return musicDesktop.receive(message);
       if(['music-fonts-state','music-font-assets-state','music-background-catalog'].includes(message.type))return true;
@@ -185,8 +163,6 @@ export function createMusicRuntime({
     setDesktopEnabled(value){return musicDesktop.setEnabled(value);},
     dispose() {
       close();
-      musicProviderAccount.dispose();
-      musicOnline.dispose();
       musicLibrary.dispose();
       musicDesktop.dispose();
       musicBackground.dispose();

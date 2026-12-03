@@ -26,10 +26,10 @@ export function validApplicationSettingsCommand(action, fields) {
     return exact(fields, ["value"]) && ["zh-CN", "zh-TW", "en"].includes(fields.value);
   if (action === "uiTheme")
     return exact(fields, ["value"]) && ["dark-violet", "light-blue"].includes(fields.value);
-  if (["balancedMode", "autostart"].includes(action))
+  if (action === "autostart")
     return exact(fields, ["value"]) && typeof fields.value === "boolean";
   return ["snapshot", "checkUpdate", "downloadUpdate", "installUpdate",
-    "chooseWallpaperDirectory", "chooseDataDirectory", "chooseGame"].includes(action) && exact(fields, []);
+    "chooseDataDirectory", "chooseGame"].includes(action) && exact(fields, []);
 }
 
 function validAvatar(value) {

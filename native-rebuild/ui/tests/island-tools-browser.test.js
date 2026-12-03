@@ -49,8 +49,14 @@ test('tools controller subscribes only while visible, preserves history, validat
     await page.locator('input[name="note"]').fill('项目会议');
     await page.locator('[data-island-tool-note-form] button[type="submit"]').click();
     assert.deepEqual(await page.evaluate(()=>toolsFixture.commands.at(-1)),{version:1,scope:'island-tools',action:'note',id:'1',value:'项目会议'});
-    record.items[0].note='项目会议';
+    const editor=page.locator('[data-island-tool-note-form]');
+    await page.evaluate(value=>toolsFixture.controller.receive(value),{...record,error:'save',saved:false});
+    assert.equal(await editor.isVisible(),true);
+    assert.equal(await editor.locator('[name="note"]').inputValue(),'项目会议');
+    await editor.locator('[type="submit"]').click();
+    record.items[0].note='项目会议';record.saved=true;
     await page.evaluate(value=>toolsFixture.controller.receive(value),record);
+    assert.equal(await editor.isVisible(),false);
     await search.fill('项目会议');
     assert.equal(await page.locator('[data-island-tool-item]:visible').count(),1);
     await search.fill('');await page.locator('[data-island-tool-favorites]').uncheck();

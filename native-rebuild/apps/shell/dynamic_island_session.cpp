@@ -422,7 +422,7 @@ struct DynamicIslandSession::Impl {
             }else if(clip->kind==IslandClip::Kind::Image){
                 detail=std::to_wstring(clip->imageWidth)+L" \u00d7 "+std::to_wstring(clip->imageHeight);
             }
-            items.push_back({{"id",std::to_string(clip->id)},{"kind",kind},
+            items.push_back({{"id",std::to_string(clip->id)},{"favorite",clip->favorite},{"note",text::Utf8(clip->note)},{"kind",kind},
                 {"label",text::Utf8(IslandClipLabel(*clip,english))},
                 {"text",clip->kind==IslandClip::Kind::Text?text::Utf8(clip->text):std::string{}},
                 {"detail",text::Utf8(detail)}});
@@ -483,7 +483,7 @@ struct DynamicIslandSession::Impl {
         const bool common=message.contains("version")&&message["version"].is_number_integer()&&message["version"]==1&&
             message.contains("action")&&message["action"].is_string();
         const auto action=common?message["action"].get<std::string>():std::string{};
-        const auto result=action=="set"?"applied":action=="copy"?"copied":action=="remove"?"removed":"snapshot";
+        const auto result=(action=="set"||action=="favorite"||action=="unfavorite"||action=="note")?"applied":action=="copy"?"copied":action=="remove"?"removed":"snapshot";
         const auto invalid=[&]{++toolsRevision;toolsError="invalid";return ToolsState(result,false);};
         if(!common)return invalid();
         if(action=="snapshot"&&message.size()==3)return ToolsState();
@@ -506,7 +506,13 @@ struct DynamicIslandSession::Impl {
             EachWindow([](auto& target){target.RefreshTools();});toolsApplying=false;
             return ToolsState(result,true);
         }
-        if((action!="copy"&&action!="remove")||message.size()!=4||!message.contains("id")||!message["id"].is_string())return invalid();
+        if((action!="copy"&&action!="remove"&&action!="favorite"&&action!="unfavorite"&&action!="note")||message.size()!=(action=="note"?5u:4u)||!message.contains("id")||!message["id"].is_string())return invalid();
+        std::wstring note;
+        if(action=="note"){
+            if(!message.contains("value")||!message["value"].is_string())return invalid();
+            note=text::Wide(message["value"].get<std::string>());
+            if(note.size()>160)return invalid();
+        }
         const auto idText=message["id"].get<std::string>();
         std::uint64_t id=0;
         if(idText.empty()||idText.front()=='0')return invalid();
@@ -526,10 +532,10 @@ struct DynamicIslandSession::Impl {
             if(temporary&&(!toolsWatching||!toolsVisible))ClearToolsWake();
             return ToolsState(result,false);
         }
-        toolsApplying=true;const bool removed=tools->RemoveClip(id);
+        toolsApplying=true;const bool changed=action=="note"?tools->SetNote(id,note):action=="remove"?tools->RemoveClip(id):tools->SetFavorite(id,action=="favorite");
         EachWindow([](auto& target){target.RefreshTools();});toolsApplying=false;
-        if(!removed)toolsError="missing";
-        return ToolsState(result,removed);
+        if(!changed)toolsError="missing";
+        return ToolsState(result,changed);
     }
     void NotifyNotificationRuntime(){
         const auto runtime=NotificationRuntime();const auto encoded=runtime.dump();

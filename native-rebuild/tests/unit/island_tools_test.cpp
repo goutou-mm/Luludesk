@@ -214,7 +214,7 @@ void ToolsPreferencesScenario(){
      {IslandToolsData moved(embedded);
       Check(moved.history.size()==2&&moved.history.front()->kind==IslandClip::Kind::Image&&moved.history.front()->image.empty()&&moved.history.front()->thumbnail&&
             moved.history.front()->ImageData()==image,"an embedded legacy image leaves memory and stays readable");
-      imageId=moved.history.front()->id;moved.Flush();}
+      imageId=moved.history.front()->id;Check(!moved.history.front()->favorite && moved.SetFavorite(imageId,true) && moved.SetNote(imageId,L"project"),"legacy entry can be favorited");moved.Flush();}
      const auto stored=images/(std::to_wstring(imageId)+L".bin");
      {std::ifstream input(stored,std::ios::binary);const std::string sealed((std::istreambuf_iterator<char>(input)),{});
       Check(!sealed.empty()&&sealed.find(std::string(32,''))==std::string::npos,"the moved image is written to its own encrypted file");}
@@ -223,6 +223,7 @@ void ToolsPreferencesScenario(){
             again.history.front()->imageWidth==8&&again.history.front()->ImageData()==image,"a restart lists the stored image from its thumbnail and reads the file on demand");
       IslandClip same;same.kind=IslandClip::Kind::Image;same.image=image;
       Check(again.history.front()->Same(same)&&!again.Remember(same),"an identical new copy is recognised without the stored bytes");
+      again.ApplyPreferences(true,true,1);IslandClip incoming;incoming.text=L"new";again.Remember(incoming);Check(again.history.size()==1 && again.history.front()->favorite && again.history.front()->note==L"project" && again.history.front()->id==imageId,"favorite survives restart and capacity pressure");
       Check(again.RemoveClip(imageId),"a stored image can be removed");again.Flush();}
      Check(!std::filesystem::exists(stored),"removing an image clip deletes its file");
      std::filesystem::remove(embedded);std::filesystem::remove_all(images);if(com)CoUninitialize();}
@@ -399,13 +400,13 @@ void Scenario(){
         Click(owner,26,14);island.Settle();Check(island.Page()==IslandPage::Music,"Luludesk mark returns to the components");
         island.Expand(false);island.Settle();OleDrop(owner,files.front(),island);
         Check(island.Expanded()&&island.Page()==IslandPage::Files,"dropping onto the collapsed island opens the file tray");
-        Click(owner,50,169);Pump(20);Check(ReadFiles(owner)==std::vector<std::wstring>{files.front()},"clear removed earlier file references");
+        Click(owner,50,169);Pump(20);const auto copiedPaths=ReadFiles(owner);Check(copiedPaths.size()==1 && std::filesystem::equivalent(copiedPaths.front(),files.front()),"clear removed earlier file references");
         SendMessageW(owner,WM_TIMER,11,0);island.Settle();
         const auto beforeDrag=ReadFiles(owner);
         SendMessageW(owner,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(Px(owner,54),Px(owner,65)));
         SendMessageW(owner,WM_MOUSEMOVE,MK_LBUTTON,MAKELPARAM(Px(owner,380),Px(owner,65)));
         SendMessageW(owner,WM_LBUTTONUP,0,MAKELPARAM(Px(owner,54),Px(owner,65)));
-        Check(dragCalls==1&&draggedFiles==std::vector<std::wstring>{files.front()}&&
+        Check(dragCalls==1&&draggedFiles.size()==1&&std::filesystem::equivalent(draggedFiles.front(),files.front())&&
               dragEffects==(DROPEFFECT_COPY|DROPEFFECT_MOVE|DROPEFFECT_LINK),"dragging a staged icon offers the real Shell file data without moving the original");
         Check(ReadFiles(owner)==beforeDrag&&std::filesystem::exists(files.front()),"drag release does not trigger click-copy or remove the source file");
         dragResult=DROPEFFECT_NONE;

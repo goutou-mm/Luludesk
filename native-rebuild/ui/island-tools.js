@@ -14,7 +14,9 @@ const typeLabel=kind=>kind==='files'?t('文件','Files'):kind==='image'?t('图�
 function itemMarkup(item,disabled) {
   const preview=validPreview(item.previewDataUrl)?'<img src="'+h(item.previewDataUrl)+'" alt="" loading="lazy">':icons[item.kind]||icons.text;
   const title=item.label||typeLabel(item.kind),detail=item.kind==='text'?(item.text||item.detail):item.detail;
-  return '<li class="island-tools__item" data-island-tool-item="'+h(item.id)+'"><span class="island-tools__preview" data-kind="'+h(item.kind)+'">'+preview+'</span><div class="island-tools__item-text"><strong>'+h(title)+'</strong><p>'+h(detail)+'</p><span>'+h(typeLabel(item.kind))+'</span></div><div class="island-tools__item-actions">'+
+  return '<li class="island-tools__item" data-favorite="'+!!item.favorite+'" data-island-tool-item="'+h(item.id)+'"><span class="island-tools__preview" data-kind="'+h(item.kind)+'">'+preview+'</span><div class="island-tools__item-text"><strong>'+h(title)+'</strong><p>'+h(detail)+'</p><span>'+h(typeLabel(item.kind))+(item.note?' · '+h(item.note):'')+'</span></div><div class="island-tools__item-actions">'+
+    '<button type="button" class="island-tools__action" data-island-tool-action="edit-note" data-island-tool-id="'+h(item.id)+'" aria-label="'+h(t('编辑备注','Edit note')+' '+title)+'"'+(disabled?' disabled':'')+'>✎</button>'+
+    '<button type="button" class="island-tools__action" aria-pressed="'+!!item.favorite+'" aria-label="'+h(t('收藏','Favorite')+' '+title)+'" data-island-tool-action="'+(item.favorite?'unfavorite':'favorite')+'" data-island-tool-id="'+h(item.id)+'"'+(disabled?' disabled':'')+'>'+(item.favorite?'★':'☆')+'</button>'+
     ['copy','remove'].map(action=>'<button type="button" class="island-tools__action" data-island-tool-action="'+action+'" data-island-tool-id="'+h(item.id)+'" aria-label="'+h((action==='copy'?t('拷贝 ','Copy '):t('删除 ','Delete '))+title)+'" title="'+(action==='copy'?t('拷贝','Copy'):t('删除','Delete'))+'"'+(disabled?' disabled':'')+'>'+icons[action]+'</button>').join('')+'</div></li>';
 }
 function statusText(state) {
@@ -29,21 +31,23 @@ export function islandToolsPage(state) {
   const {data,status}=model(state),p=data.preferences,disabled=locked(status),message=statusText(state);
   const clipboard='<div class="setting-row"><label>'+t('启用剪切板历史','Enable clipboard history')+'</label>'+toolSwitch('clipboardEnabled',t('启用剪切板历史','Enable clipboard history'),p,disabled)+'</div>'+'<div class="island-tools__advanced" data-island-tool-clipboard-settings'+(p.clipboardEnabled?'':' hidden')+'>'+
     '<div class="setting-row"><label for="island-tools-limit">'+t('历史容量','History capacity')+'</label><div class="island-tools__capacity"><input class="setting-number" id="island-tools-limit" data-island-tool-key="clipboardLimit" type="number" min="1" max="1000" step="1" inputmode="numeric" value="'+p.clipboardLimit+'"'+(disabled?' disabled':'')+'><span>'+t('条','items')+'</span></div></div>'+
-    '<div class="island-tools__history-head"><h3>'+t('历史记录','History')+'</h3><span data-island-tool-count>'+data.items.length+'</span></div><input type="search" class="island-tools__search" data-island-tool-search aria-label="'+t('搜索剪贴板历史','Search clipboard history')+'" placeholder="'+t('搜索内容、文件名或类型','Search content, file name or type')+'"><ul class="island-tools__history" data-island-tool-history>'+data.items.map(item=>itemMarkup(item,disabled)).join('')+'</ul><p class="island-tools__empty" data-island-tool-empty'+(data.items.length?' hidden':'')+'>'+t('暂无剪切板历史','No clipboard history yet')+'</p></div>';
+    '<div class="island-tools__history-head"><h3>'+t('历史记录','History')+'</h3><span data-island-tool-count>'+data.items.length+'</span><label><input type="checkbox" data-island-tool-favorites> '+t('只看收藏','Favorites only')+'</label></div><input type="search" class="island-tools__search" data-island-tool-search aria-label="'+t('搜索剪贴板历史','Search clipboard history')+'" placeholder="'+t('搜索内容、文件名或类型','Search content, file name or type')+'"><ul class="island-tools__history" data-island-tool-history>'+data.items.map(item=>itemMarkup(item,disabled)).join('')+'</ul><p class="island-tools__empty" data-island-tool-empty'+(data.items.length?' hidden':'')+'>'+t('暂无剪切板历史','No clipboard history yet')+'</p></div>';
+  const editor='<form data-island-tool-note-form hidden><label>'+t('备注','Note')+' <input name="note" maxlength="160"></label> <button type="submit">'+t('保存','Save')+'</button> <button type="reset">'+t('取消','Cancel')+'</button></form>';
   const stash='<div class="setting-row"><label>'+t('启用文件暂存','Enable file stash')+'</label>'+toolSwitch('stashEnabled',t('启用文件暂存','Enable file stash'),p,disabled)+'</div>'+'<div class="island-tools__advanced" data-island-tool-stash-settings'+(p.stashEnabled?'':' hidden')+'><div class="setting-row"><span>'+t('已暂存文件','Stashed files')+'</span><span class="island-tools__count" data-island-tool-stash-count>'+data.stashCount+'</span></div></div>';
-  return '<section class="island-tools" data-island-tools><h1 class="settings-component-title">'+t('工具','Tools')+'</h1><div class="island-tools__layout"><div>'+settingsGroup(clipboard,t('剪切板','Clipboard'))+'</div><div>'+settingsGroup(stash,t('文件暂存','File stash'))+'</div></div><div class="island-tools__status"><p data-island-tool-status role="status" aria-live="polite"'+(message?'':' hidden')+'>'+h(message)+'</p><button type="button" class="island-tools__retry" data-island-tool-action="snapshot"'+(['error','unavailable'].includes(status)||data.error?'':' hidden')+'>'+t('重试','Retry')+'</button></div></section>';
+  return '<section class="island-tools" data-island-tools><h1 class="settings-component-title">'+t('工具','Tools')+'</h1><div class="island-tools__layout"><div>'+settingsGroup(clipboard+editor,t('剪切板','Clipboard'))+'</div><div>'+settingsGroup(stash,t('文件暂存','File stash'))+'</div></div><div class="island-tools__status"><p data-island-tool-status role="status" aria-live="polite"'+(message?'':' hidden')+'>'+h(message)+'</p><button type="button" class="island-tools__retry" data-island-tool-action="snapshot"'+(['error','unavailable'].includes(status)||data.error?'':' hidden')+'>'+t('重试','Retry')+'</button></div></section>';
 }
 function filterHistory(page) {
   const query=page.querySelector('[data-island-tool-search]').value.trim().toLocaleLowerCase();
+  const favorites=page.querySelector('[data-island-tool-favorites]').checked;
   let count=0;
   for(const row of page.querySelectorAll('[data-island-tool-item]')) {
-    row.hidden=!!query&&!row.querySelector('.island-tools__item-text').textContent.toLocaleLowerCase().includes(query);
+    row.hidden=(favorites&&row.dataset.favorite!=='true')||!!query&&!row.querySelector('.island-tools__item-text').textContent.toLocaleLowerCase().includes(query);
     if(!row.hidden)count++;
   }
   page.querySelector('[data-island-tool-count]').textContent=String(count);
   const empty=page.querySelector('[data-island-tool-empty]');
   empty.hidden=count>0;
-  empty.textContent=query?t('没有匹配的记录','No matching items'):t('暂无剪切板历史','No clipboard history yet');
+  empty.textContent=query||favorites?t('没有匹配的记录','No matching items'):t('暂无剪切板历史','No clipboard history yet');
 }
 export function syncIslandTools(root,state) {
   const page=pageOf(root);if(!page)return;
@@ -89,11 +93,18 @@ export function mountIslandTools(root,{send}) {
     const control=event.target.closest('[data-island-tool-key][role="switch"],[data-island-tool-action]');
     if(!enabled(control))return;
     const key=control.dataset.islandToolKey;
+    if(control.dataset.islandToolAction==='edit-note'){
+      const id=control.dataset.islandToolId,item=data.items.find(entry=>entry.id===id);
+      if(!item)return;
+      const editor=pageOf(root).querySelector('[data-island-tool-note-form]');
+      editor.dataset.id=id;editor.hidden=false;
+      editor.elements.note.value=item.note||'';editor.elements.note.focus();return;
+    }
     if(key)request('set',{key,value:!data.preferences[key]});
     else request(control.dataset.islandToolAction,control.dataset.islandToolId?{id:control.dataset.islandToolId}:{});
   };
   const input=event=>{
-    if(event.target.matches('[data-island-tool-search]')) {
+    if(event.target.matches('[data-island-tool-search],[data-island-tool-favorites]')) {
       filterHistory(pageOf(root));
       return;
     }
@@ -105,12 +116,19 @@ export function mountIslandTools(root,{send}) {
     if(value!==data.preferences[key])request('set',{key,value});else sync();
   };
   const keydown=event=>{if(event.key==='Escape'&&event.target.matches('input[data-island-tool-key]')){event.target.removeAttribute('data-island-tool-editing');event.target.value=String(data.preferences[event.target.dataset.islandToolKey]);event.preventDefault();}};
+  const finishNote=event=>{
+    const editor=event.target;
+    if(!editor.matches('[data-island-tool-note-form]'))return;
+    event.preventDefault();
+    if(event.type==='reset'||request('note',{id:editor.dataset.id,value:editor.elements.note.value}))editor.hidden=true;
+  };
+  root.addEventListener('submit',finishNote);root.addEventListener('reset',finishNote);
   root.addEventListener('click',click);root.addEventListener('input',input);root.addEventListener('change',change);root.addEventListener('keydown',keydown);
   return {
     receive(message) {
       if(disposed||!validState(message)||message.revision<data.revision)return false;
       data=message;
-      const expected={snapshot:'snapshot',watch:'snapshot',set:'applied',copy:'copied',remove:'removed'}[pending?.action];
+      const expected={snapshot:'snapshot',watch:'snapshot',set:'applied',note:'applied',favorite:'applied',unfavorite:'applied',copy:'copied',remove:'removed'}[pending?.action];
       if(!pending||message.result===expected) {
         pending=null;stopTimer();status=message.error?'error':'ready';feedback=message.error?'':message.result==='copied'?t('已拷贝','Copied'):message.result==='removed'?t('已删除','Deleted'):'';
       }
@@ -127,6 +145,6 @@ export function mountIslandTools(root,{send}) {
       }
     },
     getState:view,
-    dispose() {if(visible)try {send({version:1,scope:'island-tools',action:'watch',value:false});}catch{}disposed=true;stopTimer();root.removeEventListener('click',click);root.removeEventListener('input',input);root.removeEventListener('change',change);root.removeEventListener('keydown',keydown);},
+    dispose() {if(visible)try {send({version:1,scope:'island-tools',action:'watch',value:false});}catch{}disposed=true;stopTimer();root.removeEventListener('submit',finishNote);root.removeEventListener('reset',finishNote);root.removeEventListener('click',click);root.removeEventListener('input',input);root.removeEventListener('change',change);root.removeEventListener('keydown',keydown);},
   };
 }

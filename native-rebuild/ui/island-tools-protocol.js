@@ -5,10 +5,11 @@ const id=value=>typeof value==='string'&&/^[1-9]\d{0,19}$/.test(value)&&BigInt(v
 export const validIslandToolsValue=(key,value)=>['clipboardEnabled','stashEnabled'].includes(key)?typeof value==='boolean':key==='clipboardLimit'&&Number.isInteger(value)&&value>=1&&value<=1000;
 export const validPreview=value=>typeof value==='string'&&value.length<=4*1024*1024&&/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(value);
 export function validCommand(action,fields={}) {
+  if(action==='note')return exact(fields,['id','value'])&&id(fields.id)&&typeof fields.value==='string'&&fields.value.length<=160;
   if(action==='snapshot')return exact(fields,[]);
   if(action==='watch')return exact(fields,['value'])&&typeof fields.value==='boolean';
   if(action==='set')return exact(fields,['key','value'])&&validIslandToolsValue(fields.key,fields.value);
-  return ['copy','remove'].includes(action)&&exact(fields,['id'])&&id(fields.id);
+  return ['copy','remove','favorite','unfavorite'].includes(action)&&exact(fields,['id'])&&id(fields.id);
 }
 export function validState(message) {
   if(!exact(message,['version','type','preferences','revision','items','stashCount','result','saved','error'])||
@@ -21,6 +22,8 @@ export function validState(message) {
   const ids=new Set();
   return message.items.every(item=>{
     const keys=['id','kind','label','text','detail'];
+    if(item?.note!==undefined){if(typeof item.note!=='string'||item.note.length>160)return false;keys.push('note');}
+    if(item?.favorite!==undefined){if(typeof item.favorite!=='boolean')return false;keys.push('favorite');}
     if(!exact(item,item?.previewDataUrl===undefined?keys:[...keys,'previewDataUrl'])||!id(item.id)||ids.has(item.id)||
       !['text','files','image'].includes(item.kind)||!['label','text','detail'].every(key=>typeof item[key]==='string')||
       item.previewDataUrl!==undefined&&!validPreview(item.previewDataUrl))return false;

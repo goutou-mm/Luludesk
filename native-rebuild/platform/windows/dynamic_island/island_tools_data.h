@@ -16,6 +16,8 @@ inline constexpr std::size_t IslandClipboardMaxLimit=1000;
 inline constexpr std::size_t IslandTextLimit=65536;
 struct IslandClip {
     std::uint64_t id=0;
+    bool favorite=false;
+    std::wstring note;
     enum class Kind { Text, Files, Image };
     Kind kind=Kind::Text;
     std::wstring text;
@@ -57,6 +59,8 @@ public:
     void ApplyPreferences(bool clipboard,bool stash,std::size_t limit);
     bool Remember(IslandClip);
     std::shared_ptr<const IslandClip> FindClip(std::uint64_t id) const;
+    bool SetNote(std::uint64_t id,const std::wstring& note);
+    bool SetFavorite(std::uint64_t id,bool value);
     bool RemoveClip(std::uint64_t id);
     void Changed();
     void Flush();

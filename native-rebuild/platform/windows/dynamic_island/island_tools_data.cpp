@@ -289,7 +289,7 @@ struct IslandToolsData::Storage {
     }
     void Save(const Snapshot& snapshot){
         using json=nlohmann::json;json value={{"schema",1},{"history",json::array()},{"files",json::array()}};
-        for(const auto& clip:snapshot.history){json row={{"id",clip->id},{"kind",static_cast<int>(clip->kind)},{"text",text::Utf8(clip->text)},
+        for(const auto& clip:snapshot.history){json row={{"id",clip->id},{"favorite",clip->favorite},{"note",text::Utf8(clip->note)},{"kind",static_cast<int>(clip->kind)},{"text",text::Utf8(clip->text)},
             {"effect",clip->effect},{"imageType",static_cast<int>(clip->imageType)},{"files",json::array()},{"image",json::binary(clip->image)}};
             if(Stored(*clip)&&clip->thumbnail){
                 // The image itself is in its own file; keep what a restart needs to list it.
@@ -326,6 +326,9 @@ struct IslandToolsData::Storage {
                 if(tools.history.size()>=IslandClipboardMaxLimit)break;
                 IslandClip clip;const int kind=row.at("kind").get<int>();if(kind<0||kind>2)continue;clip.kind=static_cast<IslandClip::Kind>(kind);
                 if(const auto id=row.find("id");id!=row.end()&&id->is_number_unsigned())clip.id=id->get<std::uint64_t>();
+                clip.note=text::Wide(row.value("note",std::string{}));
+                if(clip.note.size()>160)clip.note.clear();
+                clip.favorite=row.value("favorite",false);
                 clip.text=text::Wide(row.at("text").get<std::string>());if(clip.text.size()>IslandTextLimit)continue;
                 clip.effect=row.value("effect",DWORD(DROPEFFECT_COPY));if(clip.effect!=DROPEFFECT_MOVE)clip.effect=DROPEFFECT_COPY;
                 for(const auto& path:row.at("files")){if(clip.files.size()>=200)break;clip.files.push_back(text::Wide(path.get<std::string>()));}
@@ -363,11 +366,15 @@ std::uint64_t IslandToolsData::AllocateClipId(){
 }
 bool IslandToolsData::TrimHistory(){
     std::size_t bytes=0,count=0;
-    for(auto it=history.begin();it!=history.end();++it){
-        bytes+=Weight(**it);
-        if(bytes>HistoryBudget||count++>=clipboardLimit){history.erase(it,history.end());return true;}
-    }
-    return false;
+    for(const auto& entry:history)if(entry->favorite){bytes+=Weight(*entry);++count;}
+    const auto before=history.size();
+    history.erase(std::remove_if(history.begin(),history.end(),[&](const auto& entry){
+        if(entry->favorite)return false;
+        const auto weight=Weight(*entry);
+        if(count>=clipboardLimit||weight>HistoryBudget-bytes)return true;
+        bytes+=weight;++count;return false;
+    }),history.end());
+    return history.size()!=before;
 }
 void IslandToolsData::ApplyPreferences(bool clipboard,bool stash,std::size_t limit){
     clipboardEnabled=clipboard;stashEnabled=stash;clipboardLimit=std::clamp(limit,std::size_t(1),IslandClipboardMaxLimit);
@@ -377,6 +384,28 @@ std::shared_ptr<const IslandClip> IslandToolsData::FindClip(std::uint64_t id) co
     if(!id)return {};
     const auto it=std::find_if(history.begin(),history.end(),[id](const auto& clip){return clip->id==id;});
     return it==history.end()?nullptr:*it;
+}
+bool IslandToolsData::SetNote(std::uint64_t id,const std::wstring& note){
+    if(note.size()>160)return false;
+    for(auto& entry:history)if(entry->id==id){
+        if(entry->note!=note){
+            auto updated=std::make_shared<IslandClip>(*entry);
+            updated->note=note;entry=std::move(updated);Changed();
+        }
+        return true;
+    }
+    return false;
+}
+bool IslandToolsData::SetFavorite(std::uint64_t id,bool value){
+    for(auto& entry:history)if(entry->id==id){
+        if(entry->favorite!=value){
+            auto updated=std::make_shared<IslandClip>(*entry);
+            updated->favorite=value;entry=std::move(updated);
+            TrimHistory();Changed();
+        }
+        return true;
+    }
+    return false;
 }
 bool IslandToolsData::RemoveClip(std::uint64_t id){
     const auto it=std::find_if(history.begin(),history.end(),[id](const auto& clip){return id&&clip->id==id;});
@@ -388,6 +417,7 @@ bool IslandToolsData::Remember(IslandClip clip){
     SealImage(clip);
     if(!history.empty()&&history.front()->Same(clip))return false;
     const auto previous=std::find_if(history.begin(),history.end(),[&](const auto& item){return item->Same(clip);});
+    if(previous!=history.end()){clip.favorite=(*previous)->favorite;clip.note=(*previous)->note;}
     clip.id=previous==history.end()?AllocateClipId():(*previous)->id;
     history.erase(std::remove_if(history.begin(),history.end(),[&](const auto& item){return item->Same(clip);}),history.end());
     if(storage_&&clip.kind==IslandClip::Kind::Image&&!clip.image.empty())history.push_front(storage_->Externalize(std::move(clip)));

@@ -1266,6 +1266,10 @@ struct IslandWindow::Impl {
                     c.ImageResource(6211,{x+7,y+3,13,16});
                 }
                 auto label=copied?(view.english?L"Copied":L"已拷贝"):IslandClipLabel(entry,view.english);
+                if(!copied){
+                    if(!entry.note.empty())label=entry.note+L" · "+label;
+                    if(entry.favorite)label=L"★ "+label;
+                }
                 for(auto& character:label)if(character==L'\r'||character==L'\n'||character==L'\t')character=L' ';
                 c.Text(FitWeightedText(c,label,r.width-65,11.5f,WidgetTextWeight::Normal),{x+27,y,r.width-65,22},11.5f,
                     copied?Green:0xffffff,(copied?1.f:.88f)*alpha,WidgetTextWeight::Normal);
@@ -2920,6 +2924,15 @@ struct IslandWindow::Impl {
         else if(chosen==2||chosen==3)CopyFiles({tools->files[index]},3100+static_cast<int>(index),chosen==3?DROPEFFECT_MOVE:DROPEFFECT_COPY);
         else if(chosen==4)RemoveStaged(index);
     }
+    void ClipMenu(std::size_t index,POINT point){
+        if(index>=tools->history.size())return;
+        const auto clip=tools->history[index];
+        const auto label=clip->favorite?(view.english?L"Remove favorite":L"取消收藏"):(view.english?L"Favorite":L"收藏");
+        menuOpen=true;KillTimer(hwnd,CollapseTimer);
+        const auto chosen=LumeWidgetMenu::ShowItems(hwnd,point,{{label,1,true}},true);
+        menuOpen=false;
+        if(chosen==1&&tools->SetFavorite(clip->id,!clip->favorite)){Activity();Place();}
+    }
     void FileMenu() {
         if(!tools->stashEnabled)return;
         POINT at{};GetCursorPos(&at);
@@ -3340,6 +3353,10 @@ struct IslandWindow::Impl {
             const auto widget=self->WidgetAt(l);
             POINT point{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
             ClientToScreen(hwnd, &point);
+            if(self->expanded&&self->page==IslandPage::Clipboard&&self->hoverHit>=ClipboardItemFirst&&
+               self->hoverHit<ClipboardItemFirst+static_cast<int>(IslandClipboardMaxLimit)){
+                self->ClipMenu(static_cast<std::size_t>(self->hoverHit-ClipboardItemFirst),point);return 0;
+            }
             if(self->expanded&&self->page==IslandPage::Files&&self->hoverHit>=3100&&self->hoverHit<3132){
                 self->StagedMenu(static_cast<std::size_t>(self->hoverHit-3100),point);return 0;
             }

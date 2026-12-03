@@ -40,3 +40,5 @@
 .island-tools__retry { display:inline-flex; width:auto; padding:4px 12px; border-color:color-mix(in srgb,currentColor 18%,transparent); border-radius:999px; font:inherit; font-size:12px; }
 @media (max-width:1050px) { .island-tools__layout { grid-template-columns:minmax(0,1fr); gap:0; } }
 @media (max-width:680px) { .island-tools .settings-group__body { padding-inline:16px; border-radius:22px; } .island-tools__item { gap:9px; } .island-tools__preview { flex-basis:36px; width:36px; height:36px; } }
+
+.island-tools__search { width:100%; margin-bottom:8px; padding:6px 9px; font:inherit; color:inherit; background:transparent; border:1px solid currentColor; border-radius:6px; }

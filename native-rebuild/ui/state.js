@@ -93,6 +93,7 @@ const views = [
   "wallpaperOfficial",
   "desktopBeauty",
   "widgets",
+  "globalAppearance",
   "clock",
   "calendar",
   "performance",

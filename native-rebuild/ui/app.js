@@ -366,6 +366,11 @@ function render() {
     case "desktopBeauty":
       content.innerHTML = catalog({...state,musicDesktop:musicDesktopState}, false);
       break;
+    case "globalAppearance":
+      content.innerHTML=`<section class="MarketShell"><button type="button" data-action="back">${t('返回组件','Back to widgets')}</button><h1>${t('全局外观','Global appearance')}</h1><p>${t('统一应用到支持玻璃材质的组件，之后仍可单独调整。','Apply to components with glass materials. You can still change each component individually.')}</p>
+        <button type="button" data-global-material="liquid-glass">${t('液态玻璃','Liquid glass')}</button>
+        <button type="button" data-global-material="frosted-glass">${t('磨砂玻璃','Frosted glass')}</button></section>`;
+      break;
     case "widgets":
       content.innerHTML = catalog({...state,musicDesktop:musicDesktopState}, true);
       break;
@@ -447,9 +452,16 @@ content.addEventListener("click", (event) => {
   } else if (button.dataset.action === "back") {
     tab = "settings";
     dispatch({ type: "back" });
+  } else if (button.dataset.globalMaterial) {
+    const material=button.dataset.globalMaterial;
+    if(!['liquid-glass','frosted-glass'].includes(material))return;
+    const scopes=['clock','calendar','performance','pomodoro','countdown','moments','todayTodo','almanac','weather','organizer','radial','dock','dynamicIsland'];
+    const sent=scopes.filter(scope=>bridge.send(scope,'material',material)).length;
+    showNotice(t(`已发送 ${sent}/${scopes.length} 项组件材质设置`,`Sent ${sent}/${scopes.length} component material changes`));
   } else if (button.dataset.open) {
     const id = button.dataset.open;
-    if(id==="music")openMusicDesktopSettings();
+    if(id==="globalAppearance")dispatch({type:"navigate",view:id});
+    else if(id==="music")openMusicDesktopSettings();
     else if(id==="notes"){if(!bridge.notes("openWindow"))showNotice(t("便签暂不可用","Notes are unavailable"));}
     else if (["widgets", "clock", "calendar", "performance", "pomodoro", "countdown", "moments", "spectrum", "almanac", "todayTodo", "weather","organizer","icons","taskbar","minimize","radial","dock","dynamicIsland"].includes(id)) {
       if(id==="dynamicIsland")tab="home";

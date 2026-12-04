@@ -88,7 +88,9 @@ bool StageFile(const std::filesystem::path& source, const std::filesystem::path&
 }  // namespace
 taskbar::Error VerifyTaskbarPayload(const std::filesystem::path& root, bool arm64) {
     if (root.empty() || !NoReparse(root)) return taskbar::Error::MissingPayload;
-    if (!HashMatches(root / L"SHA256SUMS.txt", ManifestHash) ||
+    // Both pinned manifests list identical hashes (LF and CRLF checkouts).
+    if ((!HashMatches(root / L"SHA256SUMS.txt", ManifestHash) &&
+         !HashMatches(root / L"SHA256SUMS.txt", "754CACDF1D8B353ABD6D54437416770B112D777806377F80CA76FD302C3855B8")) ||
         !HashMatches(root / L"settings.json", SettingsHash)) return taskbar::Error::PayloadIntegrity;
     for (const auto& file : Files) {
         const auto hash = arm64 ? file.arm64 : file.x64;

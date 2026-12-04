@@ -1,6 +1,6 @@
 import {titlebarBackIcon} from './dom.js';
 import {syncSettingsControlBusy,syncSettingsPending} from './settings-frame.js';
-import {mountAccount,LUME_LOGO,REFRESH_ICON} from './account.js';
+import {LUME_LOGO,REFRESH_ICON} from './account.js';
 import {validApplicationSettingsState} from './settings-account-protocol.js';
 import {DIAGNOSTICS_ENABLED} from './diagnostics.js';
 import {settingsRange} from './settings-range.js';
@@ -9,7 +9,7 @@ import {localizeChinese} from './localization.js';
 
 export {validApplicationSettingsState as isApplicationSettingsSnapshot};
 
-const sections=['general','user',...(DIAGNOSTICS_ENABLED?['diagnostics']:[]),'support','about'];
+const sections=['general',...(DIAGNOSTICS_ENABLED?['diagnostics']:[]),'support','about'];
 const text={
   'zh-CN':{
     settings:'设置',categories:'设置分类',back:'返回',general:'通用',user:'用户设置',autostart:'开机启动',diagnostics:'诊断与维护',support:'问题反馈',about:'关于',agreement:'用户协议',
@@ -152,7 +152,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     <div class="application-settings__path-row"><code class="application-settings__path" data-settings-path="data">—</code>
     <button type="button" class="application-settings__path-button" data-settings-action="chooseDataDirectory" data-settings-text="changeFolder"></button></div></div>
     </div></div>
-    <div class="application-settings__panel" data-settings-panel="user" hidden><div data-account-host></div></div>
+
     <div class="application-settings__panel application-settings__diagnostics" data-settings-panel="support" hidden>
     <div class="application-settings__diagnostics-intro"><div class="application-settings__label" data-settings-text="support"></div>
     <p class="application-settings__description" data-settings-text="supportDescription"></p>
@@ -191,7 +191,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     <p class="application-settings__message" data-settings-message role="status" aria-live="polite"></p></section>`;
   host.replaceChildren(root);
   const $=selector=>root.querySelector(selector),panels=[...root.querySelectorAll('[data-settings-panel]')];
-  const account=mountAccount($('[data-account-host]'),{bridge,onBusyChange:onAccountBusyChange});
+
   let state={revision:-1,language:'zh-CN',autostart:true,busy:false,error:'',update:{status:'idle',version:'',progress:0}};
   let confirmed={language:'zh-CN',autostart:true,interfaceScale:75};
   let section='general',pending=null,localError='',localNotice='',disposed=false,requested=false,
@@ -242,7 +242,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     message.textContent=localNotice || (error?t[errorKey]:state.revision<0?t.loading:pending?.action==='checkUpdate'?t.checking:'');
     message.hidden=!message.textContent;message.classList.toggle('error',!!error && !localNotice);
     message.setAttribute('role',error?'alert':'status');
-    account.setLanguage(language);
+
     if(displayLanguage!==language) {displayLanguage=language;onLanguage(language);}
     onUpdateChange({...u},updateBusy);
     if (diagnostics) {
@@ -319,6 +319,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     if(disposed) return null;
     if(nextSection==='diagnostics'&&!DIAGNOSTICS_ENABLED)nextSection='general';
     captureScroll();
+    if(nextSection==='user')nextSection='general';
     if(sections.includes(nextSection))section=nextSection;
     if(root.parentNode!==host)host.replaceChildren(root);
     panels.forEach(panel=>{panel.hidden=panel.dataset.settingsPanel!==section;});
@@ -345,7 +346,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
   }
   function handleMessage(message) {
     if(disposed) return false;
-    if(message?.type==='account-state')return account.handleMessage(message);
+    if(message?.type==='account-state')return false;
     if(message?.type==='diagnostic-report-state') {
       const t=text[effective('language')];
       const action=message.action||'create';
@@ -489,10 +490,10 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
   const onScroll=event=>{if(event.target.hasAttribute?.('data-settings-panel'))scroll.set(event.target.dataset.settingsPanel,event.target.scrollTop);};
   function hide() {if(disposed)return;interfaceScale.cancel();captureScroll();root.hidden=true;}
   function requestSnapshot() {
-    const settingsSent=request('snapshot'),accountSent=account.requestSnapshot();
+    const settingsSent=request('snapshot');
     let diagnosticsSent=true;
     if(DIAGNOSTICS_ENABLED)try { diagnosticsSent=bridge?.diagnostics?.('snapshot') !== false; } catch { diagnosticsSent=false; }
-    return settingsSent && accountSent && diagnosticsSent;
+    return settingsSent && diagnosticsSent;
   }
   root.addEventListener('click',onClick);root.addEventListener('change',onChange);root.addEventListener('input',onInput);root.addEventListener('scroll',onScroll,true);
   render();
@@ -500,7 +501,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     render,handleMessage,hide,requestSnapshot,
     downloadUpdate:()=>request('downloadUpdate'),
     installUpdate:()=>request('installUpdate'),
-    logout:()=>account.logout(),
+    logout:()=>false,
     show(nextSection='general') {
       if(disposed)return null;
       render(nextSection);root.hidden=false;
@@ -512,7 +513,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
       if(disposed)return;
       interfaceScale.dispose();
       disposed=true;root.removeEventListener('click',onClick);root.removeEventListener('change',onChange);
-      root.removeEventListener('scroll',onScroll,true);root.removeEventListener('input',onInput);account.dispose();pending=null;scroll.clear();root.remove();
+      root.removeEventListener('scroll',onScroll,true);root.removeEventListener('input',onInput);pending=null;scroll.clear();root.remove();
     },
   };
 }

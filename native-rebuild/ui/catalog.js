@@ -46,6 +46,7 @@ export const modules = [
   },
 ];
 export const widgets = [
+  {id:"globalAppearance",title:"全局外观",description:"统一设置组件的玻璃材质",toggle:false},
   {
     id: "clock",
     title: "时间",

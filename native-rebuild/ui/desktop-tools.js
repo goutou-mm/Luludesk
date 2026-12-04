@@ -25,8 +25,10 @@ document.addEventListener('click', event => {
         if (new TextEncoder().encode(text).length > 500) throw Error('在线翻译每次最多 500 字节，请分段。');
         const params = new URLSearchParams({q:text,langpair:sourceLanguage+'|'+targetLanguage});
         const response = await fetch('https://api.mymemory.translated.net/get?'+params,{credentials:'omit'});
+        if (response.status === 429) throw Error('免费翻译接口暂时限流，请稍后重试。');
+        if (!response.ok) throw Error('在线翻译暂时不可用。');
         const data = await response.json();
-        if (!response.ok || Number(data.responseStatus)!==200) throw Error('在线翻译暂时不可用或已达到免费额度。');
+        if (Number(data.responseStatus)!==200) throw Error('在线翻译暂时不可用或已达到免费额度。');
         result = data.responseData.translatedText;
       }
       if(id===revision)status.textContent=result;
@@ -45,7 +47,7 @@ async function checkRelease() {
     const release=await response.json();
     const match=/^v?(\d+)\.(\d+)\.(\d+)$/.exec(release.tag_name);
     if(!match)return;
-    const current=[1,1,5], next=match.slice(1).map(Number);
+    const current=[1,0,0], next=match.slice(1).map(Number);
     const part=next.findIndex((n,i)=>n!==current[i]);
     localStorage.setItem(key,Date.now());
     if(part<0 || next[part]<current[part])return;

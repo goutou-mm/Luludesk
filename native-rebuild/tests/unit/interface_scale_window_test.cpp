@@ -139,8 +139,8 @@ int main(int argc,char** argv) {
           }
           if(page==='music'){
             const deadline=performance.now()+5000;
-            while(!document.querySelector('[data-music-root]')&&performance.now()<deadline)await settle();
-            if(!document.querySelector('[data-music-root]'))throw Error('music module did not mount');
+            while(!document.querySelector('[data-settings-scope="dynamicIsland"]')&&performance.now()<deadline)await settle();
+            if(!document.querySelector('[data-settings-scope="dynamicIsland"]'))throw Error('legacy music route did not open dynamic island settings');
           }
           for(const percent of [75,50,62,75]){
             await send('scale',{value:percent});

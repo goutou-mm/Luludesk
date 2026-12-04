@@ -1,5 +1,6 @@
 ﻿param(
     [switch]$LocalAcceptance,
+    [switch]$PublicBeta,
     [switch]$AllowDirtySource,
     [ValidateSet('Quick', 'Incremental', 'Full')][string]$VerificationMode = 'Incremental',
     [string]$OutputDirectory = 'H:\refactor\project',
@@ -64,7 +65,7 @@ $packageRoot = Join-Path $repoRoot ('build-artifacts\native-rebuild\package-orig
 $stage = Join-Path $packageRoot 'stage'
 $outputRoot = Join-Path $packageRoot 'output'
 $extractRoot = Join-Path $packageRoot 'extracted'
-$outputName = 'LuludeskSetup-1.1.5.exe'
+$outputName = 'LuludeskSetup-1.0.0.exe'
 $output = Join-Path $OutputDirectory $outputName
 # LUME_ISCC / LUME_INNOUNP select other installs of Inno Setup 6 and innounp.
 $iscc = if ($env:LUME_ISCC) { $env:LUME_ISCC } else { Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe' }
@@ -105,13 +106,17 @@ if ($NotificationIdentityPackage) {
         if ($identityReuseVersion -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw 'Invalid reused identity version.' }
     } finally { $identityReuseArchive.Dispose() }
 }
+if ($PublicBeta -and ($LocalAcceptance -or $NotificationIdentityPackage -or $CertificateThumbprint)) {
+    throw 'PublicBeta creates an unsigned package without notification identity.'
+}
+$identityBuildArguments = if ($PublicBeta) { '-DLUME_NOTIFICATION_IDENTITY:BOOL=OFF' } else { '-DLUME_NOTIFICATION_IDENTITY:BOOL=ON' }
 $identityReuseArgument = '-DLUME_NOTIFICATION_IDENTITY_REUSE_VERSION=' + $identityReuseVersion
 if ($codeSigningEnabled) {
     $signingCMakeCache = Join-Path $packageRoot 'signing-publisher.cmake'
     Write-LumeSigningCMakeCache -Context $codeSigningContext -Path $signingCMakeCache
-    & cmake --preset windows-release -S (Join-Path $repoRoot 'native-rebuild') -C $signingCMakeCache $identityReuseArgument *> $configureLog
+    & cmake --preset windows-release -S (Join-Path $repoRoot 'native-rebuild') -C $signingCMakeCache $identityReuseArgument $identityBuildArguments *> $configureLog
 } else {
-    & cmake --preset windows-release -S (Join-Path $repoRoot 'native-rebuild') $identityReuseArgument *> $configureLog
+    & cmake --preset windows-release -S (Join-Path $repoRoot 'native-rebuild') $identityReuseArgument $identityBuildArguments *> $configureLog
 }
 if ($LASTEXITCODE -ne 0) { Get-Content -LiteralPath $configureLog -Tail 50; throw 'Release configure failed before packaging' }
 Complete-PackagePhase 'configure-and-prerequisites'
@@ -301,7 +306,7 @@ foreach ($name in $products) {
 Copy-Item -LiteralPath (Join-Path $repoRoot 'native-rebuild/tools/agent-hooks') -Destination (Join-Path $stage 'agent-hooks') -Recurse
 $notificationIdentityRoot = Join-Path $releaseRoot 'notification-identity'
 $notificationIdentityEnabled = Select-String -LiteralPath (Join-Path $releaseRoot 'CMakeCache.txt') -Pattern '^LUME_NOTIFICATION_IDENTITY:BOOL=ON$' -Quiet
-$notificationIdentityMode = 'metadata-only-not-user-ready'
+$notificationIdentityMode = if ($PublicBeta) { 'disabled-public-beta' } else { 'metadata-only-not-user-ready' }
 $notificationIdentityPackageHash = $null
 if ($notificationIdentityEnabled) {
     $identityFiles = @('AppxManifest.xml', 'identity-config.json', 'README.md', 'Identity-Common.ps1',
@@ -336,7 +341,7 @@ if ($NotificationIdentityPackage) {
         throw 'Signed notification identity package changed during staging.'
     }
     $notificationIdentityMode = 'signed-auto-registration'
-} elseif (-not $LocalAcceptance) {
+} elseif (-not $LocalAcceptance -and -not $PublicBeta) {
     throw 'A user-ready notification installer requires -NotificationIdentityPackage <trusted signed MSIX>. Metadata-only output is limited to local validation mode.'
 }
 $webViewRuntimeManifestPath = Join-Path $repoRoot 'native-rebuild\packaging\webview2-runtime.json'
@@ -755,13 +760,13 @@ Complete-PackagePhase 'acceptance-probes'
 $previousHash = $null
 if (Test-Path -LiteralPath $output -PathType Leaf) {
     $previousHash = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash
-    $previous = Join-Path $packageRoot 'previous-LuludeskSetup-1.1.5.exe'
+    $previous = Join-Path $packageRoot 'previous-LuludeskSetup-1.0.0.exe'
     Copy-Item -LiteralPath $output -Destination $previous
     if ((Get-FileHash -LiteralPath $previous -Algorithm SHA256).Hash -ne $previousHash) { throw 'Previous installer backup verification failed' }
 }
 foreach ($suffix in @('.sha256.txt', '.验收说明.txt')) {
     if (Test-Path -LiteralPath ($output + $suffix) -PathType Leaf) {
-        Copy-Item -LiteralPath ($output + $suffix) -Destination (Join-Path $packageRoot ('previous-LuludeskSetup-1.1.5.exe' + $suffix))
+        Copy-Item -LiteralPath ($output + $suffix) -Destination (Join-Path $packageRoot ('previous-LuludeskSetup-1.0.0.exe' + $suffix))
     }
 }
 # Prepare and verify on the destination volume, then replace the installer in

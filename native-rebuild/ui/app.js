@@ -378,7 +378,7 @@ function render() {
       content.innerHTML = componentSettings.render(state.view,{...state,...islandTools.getState()},tab);
       break;
     case "music":
-      openMusicPage();
+      dispatch({type:'navigate',view:'dynamicIsland'});return;
       break;
     case "search":
       content.innerHTML = search({...state,musicDesktop:musicDesktopState});
@@ -729,3 +729,5 @@ prepareInitialView(content).then(() => {
   // missing local assets instead of declaring an incomplete first page ready.
   showNotice(t("首页资源加载失败，请检查安装包内的界面资源。","Could not load home page resources. Check the UI resources in the installation package."));
 });
+
+import './desktop-tools.js';

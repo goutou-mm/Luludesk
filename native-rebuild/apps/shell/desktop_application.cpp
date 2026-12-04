@@ -482,7 +482,7 @@ struct DesktopApplication::State {
             if(remindersStarted)reminders.Refresh();
             if(ready&&visible)Post(todoBoard.State());
         });
-        window.ConfigureMusicDrop([this](std::vector<std::wstring> paths){
+        if(options.verification)window.ConfigureMusicDrop([this](std::vector<std::wstring> paths){
             if(!this->options.musicLibrary.root.empty()) {
                 if(!musicLibrary.Import(std::move(paths)))musicLibraryCoordinator.Failure("busy");
             }
@@ -519,7 +519,7 @@ struct DesktopApplication::State {
             else if(const auto glassReply=glassSettings.Handle(message))Post(*glassReply);
             else if(const auto boardReply=todoBoard.Handle(message))Post(*boardReply);
             else if(const auto libraryCommand=ui::ParseMusicLibraryCommand(message)) {
-                musicLibraryCoordinator.Command(*libraryCommand);
+                if(this->options.verification)musicLibraryCoordinator.Command(*libraryCommand);
             }
             else if(const auto replies=NotesReply(message)) {
                 for(const auto& reply:*replies)Post(reply);
@@ -539,6 +539,7 @@ struct DesktopApplication::State {
             else if(const auto preferencesCommand=ui::ParseMusicPreferencesPageJson(message)) {
                 Post(musicPreferences.HandlePage(*preferencesCommand));
             } else if(const auto musicCommand=ui::ParseMusicPageJson(message)) {
+                if(!this->options.verification)return;
                 if(musicCommand->action==ui::MusicAction::Close ||
                    (musicCommand->action==ui::MusicAction::Visibility&&!musicCommand->flag)) {
                     musicFonts.Cancel();
@@ -1438,7 +1439,7 @@ int RunDesktopApplication(HINSTANCE instance){
     options.musicPreferencesPath=lume::platform::windows::GetMusicPreferencesPath();
     if(!options.musicPreferencesPath.empty()) {
         const auto directory=std::filesystem::u8path(options.musicPreferencesPath).parent_path();
-        options.musicLibrary.root=directory/L"music-library";
+        if(options.verification)options.musicLibrary.root=directory/L"music-library";
         options.musicDesktop.path=(directory/L"music-widget.json").u8string();
         options.notesPath=(directory/L"notes.json").u8string();
         options.notesWidgetPath=(directory/L"notes-widget.json").u8string();

@@ -3,8 +3,8 @@
 > 本文件沿用上游 Lume 1.1.5 的 `BUILDING.md` 工具链要求原文，上游原文备份在
 > `docs/upstream-README.md` 与 `build-baseline/BASELINE.md`。
 >
-> **Luludesk 差异**：只支持 **Windows 11**（下限 build 22000 / 21H2），
-> 安装器增加 `MinVersion` 校验，不做 Win10 兼容。
+> **Luludesk 差异**：支持 **Windows 10 22H2 / Windows 11 x64**，
+> 安装器最低要求 build 19045。材质和任务栏效果按系统能力启用。
 > 完整编译环境配方（代理变量清理、SDK `PATH`/`LIB`/`INCLUDE` 补齐、
 > 32 位最小化宿主构建脚本修复）与已知环境敏感测试见
 > `CONTEXT.md` 和 `build-baseline/BASELINE.md`。
@@ -33,7 +33,7 @@
 （例如报 `SSL peer certificate ... was not OK`），可以手动下载
 `https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg`，
 改名为 `sdk.zip` 放到 `build-artifacts/dependencies/webview2-1.0.2903.40/`，CMake 会校验它的 SHA-256。
-客户端界面使用的第三方源码与资源随仓库提供。在线音乐运行库另有固定版本的 npm 依赖；生成包含该运行库的安装包时，还需要访问 npm、Node.js 下载站以及锁文件记录的上游地址。
+客户端界面使用的第三方源码与资源随仓库提供。
 
 ## 2. 编译
 
@@ -50,13 +50,12 @@ cmake --build --preset windows-release
 
 产物在 `build-artifacts/native-rebuild/release/`（与 `native-rebuild/` 同级）。主要文件：
 
-- `LumeShell.exe`：主程序；`LumeLauncher.exe`：启动器
-- `LumeMusicHost.exe`、`LumeIconHost.exe`、`LumeMinimizeHost*.exe`：辅助进程
-- `LumeGlass.dll`：材质；`lume-mpv-stream.dll`：mpv 插件
+- `LuludeskShell.exe`：主程序；`LuludeskLauncher.exe`：启动器
+- `LuludeskMusicHost.exe`、`LuludeskIconHost.exe`、`LuludeskMinimizeHost*.exe`：辅助进程
+- `LuludeskGlass.dll`：材质
 - `ui/`：界面网页资源；`taskbar-runtime/`：任务栏核心
 
-直接运行 `LumeShell.exe` 即可启动。壁纸播放还需要 mpv：把 `mpv.exe`（及其 `d3dcompiler_43.dll`）
-放到 `build-artifacts/native-rebuild/wallpaper-runtime/`，或从已安装的 Lume 目录的 `wallpaper-runtime/` 复制。
+直接运行 `LuludeskShell.exe` 即可启动。
 
 ## 3. 测试
 
@@ -67,7 +66,7 @@ ctest --preset windows-release
 界面测试（在 `native-rebuild/ui/` 下）：
 
 ```bat
-node --test tests/
+node --test tests/*.test.js
 ```
 
 部分测试依赖桌面环境（真实窗口、显卡、Edge），在无桌面的环境中会失败或跳过。
@@ -79,7 +78,7 @@ node --test tests/
 需要 Inno Setup 6 和 innounp。默认在 `%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe` 和 WinGet 的 innounp 位置查找，
 也可以用环境变量 `LUME_ISCC`、`LUME_INNOUNP` 指定。使用 `-LocalAcceptance` 可生成本机验收包，通知身份注册需要另行提供受信签名的 MSIX。
 
-打包脚本要求源码在一个干净的 git 工作区里（它记录源码提交号）。在仓库根目录先 `git init` 并提交一次，然后：
+打包脚本要求源码在一个干净的 git 工作区里（它记录源码提交号）。从已克隆的仓库根目录运行：
 
 ```bat
 cd native-rebuild

@@ -220,7 +220,7 @@ void VerifyLegacyStartupMigration() {
           rollback.service.State().preferences.autostart && rollback.service.State().error == "preferences-save",
           "迁移保存失败恢复旧版命令原始字节并报告仍开启");
     Fixture caseInsensitive;
-    caseInsensitive.startup.value = EnabledStartupEntry(L"\"c:\\program files\\LUME\\LUME.EXE\" -tray-only");
+    caseInsensitive.startup.value = EnabledStartupEntry(L"\"c:\\program files\\LULUDESK\\LUME.EXE\" -tray-only");
     Check(caseInsensitive.service.Load() && caseInsensitive.service.State().preferences.autostart &&
           caseInsensitive.service.SetAutostart(false) && !caseInsensitive.startup.value.exists,
           "同目录旧命令识别兼容 Windows 路径大小写");

@@ -253,6 +253,7 @@ void ExplicitCanvasScenario(LumeMaterialAttachFn attach,LumeMaterialUpdateFn upd
  std::cout<<"PASS V7 explicit lens, foreground, reserved timeline and anchored-owner motion\n";
 }
 int main(int argc,char**argv){
+ SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  wchar_t temp[32768]{};GetTempPathW(32768,temp);
  const auto diagnosticRoot=std::filesystem::path(temp)/(L"lume-material-诊断-"+std::to_wstring(GetCurrentProcessId()));
  std::filesystem::create_directories(diagnosticRoot);

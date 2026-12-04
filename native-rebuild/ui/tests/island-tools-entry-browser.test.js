@@ -56,7 +56,7 @@ test('production app watches live tools history and retains the Ink Night catalo
       page.on('pageerror',error=>errors.push(error.message));
       try {
         await page.addInitScript(installHost,{theme,preferences:defaults()});await page.goto(harness.origin);
-        await page.locator('[data-view="desktopBeauty"]').click();
+        await page.locator('.Card').first().waitFor();
         if(theme==='dark-violet') {
           await page.mouse.move(1500,950);await page.waitForTimeout(300);
           const cards=await page.locator('.Card').evaluateAll(cards=>cards.map(card=>({

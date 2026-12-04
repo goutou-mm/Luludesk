@@ -98,6 +98,7 @@ LRESULT CALLBACK PreserveFixtureCreationOrder(HWND target,UINT message,WPARAM wp
     }
     return result;
 }
+constexpr int gridColumns=128,gridRows=72;
 std::vector<COLORREF> SampleHomepage(HWND target) {
     RECT bounds{};GetWindowRect(target,&bounds);
     std::vector<COLORREF> pixels;
@@ -116,8 +117,8 @@ std::vector<COLORREF> SampleHomepage(HWND target) {
     auto old=SelectObject(memory,bitmap);
     BitBlt(memory,0,0,width,height,screen,bounds.left,bounds.top,SRCCOPY);GdiFlush();
     // Interior grid excludes the changing test backdrops and corner edges.
-    for(int y=1;y<36;++y)for(int x=1;x<64;++x)
-        pixels.push_back(static_cast<const COLORREF*>(bits)[height*y/36*width+width*x/64]);
+    for(int y=1;y<gridRows;++y)for(int x=1;x<gridColumns;++x)
+        pixels.push_back(static_cast<const COLORREF*>(bits)[(height*y/gridRows)*width+width*x/gridColumns]);
     SelectObject(memory,old);DeleteObject(bitmap);DeleteDC(memory);
     ReleaseDC(nullptr,screen);return pixels;
 }
@@ -145,18 +146,25 @@ void CALLBACK CaptureFirstVisible(HWND,UINT,UINT_PTR id,DWORD) {
     }
     KillTimer(nullptr,id);firstSampleTimer=0;
     firstVisiblePixels=sample;
-    unsigned colored=0;
-    for(const auto pixel:firstVisiblePixels) {
-        const int low=std::min({GetRValue(pixel),GetGValue(pixel),GetBValue(pixel)});
-        const int high=std::max({GetRValue(pixel),GetGValue(pixel),GetBValue(pixel)});
-        if(pixel!=CLR_INVALID&&high>24&&high-low>12)++colored;
+    // Look for foreground text against the catalog cards in the page body.
+    // A blank web surface or a title bar alone must fail on either theme.
+    unsigned contrastEdges=0;
+    if(!sample.empty()) {
+        for(int y=gridRows/8;y<gridRows/2;++y) {
+            for(int x=2;x<gridColumns-1;++x) {
+                const auto i=(y-1)*(gridColumns-1)+x-1;
+                const auto brightness=[](COLORREF c) {
+                    return (GetRValue(c)+2*GetGValue(c)+GetBValue(c))/4;
+                };
+                if(std::abs(brightness(sample[i])-brightness(sample[i-1]))>40)++contrastEdges;
+            }
+        }
     }
-    const double coloredFraction=firstVisiblePixels.empty()?0:colored/static_cast<double>(firstVisiblePixels.size());
-    firstVisibleHomepage=IsWindowVisible(target)&&corner_test::Unoccluded(target,bounds)&&coloredFraction>.60;
+    firstVisibleHomepage=IsWindowVisible(target)&&corner_test::Unoccluded(target,bounds)&&contrastEdges>=8;
     corner_test::Diagnose(target,nullptr,bounds,-1,"first-visible.bmp");
     std::cout<<"first visible compositor sample delayMs="<<(sampleTick-firstShowTick)
         <<" precedingDesktopFrames="<<precedingDesktopFrames
-        <<" coloredFraction="<<coloredFraction<<" ready="<<readyMessages
+        <<" catalogContrastEdges="<<contrastEdges<<" ready="<<readyMessages
         <<" homepage="<<firstVisibleHomepage<<'\n';
 }
 LRESULT CALLBACK ObserveFirstShow(int code,WPARAM wp,LPARAM lp) {

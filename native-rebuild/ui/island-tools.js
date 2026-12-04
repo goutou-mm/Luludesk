@@ -62,6 +62,8 @@ function filterHistory(page) {
 export function syncIslandTools(root,state) {
   const page=pageOf(root);if(!page)return;
   const {data,status}=model(state),p=data.preferences,disabled=locked(status);
+  const noteForm=page.querySelector('[data-island-tool-note-form]');
+  for(const control of noteForm.elements)control.disabled=disabled;
   syncSettingsPending(page,status==='saving');
   page.setAttribute('aria-busy',String(['loading','saving'].includes(status)));
   page.querySelector('[data-island-tool-clipboard-settings]')?.toggleAttribute('hidden',!p.clipboardEnabled);
@@ -153,7 +155,8 @@ export function mountIslandTools(root,{send}) {
     const editor=event.target;
     if(!editor.matches('[data-island-tool-note-form]'))return;
     event.preventDefault();
-    if(event.type==='reset'||request('note',{id:editor.dataset.id,value:editor.elements.note.value}))editor.hidden=true;
+    if(event.type==='reset')editor.hidden=true;
+    else request('note',{id:editor.dataset.id,value:editor.elements.note.value});
   };
   root.addEventListener('submit',finishNote);root.addEventListener('reset',finishNote);
   root.addEventListener('click',click);root.addEventListener('input',input);root.addEventListener('change',change);root.addEventListener('keydown',keydown);
@@ -163,6 +166,10 @@ export function mountIslandTools(root,{send}) {
       data=message;
       const expected={snapshot:'snapshot',watch:'snapshot',set:'applied',note:'applied',favorite:'applied',unfavorite:'applied',copy:'copied',remove:'removed'}[pending?.action];
       if(!pending||message.result===expected) {
+        if(pending?.action==='note'&&!message.error&&message.saved) {
+          const editor=pageOf(root)?.querySelector('[data-island-tool-note-form]');
+          if(editor)editor.hidden=true;
+        }
         pending=null;stopTimer();status=message.error?'error':'ready';feedback=message.error?'':message.result==='copied'?t('已拷贝','Copied'):message.result==='removed'?t('已删除','Deleted'):'';
       }
       sync();return true;

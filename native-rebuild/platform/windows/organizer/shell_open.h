@@ -46,27 +46,23 @@ inline bool OpenShellTarget(const wchar_t* path,
     request.lpFile = target.c_str();
     request.nShow = SW_SHOWNORMAL;
     // Pass raster files as documents to a known image application.
-    std::wstring viewer, arguments;
+
     const auto ext = std::filesystem::path(target).extension().wstring();
     if ((!_wcsicmp(ext.c_str(), L".png") || !_wcsicmp(ext.c_str(), L".jpg") ||
          !_wcsicmp(ext.c_str(), L".jpeg") || !_wcsicmp(ext.c_str(), L".bmp")) &&
         target.size()>3 && target[1]==L':' && target[2]==L'\\' && target.find_first_of(L"\":",2)==target.npos) {
-        wchar_t system[MAX_PATH]{};
-        const UINT systemLength=GetSystemDirectoryW(system,MAX_PATH);
-        if(systemLength && systemLength<MAX_PATH){
-            viewer=std::wstring(system)+L"\\mspaint.exe";
-            if(GetFileAttributesW(viewer.c_str())==INVALID_FILE_ATTRIBUTES){
-                wchar_t local[MAX_PATH]{};
-                const auto size=GetEnvironmentVariableW(L"LOCALAPPDATA",local,MAX_PATH);
-                if(size && size<MAX_PATH)viewer=std::wstring(local)+L"\\Microsoft\\WindowsApps\\mspaint.exe";
-            }
-            arguments=L"\""+target+L"\"";
-            request.lpFile=viewer.c_str();
-            request.lpParameters=arguments.c_str();
-            if(execute(&request)){if(request.hProcess)CloseHandle(request.hProcess);return true;}
-            request.lpFile=target.c_str();
-            request.lpParameters=nullptr;
-        }
+        IShellItem* item=nullptr;
+        IShellItemArray* items=nullptr;
+        IApplicationActivationManager* manager=nullptr;
+        DWORD process=0;
+        HRESULT result=SHCreateItemFromParsingName(target.c_str(),nullptr,IID_PPV_ARGS(&item));
+        if(SUCCEEDED(result))result=SHCreateShellItemArrayFromShellItem(item,IID_PPV_ARGS(&items));
+        if(SUCCEEDED(result))result=CoCreateInstance(CLSID_ApplicationActivationManager,nullptr,CLSCTX_LOCAL_SERVER,IID_PPV_ARGS(&manager));
+        if(SUCCEEDED(result))result=manager->ActivateForFile(L"Microsoft.Windows.Photos_8wekyb3d8bbwe!App",items,L"open",&process);
+        if(manager)manager->Release();
+        if(items)items->Release();
+        if(item)item->Release();
+        if(SUCCEEDED(result))return true;
     }
     const bool opened = execute(&request) != FALSE;
     if (request.hProcess) CloseHandle(request.hProcess);

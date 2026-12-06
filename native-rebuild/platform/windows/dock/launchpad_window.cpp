@@ -1829,8 +1829,11 @@ struct LaunchpadWindow::Impl {
         Animate();
         Paint();
     }
+    bool editableCollection() const {
+        return collectionView && collectionId.rfind("auto:", 0) != 0;
+    }
     bool DragOutOfCollection() {
-        if (dragged < 0 || !ports.removeFromCollection) return false;
+        if (!editableCollection() || dragged < 0 || !ports.removeFromCollection) return false;
         const auto entry = shown[static_cast<std::size_t>(dragged)];
         const auto oldCell = Cell(CurrentLayout(), dragged % PageSize());
         const float oldLeft = dragX - grabX, oldTop = dragY - grabY;
@@ -2354,7 +2357,7 @@ struct LaunchpadWindow::Impl {
                         if (GetCapture() == hwnd) ReleaseCapture();
                         // Dragging out of a collection also returns the item to
                         // the flat grid before the shell drag starts.
-                        if (self->collectionView && self->ports.removeFromCollection &&
+                        if (self->editableCollection() && self->ports.removeFromCollection &&
                             !self->ports.removeFromCollection(entry)) { self->Paint(); return 0; }
                         // Close first so windows behind the panel can take the drop.
                         self->Hide();
@@ -2411,7 +2414,7 @@ struct LaunchpadWindow::Impl {
                 if (traceStarted) self->RecordDragSample(DragSample::Release, ui_stall::Now() - traceStarted);
                 self->FlushDragDiagnostics();
             });
-            if (!self->compact && self->collectionView && !self->outside && self->dragged >= 0 && self->ports.removeFromCollection) {
+            if (!self->compact && self->editableCollection() && !self->outside && self->dragged >= 0 && self->ports.removeFromCollection) {
                 if (!Inside(self->CurrentLayout().grid, self->dragX, self->dragY)) {
                     const auto entry = self->shown[static_cast<std::size_t>(self->dragged)];
                     self->EndDrag(false, "leave-collection");
@@ -2430,7 +2433,7 @@ struct LaunchpadWindow::Impl {
                 self->outside = false;
                 self->EndDrag(false, "dock-drop");
                 if (GetCapture() == hwnd) ReleaseCapture();
-                if (self->collectionView && self->ports.removeFromCollection &&
+                if (self->editableCollection() && self->ports.removeFromCollection &&
                     !self->ports.removeFromCollection(entry)) { self->Paint(); return 0; }
                 if (self->collectionClosing) self->FinishCollectionClose();
                 if (self->ports.dropOutside) self->ports.dropOutside(entry, screen);

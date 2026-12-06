@@ -764,9 +764,12 @@ struct LaunchpadWindow::Impl {
             if (traceStarted) RecordDragSample(DragSample::GhostMove, ui_stall::Now() - traceStarted);
         });
         if (!ghost || dragged < 0) return;
-        POINT origin{static_cast<LONG>(std::lround((dragX - grabX) * dpi / 96)) - 6,
-                     static_cast<LONG>(std::lround((dragY - grabY) * dpi / 96)) - 6};
+        POINT origin{static_cast<LONG>(std::lround(dragX * Scale() * dpi / 96)),
+                     static_cast<LONG>(std::lround(dragY * Scale() * dpi / 96))};
         ClientToScreen(window, &origin);
+        const auto half = static_cast<LONG>(std::lround((ghostSize / 2 + 6) * dpi / 96));
+        origin.x -= half;
+        origin.y -= half;
         if (!ghostPlaced) {
             if (!ghostSurface.Present(ghost, ghostBitmap, &origin)) return;
             ghostPlaced = true;

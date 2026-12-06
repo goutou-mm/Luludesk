@@ -29,6 +29,7 @@
 #include <cmath>
 #include <cwctype>
 #include <filesystem>
+#include <ctime>
 #include <map>
 #include <set>
 #include <utility>
@@ -296,7 +297,7 @@ struct DockSession::Impl {
                 const auto group = std::find_if(items.begin(), items.end(), [&](const auto& item) { return item.path == key; });
                 if (group != items.end()) ActiveDock().RecordAppClick(group - items.begin(), dock_sources::ShortcutTarget(entry.path));
             }
-            OpenOrganizerTarget(OrganizerWide(entry.path));
+            if (OpenOrganizerTarget(OrganizerWide(entry.path))) RecordUse(entry.path);
         };
         p.context = [this](const dock::Entry& entry, POINT point) { PopupEntryMenu(entry, point); };
         p.backgroundContext = [this](POINT point) { PopupMenu(point); };
@@ -381,6 +382,9 @@ struct DockSession::Impl {
     void Load() {
         if (options.preferencesPath.empty()) { load = "failed"; return; }
         std::string text;
+        if (files.ReadBounded(options.preferencesPath + ".usage.json", 1048576, text)) {
+            try { usage = nlohmann::json::parse(text).get<decltype(usage)>(); } catch (const nlohmann::json::exception&) { usage.clear(); }
+        }
         for (const auto& path : {options.preferencesPath, options.preferencesPath + ".bak"}) {
             if (!files.Exists(path)) continue;
             if (files.ReadBounded(path, dock::MaxPreferencesBytes, text) && dock::Decode(text, prefs, pathKey)) {
@@ -579,6 +583,11 @@ struct DockSession::Impl {
         if (desired.empty()) return false;
         const bool moved = desired != projected;
         auto running = dock_sources::RunningApps();
+        const auto today = std::time(nullptr);
+        for (const auto& app : running) {
+            const auto it = usage.find(pathKey(app.executable));
+            if (it == usage.end() || today - it->second >= 86400) RecordUse(app.executable);
+        }
         // The right side represents open apps independently of pinned shortcuts
         // and collections on the left.
         const bool managerOpen = managerVisible && managerVisible();
@@ -902,7 +911,7 @@ struct DockSession::Impl {
             ActiveDock().RecordAppClick(index, target);
             if (!dock_sources::ActivateProgram(target,prefs.animation)) {
                 if (dock_sources::IsWindowsSettings(target)) OpenOrganizerTarget(L"ms-settings:");
-                else OpenOrganizerTarget(OrganizerWide(item.path));
+                else if (OpenOrganizerTarget(OrganizerWide(item.path))) RecordUse(item.path);
             }
             SetTimer(helper, SettleTimer, 600, nullptr);
             return;
@@ -1081,6 +1090,17 @@ struct DockSession::Impl {
         launchpad.Refresh();
     }
     std::vector<std::string> recentLaunches;
+    std::map<std::string, std::int64_t> usage;
+    void RecordUse(const std::string& path) {
+        const auto now = std::time(nullptr);
+        usage[pathKey(path)] = now;
+        for (auto it = usage.begin(); it != usage.end();) {
+            if (it->second <= now - 30LL * 86400) it = usage.erase(it);
+            else ++it;
+        }
+        const auto file = options.preferencesPath + ".usage.json";
+        if (files.Write(file + ".tmp", nlohmann::json(usage).dump())) files.Rename(file + ".tmp", file);
+    }
     std::vector<dock::Entry> searchableApps;
     std::vector<dock::Entry> BrowseApps() {
         auto entries = dock::LaunchpadItems(InstalledPaths(), prefs.added, prefs.order,
@@ -1100,6 +1120,9 @@ struct DockSession::Impl {
                 matches({"windows","系统","控制面板","administrative tools","accessories"}) ? "系统软件" :
                 matches({"studio","git","python","工具","terminal","code","cmake"}) ? "开发与工具" :
                 matches({"音乐","music","video","player"}) ? "影音" : "其他应用";
+            auto used = usage.find(pathKey(app.path));
+            if (used == usage.end()) used = usage.find(pathKey(dock_sources::ShortcutTarget(app.path)));
+            if (used != usage.end() && used->second > std::time(nullptr) - 30LL * 86400) groups["常用"].push_back(app);
             groups[group].push_back(app);
             groups["全部应用"].push_back(app);
         }
@@ -1111,9 +1134,9 @@ struct DockSession::Impl {
         if (!collectionId.empty()) return groups[collectionId.substr(5)];
         searchableApps = groups["全部应用"];
         searchableApps.insert(searchableApps.end(),root.begin(),root.end());
-        for (auto title : {"最近使用","系统软件","游戏","开发与工具","影音","其他应用","全部应用"}) {
+        for (auto title : {"常用","最近使用","系统软件","游戏","开发与工具","影音","其他应用","全部应用"}) {
             const auto& members = groups[title];
-            if (members.empty()) continue;
+            if (members.empty() && std::string_view(title) != "常用") continue;
             auto id = std::string("auto:")+title;
             dock::Entry folder{dock::CollectionKey(id),title,false,true,id};
             for (const auto& app : members) {
@@ -1132,6 +1155,7 @@ struct DockSession::Impl {
         }
         if (!entry.collection) {
             if (!OpenOrganizerTarget(OrganizerWide(entry.path))) return;
+            RecordUse(entry.path);
             recentLaunches.erase(std::remove(recentLaunches.begin(),recentLaunches.end(),entry.path),recentLaunches.end());
             recentLaunches.insert(recentLaunches.begin(),entry.path);
             if (recentLaunches.size()>20) recentLaunches.pop_back();

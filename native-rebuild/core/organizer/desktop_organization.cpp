@@ -153,7 +153,7 @@ DesktopSync SyncDesktop(State& state,const DesktopSnapshot& source,const TextKey
     }
     std::vector<DesktopEntry> arrived;
     for(const auto& [identity,entry]:live)if(!retained.count(identity)&&!custom.count(identity)&&movingKeys.insert(identity).second){
-        if(collecting)arrived.push_back(*entry);
+        if(collecting && !(entry->application ? applications : files))arrived.push_back(*entry);
         else if(fresh.enabled&&!(entry->application?applications:files)){
             // Starting point, and its desktop tab was deleted: it stays out.
             fresh.ignored.push_back(entry->item.path);result.changed=true;

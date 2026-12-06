@@ -1050,6 +1050,9 @@ struct IslandWindow::Impl {
             c.ImageResource(page==IslandPage::Files?6212:6213,{next,6,16,16});
             if(page==IslandPage::Files)active=next+8;
         }
+        const auto label = (view.english ? std::wstring(L"Devices: ") : std::wstring(L"外设电量：")) +
+            (compactData.peripheralBattery.empty() ? (view.english ? L"No reading" : L"暂无读数") : compactData.peripheralBattery);
+        c.Text(label,{next+30,4,std::max(0.f,w-next-46),20},11,0xffffff,alpha,WidgetTextWeight::Medium,WidgetTextAlign::Right);
         c.Rounded({active-3,26,6,1},.5f,0xffffff,.65f*alpha);
     }
     std::size_t FileColumns(float w) const {return static_cast<std::size_t>(std::max(1.f,std::floor((w-36)/68))); }
@@ -2521,7 +2524,9 @@ struct IslandWindow::Impl {
 
     // --- Lifecycle -----------------------------------------------------------
 
-    bool Start(const widget::Preferences& next, const IslandDisplay& options) {
+    bool Start(const widget::Preferences& next, IslandDisplay options) {
+        options.topmost = true;
+        options.hideFullscreen = true;
         prefs = next;
         if (hwnd && display.topmost!=options.topmost) Stop();
         const bool popupChanged = display.autoPopupEnabled != options.autoPopupEnabled;

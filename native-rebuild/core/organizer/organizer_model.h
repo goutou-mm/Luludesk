@@ -55,7 +55,7 @@ inline constexpr int MaxGlassSlot=15;
 // Desktop entries that appear after the desktop was organized go to a
 // collection of their own instead of the desktop tabs.
 struct NewEntries {
-    bool enabled=true;
+    bool enabled=false;
     // False until one desktop scan has been taken as the starting point:
     // what is on the desktop then is not "new".
     bool seeded=false;

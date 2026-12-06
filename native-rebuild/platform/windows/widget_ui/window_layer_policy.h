@@ -189,6 +189,9 @@ inline bool Blocked(HWND window, const Entry& entry, const Context& state, const
     RECT bounds{}; if(proposed)bounds=*proposed;else GetWindowRect(window, &bounds);
     if (IsRectEmpty(&bounds) && entry.owner) GetWindowRect(entry.owner, &bounds);
     const auto* island=IslandPolicy(entry);
+    if (island && island->aboveApplications)
+        return state.allDisplays || std::any_of(state.fullscreen.begin(),state.fullscreen.end(),
+            [&](const RECT& display){return Intersects(bounds,display);});
     if (balancedIdle && entry.kind!=Kind::Editor) return true;
     return Protected(bounds,state,island?island->hideFullscreen:true);
 }

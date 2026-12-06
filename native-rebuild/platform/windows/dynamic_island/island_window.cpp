@@ -2516,7 +2516,9 @@ struct IslandWindow::Impl {
         RECT area{}; MONITORINFO monitorInfo{sizeof(monitorInfo)};
         if(hwnd)GetWindowRect(hwnd,&area);
         if(IsRectEmpty(&area)&&ReadMonitor(monitorInfo))area=monitorInfo.rcMonitor;
-        return window_layer::balancedIdle || window_layer::Protected(area,window_layer::ReadContext(),display.hideFullscreen)||window_layer::Suppressed(hwnd);
+        const auto context=window_layer::ReadContext();
+        return context.allDisplays || std::any_of(context.fullscreen.begin(),context.fullscreen.end(),
+            [&](const RECT& monitor){return window_layer::Intersects(area,monitor);});
     }
     void CheckForeground() {
         const bool hasNotifications = (notice && notice->transient) ||
@@ -3172,7 +3174,11 @@ struct IslandWindow::Impl {
                 self->DetachGlass();self->clock.Pause();self->animating=false;
             }
             return 0;
-        case ForegroundMessage: self->CheckForeground(); return 0;
+        case ForegroundMessage:
+            self->CheckForeground();
+            if(!self->suppressed && IsWindowVisible(hwnd) && self->AboveApplications())
+                SetWindowPos(hwnd,HWND_TOPMOST,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
+            return 0;
         case PerformanceMessage:
             if (!self->performanceTarget.load()) return 0;  // a late sample after shutdown
             self->performanceSample = self->performance.Latest();

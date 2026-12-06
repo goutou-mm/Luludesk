@@ -37,7 +37,7 @@ constexpr Field Fields[]={
     {"shadowFactor",&LumeStudioSettings::shadowFactor},{"shadowExpand",&LumeStudioSettings::shadowExpand},
     {"shadowX",&LumeStudioSettings::shadowX},{"shadowY",&LumeStudioSettings::shadowY},
     {"frostTint",&LumeStudioSettings::frostTint},{"frostBlur",&LumeStudioSettings::frostBlur},
-    {"frostBrightness",&LumeStudioSettings::frostBrightness},
+    {"frostBrightness",&LumeStudioSettings::frostBrightness},{"transparency",&LumeStudioSettings::transparency},
 };
 constexpr const char* BlurEdge="blurEdge";
 // The widget's corner radius (DIP) is no glass value: it also shapes a solid

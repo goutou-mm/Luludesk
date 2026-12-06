@@ -22,7 +22,7 @@ const errors=()=>({
   'framework-install':t('任务栏所需的 Windows 框架安装失败，请重新启用功能；若仍失败，请导出问题反馈报告','Could not install the Windows frameworks required by the taskbar. Enable the feature again; if it still fails, export a diagnostic report.'),
   'core-exited':t('任务栏透明服务意外退出，效果尚未恢复','The taskbar transparency service exited unexpectedly. Appearance has not been restored.'),
   'core-access-denied':t('任务栏透明服务接入系统任务栏时被拒绝访问（0x80070005），已停止自动重试，请导出问题反馈报告','The taskbar transparency service was denied access to the Windows taskbar (0x80070005). Automatic retries have stopped. Export a diagnostic report.'),
-  'core-restart-required':t('任务栏接入模块需要重新加载，已停止自动重试。请保存工作后重启 Windows，再启动当前版本的 Luludesk','The taskbar integration module must be reloaded. Automatic retries have stopped. Save your work and restart Windows, then start the current Luludesk version.'),
+  'core-restart-required':t('任务栏接入模块需要重新加载，已停止自动重试。请退出其他任务栏透明工具，再完全退出并重新启动 Luludesk。若仍提示模块被占用，可在任务管理器中重新启动 Windows 资源管理器','The taskbar integration module must be reloaded. Automatic retries have stopped. Exit other taskbar tools and restart Luludesk. If the module remains loaded, restart Windows Explorer in Task Manager.'),
   'core-attach-timeout':t('任务栏接入系统 XAML 超时（0x80070102），已停止自动重试，请导出问题反馈报告','Connecting to the Windows taskbar XAML timed out (0x80070102). Automatic retries have stopped. Export a diagnostic report.'),
   'core-failure':t('任务栏透明服务运行失败，已停止自动重试；请重新启用功能后再试','The taskbar transparency service failed. Automatic retries have stopped; enable the feature again to retry.'),
   'core-effect-unconfirmed':t('任务栏服务正在运行，但尚未确认背景透明效果，请导出问题反馈报告','The taskbar service is running, but background transparency is not confirmed. Export a diagnostic report.'),
@@ -66,6 +66,7 @@ export function taskbarStatus(state) {
 }
 export function taskbarNotice(state,{previousStatus,hasInlineStatus=false}={}) {
   if(hasInlineStatus)return null;
+  if(state.taskbarError==='conflict' && previousStatus!=='saving')return null;
   if(['error','unavailable'].includes(state.taskbarStatus))return taskbarStatus(state);
   if(state.taskbarStatus==='applied' && previousStatus==='saving')return taskbarStatus(state);
   return null;

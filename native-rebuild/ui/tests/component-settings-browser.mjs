@@ -7,6 +7,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {initialState} from '../state.js';
+import {glassComponents,glassDefaults} from '../glass-settings-protocol.js';
 import {validHostMessage} from '../bridge.js';
 
 export const viewports=[
@@ -25,7 +26,7 @@ export const components=[
   {scope:'minimize',controls:['minimize-durationMs','minimize-restore','minimize-launch',
     'minimize-multiMonitor','minimize-unhideTaskbar','minimize-unhideDurationMs','minimize-engine']},
 ];
-const stylesheets=['reference.css','titlebar.css','app.css','clock.css','calendar.css','radial.css','settings-frame.css','dynamic-island.css','island-notifications.css','todo-board.css','lume-icons.css','application-settings.css','music.css','interaction-motion.css'];
+const stylesheets=['reference.css','titlebar.css','app.css','clock.css','calendar.css','radial.css','settings-frame.css','dynamic-island.css','island-notifications.css','island-tools.css','todo-board.css','lume-icons.css','application-settings.css','music.css','interaction-motion.css','settings-choice.css','theme.css'];
 const ui=path.resolve(fileURLToPath(new URL('../',import.meta.url)));
 const action=scope=>scope==='clock'?'toggle':`${scope}-toggle`;
 const reset=scope=>scope==='clock'?'reset':`${scope}-reset`;
@@ -35,6 +36,7 @@ const masterSelectors=components.map(({scope})=>`[data-action="${action(scope)}"
 function componentMessage(scope,enabled,{error='',applied=false}={}) {
   const preferences={...initialState()[scope],enabled};
   if(scope!=='clock')preferences.running=enabled&&!error;
+  if(['weather','almanac','performance'].includes(scope))Object.assign(preferences,{instance:1,instances:1});
   const common={version:1,error,loadStatus:'loaded',result:applied?'applied':'snapshot',saved:applied&&!error};
   if(scope==='clock')return {version:1,type:'settings',clock:preferences,error,saved:!error};
   if(scope==='calendar')return {...common,type:'calendar-settings',calendar:preferences,materialStatus:'inactive'};
@@ -61,6 +63,7 @@ function nativePayload() {
     ]),
   )]));
   const initial=[
+    {version:1,type:"glass-settings-state",saved:false,components:Object.fromEntries(glassComponents.map(id=>[id,glassDefaults()]))},
     {version:1,type:'app-settings-state',revision:1,language:'zh-CN',balancedMode:true,autostart:false,
       busy:false,error:'',update:{status:'idle',version:'',progress:0}},
     {version:1,type:'account-state',revision:1,status:'signed-out',busy:false,error:'',profile:null},
@@ -119,6 +122,8 @@ function installNativeFixture({messages,initial}) {
       if(match&&Object.hasOwn(messages,match[1])) {
         if(pending.has(match[1]))throw new Error(`${match[1]} 重复发送忙碌中的启停命令`);
         pending.set(match[1],match[2]==='true');
+      } else if(command?.action==='snapshot' && command.scope==='glass-settings') {
+        queueMicrotask(()=>receive(initial.find(message=>message.type==='glass-settings-state')));
       } else if(command?.action==='snapshot'&&['app-settings','account'].includes(command.scope)) {
         queueMicrotask(()=>receive(initial.find(message=>message.type===`${command.scope}-state`)));
       } else if(!['v1|window|dropzone-none','v1|window|drag'].includes(command))unexpected.push(command);
@@ -182,6 +187,8 @@ export async function createFixturePage(harness,viewport) {
   harness.report.viewports.push(report);
   await context.route('**/*',route=>{
     if(new URL(route.request().url()).origin===harness.origin)return route.continue();
+    if(route.request().url()==='https://api.github.com/repos/goutou-mm/Luludesk/releases/latest')
+      return route.fulfill({json:{tag_name:'v1.0.0',draft:false,prerelease:false}});
     report.remoteRequests.push(route.request().url());
     return route.abort('blockedbyclient');
   });

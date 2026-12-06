@@ -185,7 +185,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     </div>
     <div class="application-settings__panel application-settings__about" data-settings-panel="about" hidden>
     <div class="application-settings__brand"><div class="application-settings__logo">${LUME_LOGO}</div><div class="application-settings__brand-name">Luludesk</div>
-    <div class="application-settings__version"><span data-settings-text="version"></span> 1.0.0</div>
+    <div class="application-settings__version"><span data-settings-text="version"></span> 1.0.1</div>
     </div>
     <div class="application-settings__copyright">Copyright 2026 Luludesk · <button type="button" class="application-settings__legal" data-settings-legal data-settings-text="agreement"></button></div><div class="application-settings__legal-text" data-settings-legal-text hidden></div></div></div>
     <p class="application-settings__message" data-settings-message role="status" aria-live="polite"></p></section>`;

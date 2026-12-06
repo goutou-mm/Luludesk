@@ -105,7 +105,7 @@ test('Dock running-area switch uses the real page, acknowledgement and saved sta
           'the compact option row has no explanatory subtitle');
         const optionBox=await toggle.evaluate(button=>{const frame=getComputedStyle(button.closest('.settings-group__body'));
           return {radius:frame.borderRadius,background:frame.backgroundColor,checked:getComputedStyle(button).backgroundColor};});
-        assert.equal(optionBox.radius,'14px');
+        assert.equal(optionBox.radius,'18px');
         assert.equal(optionBox.background,'rgb(25, 27, 32)');
         assert.equal(optionBox.checked,'rgb(91, 123, 234)');
         const groups=await page.locator('[data-settings-scope="dock"] .settings-group__body').evaluateAll(boxes=>boxes.map(box=>
@@ -249,7 +249,7 @@ test('Dock running-area switch uses the real page, acknowledgement and saved sta
         report.cases.push('single busy request, snapshot and saved off acknowledgement');
 
         await page.locator('[data-settings-scope="dock"] [data-action="back"]').click();
-        await page.locator('[data-view="desktopBeauty"]').click();
+        // The home catalog already contains the Dock card.
         await page.locator('[data-open="dock"]').click();await openSettings();
         assert.equal(await toggle.getAttribute('aria-checked'),'false','catalog reopening preserves confirmed off');
         await page.reload();

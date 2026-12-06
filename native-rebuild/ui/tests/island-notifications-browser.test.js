@@ -61,6 +61,7 @@ test('notification page: direct switches, off-work style acknowledgements, migra
       const page=await harness.browser.newPage({viewport:{width,height},reducedMotion:'reduce'}),errors=[],remote=[];
       page.on('pageerror',e=>errors.push(e.message));
       await page.route('**/*',route=>new URL(route.request().url()).origin===harness.origin?route.continue():(remote.push(route.request().url()),route.abort()));
+      await page.route('https://api.github.com/repos/goutou-mm/Luludesk/releases/latest',route=>route.fulfill({json:{tag_name:'v1.0.0'}}));
       await page.addInitScript(installNotificationFixture,{defaults:defaultIslandNotificationPreferences(),language});
       await page.goto(harness.origin);await page.locator('[data-tab="notifications"]').click();
       const root=page.locator('[data-island-notifications]'),control=key=>root.locator('[data-island-notification-key="'+key+'"]');

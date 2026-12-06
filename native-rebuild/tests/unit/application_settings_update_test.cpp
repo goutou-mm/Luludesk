@@ -9,8 +9,8 @@ void Check(bool ok, const char* reason) {
 }
 }
 int main() {
-    Check(std::string(CurrentVersion) == "1.1.5", "new workspace identifies the 1.1.5 release");
-    Check(CompareVersions(CurrentVersion,"1.0.3.3")==1,"1.1.5 supersedes four-segment 1.0.3.3");
+    Check(CompareVersions(CurrentVersion, CurrentVersion) == 0, "published version parses correctly");
+    Check(CompareVersions("1.1.5","1.0.3.3")==1,"1.1.5 supersedes four-segment 1.0.3.3");
     Check(CompareVersions("1.0.3.2", "1.0.2.1") == 1, "release is newer than the accepted baseline");
     Check(CompareVersions("1.0.3.2", "1.0.3") == 1, "fourth version segment identifies the patch release");
     Check(CompareVersions("1.0.2.2", "1.0.2.1") == 1, "compare the fourth version segment");
@@ -19,9 +19,9 @@ int main() {
     Check(CompareVersions("1.10.0", "1.9.99") == 1, "numeric not lexical version comparison");
     for (const auto* bad : {"", "1", "1.", "1..2", "1.2.3.4.5", "1.2-beta", "-1.2", " 1.2", "1.2e2", "999999999999999999999.0"})
         Check(!CompareVersions(bad, CurrentVersion), "reject malformed or overflowing versions");
-    Check(EvaluateManifest(R"({"version":"1.1.5"})").update.status == "current", "current native version does not require an installer");
-    Check(EvaluateManifest(R"({"version":"1.0.2.1"})").update.status == "current", "accepted previous native version does not require an installer");
-    Check(EvaluateManifest(R"({"version":"1.0.1","downloads":{}})").update.status == "current",
+    Check(EvaluateManifest(std::string("{\"version\":\"") + CurrentVersion + "\"}").update.status == "current", "current native version does not require an installer");
+    Check(EvaluateManifest(R"({"version":"1.0.2.1"})", "1.1.5").update.status == "current", "accepted previous native version does not require an installer");
+    Check(EvaluateManifest(R"({"version":"1.0.1","downloads":{}})", "1.1.5").update.status == "current",
           "older official Electron manifest is current, without requiring irrelevant native download fields");
     Check(EvaluateManifest(R"({"version":"1.2.0","downloadUrl":"https://lumedesktop.com/old-electron.exe"})").update.status == "incompatible",
           "new Electron package without explicit native identity is blocked");

@@ -250,5 +250,5 @@ test('production CSP permits QQ and Kugou collection cover CDNs without arbitrar
   for(const origin of ['https://qpic.y.qq.com','https://img.kgimg.com'])
     assert.ok(origins.includes(origin),`Missing provider cover origin: ${origin}`);
   assert.ok(!origins.includes('*')&&!origins.includes('https:'));
-  assert.match(html,/connect-src 'self' https:\/\/api\.github\.com https:\/\/api\.mymemory\.translated\.net https:\/\/lume-music\.local https:\/\/lume-fonts\.local http:\/\/127\.0\.0\.1:\*;/);
+  assert.match(html,/connect-src 'self' https:\/\/api\.github\.com https:\/\/lume-music\.local https:\/\/lume-fonts\.local http:\/\/127\.0\.0\.1:\*;/);
 });

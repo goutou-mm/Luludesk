@@ -60,16 +60,7 @@ test('tools controller subscribes only while visible, preserves history, validat
     await search.fill('项目会议');
     assert.equal(await page.locator('[data-island-tool-item]:visible').count(),1);
     await search.fill('');await page.locator('[data-island-tool-favorites]').uncheck();
-    const translation=page.locator('[data-island-translate]');
-    await translation.locator('textarea').fill('Hello');
-    await page.evaluate(()=>Object.defineProperty(window,'Translator',{configurable:true,value:undefined}));
-    await translation.locator('button').click();
-    assert.match(await translation.locator('output').textContent(),/WebView2/);
-    await page.evaluate(()=>Object.defineProperty(window,'Translator',{configurable:true,value:{
-      create:async({sourceLanguage,targetLanguage})=>({translate:async text=>sourceLanguage+'>'+targetLanguage+':'+text,destroy(){}})
-    }}));
-    await translation.locator('button').click();
-    assert.equal(await translation.locator('output').textContent(),'en>zh:Hello');
+    assert.equal(await page.locator('[data-island-translate]').count(),0);
     const switchControl=page.locator('[data-island-tool-key="clipboardEnabled"]'),number=page.locator('#island-tools-limit');
     await switchControl.click();
     assert.equal(await switchControl.getAttribute('aria-checked'),'false','switch immediately slides to requested state');

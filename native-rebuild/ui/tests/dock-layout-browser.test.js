@@ -50,7 +50,7 @@ test('Dock layout controls work through the real page and native protocol',{
           assert.equal(await panel.locator(`[data-tab="${tab}"]`).getAttribute('aria-selected'),'true');
         };
         const tabFor=id=>id.startsWith('dock-launchpad-')?'settings':'dock';
-        assert.deepEqual(await panel.locator('[role="tab"]').evaluateAll(buttons=>buttons.map(button=>button.dataset.tab)),
+        assert.deepEqual(await panel.locator('.settings-side-nav__links [role="tab"]').evaluateAll(buttons=>buttons.map(button=>button.dataset.tab)),
           ['dock','settings','details']);
         // Visiting categories must only change the displayed controls; opening
         // the generated icons must not change preferences or write native state.
@@ -58,7 +58,7 @@ test('Dock layout controls work through the real page and native protocol',{
           writes:dockFixture.commands.filter(command=>typeof command==='string'&&command.startsWith('v1|dock|'))}));
         for(const [tab,icon,label] of [['dock','dock','Dock'],['settings','settings',language==='en'?'Settings':'设置']]){
           await selectTab(tab);
-          assert.equal(await panel.locator('[role="tab"][aria-selected="true"]').count(),1);
+          assert.equal(await panel.locator('.settings-side-nav__links [role="tab"][aria-selected="true"]').count(),1);
           if(tab!=='dock')assert.equal(await panel.locator(`[data-tab="${tab}"]`).getAttribute('aria-label'),label);
           const image=panel.locator(`[data-tab="${tab}"] img`);
           await image.evaluate(image=>image.decode());
@@ -178,7 +178,7 @@ test('Dock layout controls work through the real page and native protocol',{
         assert.equal(await page.locator('#dock-launchpad-icon-scale-number').inputValue(),'100',
           'Dock reset retains its existing cross-category defaults');
         await panel.locator('[data-action="back"]').click();
-        await page.locator('[data-view="desktopBeauty"]').click();
+        // Home now opens directly on the desktop component catalog.
         await page.locator('[data-open="dock"]').click();
         await page.locator('#dock-bottom-offset').waitFor();
         assert.equal(await panel.locator('[data-tab="dock"]').getAttribute('aria-selected'),'true',

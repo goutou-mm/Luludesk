@@ -1468,7 +1468,7 @@ bool InitializeAndRun(GlassInstance* glass) {
     const HRESULT presented = swapChain->Present(0, 0);
     glass->lastError = presented;
     if (FAILED(presented)) break;
-    const float opacity = glass->opacity.load();
+    const float opacity = glass->opacity.load() * (1.f - StudioSettings(glass).transparency / 100.f);
     const POINT visualOrigin{renderLeft - nextCanvas.left, renderTop - nextCanvas.top};
     if (replacingCanvas || visualOrigin.x != presentedOrigin.x || visualOrigin.y != presentedOrigin.y || presentedFrames == 0 || opacity != presentedOpacity) {
       frameCanvas->visual->SetOffsetX(static_cast<float>(visualOrigin.x));

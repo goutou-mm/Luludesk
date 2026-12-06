@@ -53,9 +53,11 @@ std::wstring CalendarPageState(const calendar::CalendarController& controller,
     case CalendarPageResult::Cancelled: outcome=L"cancelled";break;
     }
     const bool saved=result==CalendarPageResult::Applied && !*error;
+    auto themeName = calendar::ThemeName(p.theme);
+    if (themeName.empty()) themeName = calendar::ThemeName(calendar::Theme::Spacious);
     // Every string comes from a fixed enum or validated hexadecimal formatter.
     return std::wstring(L"{\"version\":1,\"type\":\"calendar-settings\",\"calendar\":{\"enabled\":") + boolean(p.enabled) +
-        L",\"theme\":\"" + [&]{const auto name=calendar::ThemeName(p.theme);return std::wstring(name.begin(),name.end());}() +
+        L",\"theme\":\"" + std::wstring(themeName.begin(),themeName.end()) +
         L"\",\"material\":\"" + (p.MaterialChoice()==calendar::Material::FrostedGlass?L"frosted-glass":p.MaterialChoice()==calendar::Material::Solid?L"solid":L"liquid-glass") +
         L"\",\"textColor\":\"" + rgba(p.TextColor(),{0xffffff,255}) + L"\",\"highlightColor\":\"" + rgba(p.HighlightColor(),{0x0a84ff,255}) +
         L"\",\"panelColor\":\"" + rgba(p.PanelColor(),{0x2c2c2e,255}) +

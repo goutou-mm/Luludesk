@@ -119,13 +119,13 @@ struct LumeStudioSettings {
     float shadowX,shadowY; // -20..20 CSS px
     // 磨砂玻璃 (frosted 1) reads only these: how much of the wallpaper's
     // colour the pane takes on, how far it blurs, how light it is. 0..100.
-    float frostTint,frostBlur,frostBrightness;
+    float frostTint,frostBlur,frostBrightness,transparency;
 };
 // The defaults of the liquid-glass-studio panel, except the dark edge strength
 // (30 here, 60 there).
 inline constexpr LumeStudioSettings LumeStudioSettingsDefaults={
     sizeof(LumeStudioSettings),20.f,1.4f,.05f,7.f,255.f,255.f,255.f,0.f,1.f,1u,
-    0.f,90.f,30.f,20.f,50.f,80.f,20.f,30.f,20.f,30.f,1.f,75.f,67.f,0.f,25.f,15.f,25.f,0.f,-10.f,70.f,60.f,50.f};
+    0.f,90.f,30.f,20.f,50.f,80.f,20.f,30.f,20.f,30.f,1.f,75.f,67.f,0.f,25.f,15.f,25.f,0.f,-10.f,70.f,60.f,50.f,0.f};
 // Null restores the defaults of the scope. Values outside the ranges above are
 // clamped. Returns 0 when the structure size is not understood. Any thread.
 using LumeMaterialSetStudioSettingsFn=int (__cdecl*)(uint32_t scope,const LumeStudioSettings*);

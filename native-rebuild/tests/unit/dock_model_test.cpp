@@ -193,7 +193,7 @@ int main() {
         Check(both.size() == 7 && both[2].kind == Kind::Luludesk && both.back().kind == Kind::Running &&
               MotionKey(both[2]) != MotionKey(both.back()), "fixed and running Luludesk have independent animation identities");
         auto duplicate = other;
-        duplicate.push_back({"c:\\lume\\LUME.EXE", "Luludesk"});
+        duplicate.push_back({"c:\\luludesk\\LULUDESK.EXE", "Luludesk"});
         Check(DockItemsFor(manager, targets, duplicate, key, executable, true).size() == both.size(),
               "self entry is deduplicated by path key");
         Check(DockItemsFor(manager, targets, other, key, {}, true).size() == closed.size() + 1,

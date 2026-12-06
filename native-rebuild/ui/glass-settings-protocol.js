@@ -17,6 +17,7 @@ export const glassRanges={
   darkEdgeSoftness:[0,5,0.1,0],darkEdgeLighting:[0,100,1,25],
   shadowFactor:[0,100,0.01,15],shadowExpand:[2,100,0.01,25],shadowX:[-20,20,0.1,0],shadowY:[-20,20,0.1,-10],
   // 磨砂玻璃 reads only these three.
+  transparency:[0,100,1,0],
   frostTint:[0,100,1,70],frostBlur:[0,100,1,60],frostBrightness:[0,100,1,50],
   // The widget's corner radius (DIP); no glass value, it shapes any material.
   cornerRadius:[0,48,1,22],

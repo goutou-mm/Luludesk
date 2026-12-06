@@ -253,6 +253,7 @@ inline LumeStudioSettings Sanitized(LumeStudioSettings s) {
   s.shadowY = Limit(s.shadowY, -20, 20);
   s.frostTint = Limit(s.frostTint, 0, 100);
   s.frostBlur = Limit(s.frostBlur, 0, 100);
+  s.transparency = Limit(s.transparency, 0, 100);
   s.frostBrightness = Limit(s.frostBrightness, 0, 100);
   return s;
 }

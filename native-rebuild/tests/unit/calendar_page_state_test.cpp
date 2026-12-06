@@ -8,7 +8,10 @@ void Expect(bool value, const char* message) {
     if (!value) { std::cerr << "FAIL: " << message << '\n'; std::exit(1); }
 }
 void Contains(const std::wstring& json, const wchar_t* value) {
-    Expect(json.find(value) != std::wstring::npos, "calendar state contains expected fixed field");
+    if (json.find(value) == std::wstring::npos) {
+        std::wcerr << L"Missing " << value << L" in " << json << L'\n';
+        std::exit(1);
+    }
 }
 struct Runtime final : calendar::ICalendarRuntime {
     bool apply = true, rollback = true, running = false;
@@ -45,7 +48,9 @@ void State() {
     Contains(ui::CalendarPageState(controller,calendar::LoadStatus::Fresh),L"\"loadStatus\":\"fresh\"");
     Contains(ui::CalendarPageState(controller,calendar::LoadStatus::RecoveredBackup),L"\"saved\":false");
     Contains(ui::CalendarPageState(controller,calendar::LoadStatus::RecoveredBackup),L"\"loadStatus\":\"recovered-backup\"");
-    calendar::Preferences island;island.theme=calendar::Theme::Island;
+    calendar::Preferences island;
+    island.ActiveAppearance().material=calendar::Material::Solid;
+    island.theme=calendar::Theme::Island;
     calendar::CalendarController islandController(island,runtime,[](const auto&){return true;});
     const auto islandState=ui::CalendarPageState(islandController);
     Contains(islandState,L"\"theme\":\"island\"");Contains(islandState,L"\"highlightColor\":\"#ff453a\"");

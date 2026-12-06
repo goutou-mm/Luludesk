@@ -65,7 +65,7 @@ template<class Show> UINT Menu(Show show) {
     return result;
 }
 void RevealPath(const std::string& path) {
-    PIDLIST_ABSOLUTE item = ILCreateFromPathW(OrganizerWide(path).c_str());
+    PIDLIST_ABSOLUTE item = ILCreateFromPathW(OrganizerWide(dock_sources::ShortcutTarget(path)).c_str());
     if (!item) return;
     SHOpenFolderAndSelectItems(item, 0, nullptr, 0);
     ILFree(item);
@@ -241,15 +241,14 @@ struct DockSession::Impl {
           openSettings(std::move(settings)), managerVisible(std::move(visible)), files(f ? *f : local),
           launchpad(i, LaunchpadPorts{
               [this] {
-                  if (!collectionId.empty()) {
+                  if (!collectionId.empty() && collectionId.rfind("auto:",0)!=0) {
                       if (const auto* collection = dock::FindCollection(prefs, collectionId))
                           return dock::CollectionItems(*collection, pathKey);
                       return std::vector<dock::Entry>{};
                   }
-                  return dock::LaunchpadItems(dock_sources::DesktopPaths(), prefs.added, prefs.order, pathKey,
-                                              searchKey, prefs.collections, prefs.removed);
+                  return BrowseApps();
               },
-              [this](const std::vector<dock::Entry>& all, const std::string& query) { return dock::Filter(all, query, searchKey); },
+              [this](const std::vector<dock::Entry>& all, const std::string& query) { return dock::Filter(collectionId.empty() && !query.empty() ? searchableApps : all, query, searchKey); },
               [this](const std::string& path) { return icons.Find(OrganizerWide(path)); },
               [this](const dock::Entry& entry) { OpenEntry(entry); },
               [this](const dock::Entry& entry, POINT point) { EntryMenu(entry, point); },
@@ -492,6 +491,16 @@ struct DockSession::Impl {
         const auto& path = item.kind == dock::Kind::Luludesk ? lumePath : item.path;
         return path.empty() ? nullptr : icons.Find(OrganizerWide(path));
     }
+    std::vector<std::string> installedPaths;
+    ULONGLONG nextCatalogScan = 0;
+    const std::vector<std::string>& InstalledPaths() {
+        const auto now = GetTickCount64();
+        if (now >= nextCatalogScan) {
+            installedPaths = dock_sources::DesktopPaths();
+            nextCatalogScan = GetTickCount64() + 5000;
+        }
+        return installedPaths;
+    }
     void UpdateIcons() {
         if (!helper) return;
         std::vector<std::wstring> paths;
@@ -504,7 +513,7 @@ struct DockSession::Impl {
             for (std::size_t i = 0; i < std::min<std::size_t>(4, members.size()); ++i)
                 paths.push_back(OrganizerWide(members[i].path));
         }
-        for (const auto& entry : dock::LaunchpadItems(dock_sources::DesktopPaths(), prefs.added, prefs.order, pathKey, searchKey,
+        for (const auto& entry : dock::LaunchpadItems(InstalledPaths(), prefs.added, prefs.order, pathKey, searchKey,
                                                       {}, prefs.removed))
                 paths.push_back(OrganizerWide(entry.path));
         unsigned dpi = 96;
@@ -993,6 +1002,9 @@ struct DockSession::Impl {
         if (RequestMenuMaterial(command)) return;
         auto next = prefs;
         switch (command) {
+        case Reveal:
+            if (item && !item->path.empty()) RevealPath(item->path);
+            break;
         case NewCollectionCommand: CreateNewCollection(true); break;
         case LumeWidgetMenu::AddStartMenu:
             if (!next.showStartMenu) { next.showStartMenu = true; Update(next); }
@@ -1032,6 +1044,7 @@ struct DockSession::Impl {
         }
     }
     void EntryMenu(const dock::Entry& entry, POINT point) {
+        if (entry.collectionId.rfind("auto:",0)==0) return;
         if (entry.collection) {
             const UINT command = Menu([&] { return LumeWidgetMenu::ShowLaunchpadCollection(launchpad.Handle(), point, true, OnDock(entry.collectionId)); });
             if (command == 44) { auto next = prefs; if (dock::PinCollection(next, entry.collectionId, pathKey) == dock::Change::Changed) Update(next); }
@@ -1048,7 +1061,7 @@ struct DockSession::Impl {
             return;
         }
         const bool pinned = dock::IsPinned(prefs, entry.path, pathKey);
-        const bool inCollection = !collectionId.empty();
+        const bool inCollection = !collectionId.empty() && collectionId.rfind("auto:",0)!=0;
         const UINT command = Menu([&] {
             // Every launchpad item can be removed: added items leave the list,
             // desktop items are hidden from the launchpad (the file stays).
@@ -1057,7 +1070,7 @@ struct DockSession::Impl {
         auto next = prefs;
         const auto change = command == Pin ? dock::Pin(next, entry.path, pathKey)
                           : command == Unpin ? dock::Unpin(next, entry.path, pathKey)
-                          : command == RemoveAdded ? dock::RemoveFromLaunchpad(next, entry.path, dock_sources::DesktopPaths(), pathKey)
+                          : command == RemoveAdded ? dock::RemoveFromLaunchpad(next, entry.path, InstalledPaths(), pathKey)
                           : command == RemoveFromCollectionCommand
                               ? dock::RemoveFromCollection(next, collectionId, entry.path, pathKey)
                           : dock::Change::Unchanged;
@@ -1067,9 +1080,61 @@ struct DockSession::Impl {
         Update(next);
         launchpad.Refresh();
     }
+    std::vector<std::string> recentLaunches;
+    std::vector<dock::Entry> searchableApps;
+    std::vector<dock::Entry> BrowseApps() {
+        auto entries = dock::LaunchpadItems(InstalledPaths(), prefs.added, prefs.order,
+                                            pathKey, searchKey, prefs.collections, prefs.removed);
+        std::map<std::string,std::vector<dock::Entry>> groups;
+        std::vector<dock::Entry> root;
+        for (const auto& app : entries) {
+            if (app.collection) { root.push_back(app); continue; }
+            auto key = searchKey(app.path);
+            const auto start = key.rfind("programs\\");
+            if (start != std::string::npos) key.erase(0,start+9);
+            const auto matches = [&](std::initializer_list<const char*> words) {
+                return std::any_of(words.begin(), words.end(), [&](auto word){ return key.find(word)!=std::string::npos; });
+            };
+            if (matches({"uninstall","卸载","unins000"})) continue;
+            const auto group = matches({"steam","games","游戏","xbox"}) ? "游戏" :
+                matches({"windows","系统","控制面板","administrative tools","accessories"}) ? "系统软件" :
+                matches({"studio","git","python","工具","terminal","code","cmake"}) ? "开发与工具" :
+                matches({"音乐","music","video","player"}) ? "影音" : "其他应用";
+            groups[group].push_back(app);
+            groups["全部应用"].push_back(app);
+        }
+        for (const auto& path : recentLaunches) {
+            const auto& all = groups["全部应用"];
+            auto item = std::find_if(all.begin(),all.end(),[&](const auto& app){return app.path==path;});
+            if (item!=all.end()) groups["最近使用"].push_back(*item);
+        }
+        if (!collectionId.empty()) return groups[collectionId.substr(5)];
+        searchableApps = groups["全部应用"];
+        searchableApps.insert(searchableApps.end(),root.begin(),root.end());
+        for (auto title : {"最近使用","系统软件","游戏","开发与工具","影音","其他应用","全部应用"}) {
+            const auto& members = groups[title];
+            if (members.empty()) continue;
+            auto id = std::string("auto:")+title;
+            dock::Entry folder{dock::CollectionKey(id),title,false,true,id};
+            for (const auto& app : members) {
+                folder.previewPaths.push_back(app.path);
+                if (folder.previewPaths.size()==4) break;
+            }
+            root.push_back(std::move(folder));
+        }
+        return root;
+    }
     void OpenEntry(const dock::Entry& entry) {
+        if (entry.collectionId.rfind("auto:",0)==0) {
+            collectionId=entry.collectionId;
+            launchpad.SetCollection(collectionId,entry.name);
+            return;
+        }
         if (!entry.collection) {
-            OpenOrganizerTarget(OrganizerWide(entry.path));
+            if (!OpenOrganizerTarget(OrganizerWide(entry.path))) return;
+            recentLaunches.erase(std::remove(recentLaunches.begin(),recentLaunches.end(),entry.path),recentLaunches.end());
+            recentLaunches.insert(recentLaunches.begin(),entry.path);
+            if (recentLaunches.size()>20) recentLaunches.pop_back();
             return;
         }
         if (const auto* collection = dock::FindCollection(prefs, entry.collectionId)) {

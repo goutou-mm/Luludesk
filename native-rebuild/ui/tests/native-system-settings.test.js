@@ -94,7 +94,7 @@ test('taskbar effect evidence crosses the bridge without treating core liveness 
 });
 
 test('taskbar reload, timeout and hiding have independent truthful notices',()=>{
-  for(const [error,detail] of [['core-restart-required',/重启 Windows/],['core-attach-timeout',/0x80070102/],['core-failure',/已停止自动重试/]]) {
+  for(const [error,detail] of [['core-restart-required',/重新启动 Windows 资源管理器/],['core-attach-timeout',/0x80070102/],['core-failure',/已停止自动重试/]]) {
     const state=reduce(initialState(),{type:'host',message:taskbarMessage({revision:1,enabled:true,running:false,
       loadStatus:'loaded',error,autoHideTaskbar:true,hideApplied:true,effectiveAutoHide:true})});
     assert.equal(state.taskbarStatus,'error');

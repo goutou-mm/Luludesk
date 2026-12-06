@@ -99,9 +99,9 @@ export function radialPage(state,tab='settings') {
   const title=t('轮盘菜单','Radial menu');
   const description=t('快速使用截图等桌面工具','Quick access to screenshot and desktop tools');
   const slots=Array.from({length:10},(_,index)=>{
-    const available=index===screenshotSlot,placeholder=!available&&index!==1;
-    const label=available?t('截图','Screenshot'):index===1?t('翻译','Translation'):t('待添加','Empty');
-    const status=available?t('可用','Available'):index===1?t('暂不可用','Unavailable'):'--';
+    const available=index===screenshotSlot,placeholder=!available;
+    const label=available?t('截图','Screenshot'):t('待添加','Empty');
+    const status=available?t('可用','Available'):'--';
     return `<li class="radial-slot${available?' active':''}" data-radial-slot="${index}"${available?' data-radial-available="true"':' aria-disabled="true"'}${placeholder?' data-radial-placeholder':''}><span class="radial-slot-index" aria-hidden="true">${index+1}</span><span class="radial-slot-label">${h(label)}</span><span class="radial-slot-status">${h(status)}</span></li>`;
   }).join('');
   const disabled=busy(state),recordLabel=t('录制快捷键','Record shortcut');

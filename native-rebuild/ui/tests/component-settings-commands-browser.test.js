@@ -5,9 +5,10 @@ import {createBrowserHarness,createFixturePage} from './component-settings-brows
 
 test('real component controls route selections and number commits through the command controller',{
   skip:process.env.LUME_UI_BROWSER_TESTS!=='1',timeout:30000,
-},async()=>{
+},async t=>{
   const output=fileURLToPath(new URL('../../../build-artifacts/decoupling-20261108-final/ui/browser-commands/',import.meta.url));
   const harness=await createBrowserHarness(output);
+  t.after(()=>harness.close());
   const fixture=await createFixturePage(harness,{width:1536,height:864}),{page}=fixture;
   const last=()=>page.evaluate(()=>componentFixture.commands.at(-1));
   try {
@@ -37,14 +38,15 @@ test('real component controls route selections and number commits through the co
     assert.equal(await last(),'v1|icons|delay|3');
     assert.deepEqual(fixture.report.errors,[]);
     assert.deepEqual(fixture.report.consoleErrors,[]);
-  } finally {await fixture.context.close();await harness.close();}
+  } finally {await fixture.context.close();}
 });
 
 test('calendar Style 4 routes all materials and restores its own defaults after native acknowledgement',{
   skip:process.env.LUME_UI_BROWSER_TESTS!=='1',timeout:30000,
-},async()=>{
+},async t=>{
   const output=fileURLToPath(new URL('../../../build-artifacts/calendar-current-style/browser/',import.meta.url));
   const harness=await createBrowserHarness(output);
+  t.after(()=>harness.close());
   const fixture=await createFixturePage(harness,{width:1536,height:864});
   const {page}=fixture;
   const defaults={enabled:true,running:true,theme:'island',material:'solid',locked:false,
@@ -83,5 +85,5 @@ test('calendar Style 4 routes all materials and restores its own defaults after 
     assert.match(await page.locator('#calendar-highlightColor').textContent(),/#FF453A/);
     assert.deepEqual(await commands(),['v1|calendar|material|liquid-glass','v1|calendar|material|frosted-glass','v1|calendar|material|solid','v1|calendar|reset']);
     assert.deepEqual(fixture.report.errors,[]);
-  } finally {await fixture.context.close();await harness.close();}
+  } finally {await fixture.context.close();}
 });

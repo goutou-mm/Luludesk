@@ -1077,6 +1077,7 @@ UINT DockPopup(HWND owner, POINT position, bool frosted, bool none, bool startPi
     }});
     items.push_back({L"", 0, MenuKind::Root, MenuIcon::None, true});
     items.push_back({L"打开设置", 11, MenuKind::Root, MenuIcon::Settings});
+    if (canPin || canRemove) items.push_back({L"打开所在位置", 22, MenuKind::Root, MenuIcon::Position});
     if (canCloseWindow) items.push_back({L"关闭窗口", 24, MenuKind::Root, MenuIcon::Close});
     if (canRemove) items.push_back({L"移除图标", 21, MenuKind::Root, MenuIcon::Close});
     items.push_back({L"关闭 Dock", 1, MenuKind::Root, MenuIcon::Close});

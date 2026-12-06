@@ -1,3 +1,5 @@
+import {glassComponents} from './glass-settings-protocol.js';
+import {settingsFrame,settingsGroup} from './settings-frame.js';
 import { createBridge } from "./bridge.js";
 import { prepareInitialView } from "./startup.js";
 import {mountSettingsSelect} from './settings-frame.js';
@@ -51,7 +53,7 @@ const diagnostics = {
   },
   buildReport: options => buildDiagnosticReport({
     ...options,
-    version: "1.0.0",
+    version: "1.0.1",
     events: diagnosticsRecorder.list(),
     health: diagnosticsRecorder.health(),
     native: diagnosticsRecorder.native(),
@@ -59,6 +61,7 @@ const diagnostics = {
   }),
   text: diagnosticReportText,
 };
+const globalAlpha = () => Math.max(0,Math.min(100,Number(localStorage.getItem("global-transparency"))||0));
 let state = initialState(),
   musicState = initialMusicState(),
   musicLyricsRequestKey = "",
@@ -367,9 +370,9 @@ function render() {
       content.innerHTML = catalog({...state,musicDesktop:musicDesktopState}, false);
       break;
     case "globalAppearance":
-      content.innerHTML=`<section class="MarketShell"><button type="button" data-action="back">${t('返回组件','Back to widgets')}</button><h1>${t('全局外观','Global appearance')}</h1><p>${t('统一应用到支持玻璃材质的组件，之后仍可单独调整。','Apply to components with glass materials. You can still change each component individually.')}</p>
-        <button type="button" data-global-material="liquid-glass">${t('液态玻璃','Liquid glass')}</button>
-        <button type="button" data-global-material="frosted-glass">${t('磨砂玻璃','Frosted glass')}</button></section>`;
+      content.innerHTML=settingsFrame({title:t('全局外观','Global appearance'),scope:'globalAppearance',tab:'settings',
+        navigationPages:[['settings',t('设置','Settings'),'settings']],
+        body:settingsGroup('<div class="material-previews">'+[['liquid-glass',t('液态玻璃','Liquid glass')],['frosted-glass',t('磨砂玻璃','Frosted glass')]].map(([id,label])=>'<button type="button" data-global-material="'+id+'" aria-pressed="'+(localStorage.getItem('global-material')===id)+'"><span class="material-sample"></span>'+label+'</button>').join('')+'</div>',t('组件玻璃材质','Component glass material'))+settingsGroup('<label class="global-alpha">'+t('玻璃透明度','Glass transparency')+' <output>'+globalAlpha()+'%</output><input type="range" min="0" max="100" value="'+globalAlpha()+'" data-global-transparency></label>')});
       break;
     case "widgets":
       content.innerHTML = catalog({...state,musicDesktop:musicDesktopState}, true);
@@ -456,6 +459,8 @@ content.addEventListener("click", (event) => {
     const material=button.dataset.globalMaterial;
     if(!['liquid-glass','frosted-glass'].includes(material))return;
     const scopes=['clock','calendar','performance','pomodoro','countdown','moments','todayTodo','almanac','weather','organizer','radial','dock','dynamicIsland'];
+    localStorage.setItem("global-material",material);
+    for(const choice of content.querySelectorAll("[data-global-material]"))choice.setAttribute("aria-pressed",String(choice===button));
     const sent=scopes.filter(scope=>bridge.send(scope,'material',material)).length;
     showNotice(t(`已发送 ${sent}/${scopes.length} 项组件材质设置`,`Sent ${sent}/${scopes.length} component material changes`));
   } else if (button.dataset.open) {
@@ -730,4 +735,14 @@ prepareInitialView(content).then(() => {
   showNotice(t("首页资源加载失败，请检查安装包内的界面资源。","Could not load home page resources. Check the UI resources in the installation package."));
 });
 
+content.addEventListener('input',event=>{
+  if(event.target.matches('[data-global-transparency]'))event.target.parentElement.querySelector('output').textContent=event.target.value+'%';
+});
+content.addEventListener('change',event=>{
+  if(!event.target.matches('[data-global-transparency]'))return;
+  const value=event.target.valueAsNumber;
+  if(!Number.isInteger(value)||value<0||value>100)return;
+  localStorage.setItem('global-transparency',String(value));
+  for(const component of glassComponents)bridge.glassSettings('set',{component,key:'transparency',value,final:true});
+});
 import './desktop-tools.js';

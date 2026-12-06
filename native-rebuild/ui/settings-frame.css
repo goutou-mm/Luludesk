@@ -442,3 +442,11 @@ details[open] > summary.settings-group__head::after { transform: rotate(45deg); 
 /* The switch between several widgets of one kind (组件一, 组件二, ...). */
 .settings-instances { margin: 0 0 14px; }
 .settings-instances[hidden] { display: none; }
+
+.material-previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.material-previews button{background:transparent;color:inherit;border:2px solid transparent;border-radius:14px;padding:8px;font:inherit;text-align:start}
+.material-previews button[aria-pressed=true]{border-color:var(--accent,#508ed8)}
+.material-previews button[aria-pressed=true]::after{content:" ✓"}
+.material-sample{display:block;height:68px;border-radius:10px;margin-bottom:8px;background:linear-gradient(135deg,#437eb1,#abc8dc 42%,#fff 45%,#80adc9 50%,#6274aa);box-shadow:inset 0 0 0 2px #ffffff88}
+[data-global-material=frosted-glass] .material-sample{background:radial-gradient(ellipse at 20% 30%,#b2d5e8,transparent 70%),linear-gradient(125deg,#9ca7c4,#c9cfe1)}
+.global-alpha{display:grid;grid-template-columns:1fr auto;gap:12px;padding:12px}.global-alpha input{grid-column:1/-1;width:100%}

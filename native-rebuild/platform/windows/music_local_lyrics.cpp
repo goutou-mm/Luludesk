@@ -25,7 +25,13 @@ bool SameResolvedPath(HANDLE file, const std::filesystem::path& expected) {
     if (!length || length >= resolved.size()) return false;
     resolved.resize(length);
     if (resolved.substr(0, 4) == L"\\\\?\\") resolved.erase(0, 4);
-    return CompareStringOrdinal(resolved.c_str(), -1, expected.c_str(), -1, TRUE) == CSTR_EQUAL;
+    if (CompareStringOrdinal(resolved.c_str(), -1, expected.c_str(), -1, TRUE) == CSTR_EQUAL) return true;
+    // TEMP and imported tracks may use DOS 8.3 aliases. Expand names without
+    // resolving junctions, so the final handle path must still match.
+    std::wstring expanded(32768, L'\0');
+    const auto count = GetLongPathNameW(expected.c_str(), expanded.data(), static_cast<DWORD>(expanded.size()));
+    return count && count < expanded.size() &&
+        CompareStringOrdinal(resolved.c_str(), -1, expanded.c_str(), -1, TRUE) == CSTR_EQUAL;
 }
 
 bool PlainDiskFile(HANDLE file, const std::filesystem::path& expected) {

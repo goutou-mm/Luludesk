@@ -25,8 +25,10 @@ test('wallpaper loading recovery with production CSP and real image decoding',{
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const {chromium}=createRequire(import.meta.url)(process.env.LUME_PLAYWRIGHT_DIR||path.join(homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright'));
-  const browser=await chromium.launch({headless:true,executablePath:process.env.LUME_BROWSER_EXECUTABLE});
+  let browser;
   try{
+    browser=await chromium.launch({headless:true,...(process.env.LUME_BROWSER_EXECUTABLE ?
+      {executablePath:process.env.LUME_BROWSER_EXECUTABLE}:{channel:'msedge'})});
     const page=await browser.newPage({viewport:{width:1000,height:650}});
     const cover=await readFile(path.join(root,'assets/black-texture.webp'));
     const requests=[];let firstFailure=true;
@@ -142,5 +144,5 @@ test('wallpaper loading recovery with production CSP and real image decoding',{
       await app.screenshot({path:path.join(evidence,'app-preview-downloaded.png')});
       await app.close();
     });
-  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
+  }finally{try{await browser?.close();}finally{await new Promise(resolve=>server.close(resolve));}}
 });

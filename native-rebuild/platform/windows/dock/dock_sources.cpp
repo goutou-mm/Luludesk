@@ -218,6 +218,52 @@ std::vector<std::string> DesktopPaths() {
             if (const auto normalized = organizer::NormalizeLocalPath(OrganizerUtf8(path))) paths.push_back(*normalized);
         }
     }
+    for (const auto& folder : {KnownFolder(FOLDERID_Programs), KnownFolder(FOLDERID_CommonPrograms)}) {
+        if (folder.empty()) continue;
+        std::error_code error;
+        for (std::filesystem::recursive_directory_iterator it(folder, std::filesystem::directory_options::skip_permission_denied, error), end;
+             !error && it != end; it.increment(error)) {
+            const auto attrs = GetFileAttributesW(it->path().c_str());
+            if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_REPARSE_POINT)) { it.disable_recursion_pending(); continue; }
+            if (!_wcsicmp(it->path().extension().c_str(), L".lnk")) paths.push_back(OrganizerUtf8(it->path().wstring()));
+        }
+    }
+    // Packaged apps often expose only an AppsFolder PIDL. Persist a shell link
+    // so the existing icon, launch and Dock pin paths work after a restart.
+    using Microsoft::WRL::ComPtr;
+    ComPtr<IShellItem> apps;
+    ComPtr<IEnumShellItems> entries;
+    const auto local=KnownFolder(FOLDERID_LocalAppData);
+    if (!local.empty() && SUCCEEDED(SHGetKnownFolderItem(FOLDERID_AppsFolder,KF_FLAG_DEFAULT,nullptr,IID_PPV_ARGS(&apps))) &&
+        SUCCEEDED(apps->BindToHandler(nullptr,BHID_EnumItems,IID_PPV_ARGS(&entries)))) {
+        ComPtr<IShellItem> item;
+        while(entries->Next(1,item.ReleaseAndGetAddressOf(),nullptr)==S_OK) {
+            PWSTR parsing=nullptr;
+            if(FAILED(item->GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING,&parsing)))continue;
+            const std::wstring identity(parsing);CoTaskMemFree(parsing);
+            if(identity.find(L'!')==std::wstring::npos)continue;
+            PWSTR display=nullptr;
+            if(FAILED(item->GetDisplayName(SIGDN_NORMALDISPLAY,&display)))continue;
+            std::wstring name(display);CoTaskMemFree(display);
+            for(auto& ch:name)if(ch<32||wcschr(L"<>:\"/\\|?*",ch))ch=L'_';
+            if(name.empty())continue;
+            uint64_t hash=14695981039346656037ull;
+            for(auto ch:identity){hash^=ch;hash*=1099511628211ull;}
+            const auto dir=std::filesystem::path(local)/L"Luludesk"/L"LaunchpadLinks"/std::to_wstring(hash);
+            const auto link=dir/(name.substr(0,100)+L".lnk");
+            std::error_code error;
+            if(!std::filesystem::is_regular_file(link,error)) {
+                std::filesystem::create_directories(dir,error);if(error)continue;
+                ComPtr<IShellLinkW> shortcut;ComPtr<IPersistFile> file;
+                if(FAILED(CoCreateInstance(CLSID_ShellLink,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&shortcut)))||FAILED(shortcut.As(&file)))continue;
+                PIDLIST_ABSOLUTE pidl=nullptr;
+                if(FAILED(SHGetIDListFromObject(item.Get(),&pidl)))continue;
+                const auto set=shortcut->SetIDList(pidl);CoTaskMemFree(pidl);
+                if(FAILED(set)||FAILED(file->Save(link.c_str(),TRUE)))continue;
+            }
+            paths.push_back(OrganizerUtf8(link.wstring()));
+        }
+    }
     return paths;
 }
 

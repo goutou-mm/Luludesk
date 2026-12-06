@@ -242,9 +242,9 @@ test('radial screenshot is available only in slot 6, with top empty and translat
         assert.equal(slot.includes('data-radial-available="true"'),active,`slot ${index} availability`);
         assert.equal(slot.includes('class="radial-slot active"'),active,`slot ${index} emphasis`);
         assert.equal(slot.includes('aria-disabled="true"'),!active,`slot ${index} disabled`);
-        assert.equal(slot.includes('data-radial-placeholder'),!active&&!translate,`slot ${index} placeholder`);
-        assert.ok(slot.includes(`class="radial-slot-label">${active?screenshot:translate?translation:empty}</span>`));
-        assert.ok(slot.includes(`class="radial-slot-status">${active?available:translate?unavailable:'--'}</span>`));
+        assert.equal(slot.includes('data-radial-placeholder'),!active,`slot ${index} placeholder`);
+        assert.ok(slot.includes(`class="radial-slot-label">${active?screenshot:empty}</span>`));
+        assert.ok(slot.includes(`class="radial-slot-status">${active?available:'--'}</span>`));
       }
     }
   } finally {setLanguage('zh-CN');}
@@ -259,8 +259,8 @@ test('radial page reuses settings controls, shows ten fixed slots, localized con
   assert.equal((html.match(/data-radial-slot="\d"/g)||[]).length,10);
   assert.match(html,/data-radial-slot="6"[^>]*data-radial-available="true"/);
   assert.match(html,/data-radial-slot="1"[^>]*aria-disabled="true"/);
-  assert.match(html,/截图/);assert.match(html,/翻译/);
-  assert.equal((html.match(/data-radial-placeholder/g)||[]).length,8);
+  assert.match(html,/截图/);assert.doesNotMatch(html,/翻译/);
+  assert.equal((html.match(/data-radial-placeholder/g)||[]).length,9);
   assert.match(html,/data-select="radial-material"/);
   assert.match(html,/data-select-value="liquid-glass"/);assert.match(html,/data-select-value="frosted-glass"/);
   assert.match(html,/data-radial-shortcut[^>]*title=/);assert.match(html,/Tab/);
@@ -287,7 +287,7 @@ test('radial page reuses settings controls, shows ten fixed slots, localized con
   assert.match(radialNotice(state),/恢复失败/);assert.equal(radialNotice(state,{hasInlineStatus:true}),null);
   try {
     setLanguage('en');const english=radialPage(state);
-    for(const text of ['Radial menu','Screenshot','Translation','Material','Shortcut','Restore defaults'])
+    for(const text of ['Radial menu','Screenshot','Material','Shortcut','Restore defaults'])
       assert.ok(english.includes(text),text);
     assert.doesNotMatch(english,/轮盘|截图|翻译|材质|快捷键|恢复默认/);
   } finally {setLanguage('zh-CN');}

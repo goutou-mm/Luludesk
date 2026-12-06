@@ -5,6 +5,9 @@
 #include <cmath>
 #include <cwchar>
 #include <array>
+#include <future>
+#include <setupapi.h>
+#pragma comment(lib,"setupapi.lib")
 #include <filesystem>
 #include <memory>
 #include <wincodec.h>
@@ -61,6 +64,33 @@ std::wstring Rate(double number) {
 void CompactData::Refresh() {
     GetLocalTime(&time);const auto now=GetTickCount64();
     if(refreshed&&now-refreshed<1000)return;refreshed=now;
+    static std::future<std::wstring> pending;
+    static ULONGLONG lastScan=0;
+    static std::wstring latest;
+    if(pending.valid() && pending.wait_for(std::chrono::seconds(0))==std::future_status::ready) latest=pending.get();
+    peripheralBattery=latest;
+    if(!pending.valid() && (!lastScan || now-lastScan>=30000)){
+        lastScan=now;
+        pending=std::async(std::launch::async,[]{
+            std::wstring result;
+            const DEVPROPKEY level={{0x104ea319,0x6ee2,0x4701,{0xbd,0x47,0x8d,0xdb,0xf4,0x25,0xbb,0xe5}},2};
+            auto devices=SetupDiGetClassDevsW(nullptr,nullptr,nullptr,DIGCF_ALLCLASSES|DIGCF_PRESENT);
+            if(devices==INVALID_HANDLE_VALUE)return result;
+            SP_DEVINFO_DATA info{sizeof(info)};
+            for(DWORD i=0;SetupDiEnumDeviceInfo(devices,i,&info);++i){
+                BYTE percent=0;DEVPROPTYPE type{};
+                if(!SetupDiGetDevicePropertyW(devices,&info,&level,&type,&percent,sizeof(percent),nullptr,0) ||
+                   type!=DEVPROP_TYPE_BYTE || percent>100)continue;
+                wchar_t name[256]{};
+                if(!SetupDiGetDeviceRegistryPropertyW(devices,&info,SPDRP_FRIENDLYNAME,nullptr,reinterpret_cast<BYTE*>(name),sizeof(name),nullptr) &&
+                   !SetupDiGetDeviceRegistryPropertyW(devices,&info,SPDRP_DEVICEDESC,nullptr,reinterpret_cast<BYTE*>(name),sizeof(name),nullptr))continue;
+                if(!result.empty())result+=L" · ";
+                result+=name;result+=L" "+std::to_wstring(percent)+L"%";
+            }
+            SetupDiDestroyDeviceInfoList(devices);
+            return result;
+        });
+    }
     SYSTEM_POWER_STATUS power{};battery.reset();hasBattery=false;plugged=false;charging=false;
     if(GetSystemPowerStatus(&power)) {
         hasBattery=power.BatteryFlag!=255&&!(power.BatteryFlag&128);plugged=power.ACLineStatus==1;

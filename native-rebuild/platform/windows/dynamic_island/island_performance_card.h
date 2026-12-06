@@ -17,9 +17,9 @@ inline void DrawIslandPerformanceCard(WidgetCanvas& canvas,WidgetRect card,
         reading(snapshot?snapshot->gpu:std::nullopt),reading(snapshot?snapshot->memory:std::nullopt)};
     const wchar_t* labels[]{L"CPU",L"GPU",L"MEM"};
     const std::uint32_t colors[]{0x36b9ef,0xd46df5,0xffb66e};
-    const float scale=std::min({1.f,card.width/276.f,card.height/144.f});
+    const float scale=std::min({1.f,card.width/276.f,card.height/170.f});
     const float groupWidth=276*scale,left=card.x+(card.width-groupWidth)/2;
-    const float groupHeight=(power.hasBattery?144.f:92.f)*scale;
+    const float groupHeight=(power.hasBattery?170.f:118.f)*scale;
     const float top=card.y+(card.height-groupHeight)/2;
     canvas.PushClip(card);
     for(unsigned index=0;index<3;++index){
@@ -65,6 +65,8 @@ inline void DrawIslandPerformanceCard(WidgetCanvas& canvas,WidgetRect card,
         canvas.Rounded({barX,barY,barWidth,6*scale},3*scale,0xffffff,.13f*alpha);
         if(battery&&*battery>0)canvas.Rounded({barX,barY,barWidth*static_cast<float>(*battery/100.),6*scale},3*scale,batteryColor,alpha);
     }
+    const auto devices=power.peripheralBattery.empty()?(english?L"No peripheral battery reported":L"暂无外设电量数据"):power.peripheralBattery;
+    canvas.Text(devices,{left,top+groupHeight-23*scale,groupWidth,22*scale},11*scale,0xffffff,alpha,WidgetTextWeight::Medium,WidgetTextAlign::Center);
     canvas.PopClip();
 }
 }

@@ -55,6 +55,11 @@ inline bool OpenShellTarget(const wchar_t* path,
         const UINT systemLength=GetSystemDirectoryW(system,MAX_PATH);
         if(systemLength && systemLength<MAX_PATH){
             viewer=std::wstring(system)+L"\\mspaint.exe";
+            if(GetFileAttributesW(viewer.c_str())==INVALID_FILE_ATTRIBUTES){
+                wchar_t local[MAX_PATH]{};
+                const auto size=GetEnvironmentVariableW(L"LOCALAPPDATA",local,MAX_PATH);
+                if(size && size<MAX_PATH)viewer=std::wstring(local)+L"\\Microsoft\\WindowsApps\\mspaint.exe";
+            }
             arguments=L"\""+target+L"\"";
             request.lpFile=viewer.c_str();
             request.lpParameters=arguments.c_str();

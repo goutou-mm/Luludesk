@@ -173,12 +173,6 @@ struct WeatherSession::Impl {
     }
     void Refresh(){
         if(stopped||applying||(!window.Handle()&&!sharedConsumer))return;
-        // The old city selector is no longer exposed. An explicit refresh is
-        // also the escape from a saved fixed city, without resetting appearance.
-        if(prefs.city!="auto"){
-            auto next=prefs;next.city="auto";
-            if(!Apply(std::move(next))){if(notify)notify(State(),true);return;}
-        }
         // Also permits recovery if backend construction failed asynchronously.
         if(!worker.Running()&&!worker.Start(runtimeCity))return;
         worker.Refresh();reading=worker.Latest();tooltip.Update(reading);window.Paint();

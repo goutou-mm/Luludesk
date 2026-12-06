@@ -517,7 +517,7 @@ struct DockSession::Impl {
             for (std::size_t i = 0; i < std::min<std::size_t>(4, members.size()); ++i)
                 paths.push_back(OrganizerWide(members[i].path));
         }
-        for (const auto& entry : dock::LaunchpadItems(InstalledPaths(), prefs.added, prefs.order, pathKey, searchKey,
+        if (launchpad.Visible()) for (const auto& entry : dock::LaunchpadItems(InstalledPaths(), prefs.added, prefs.order, pathKey, searchKey,
                                                       {}, prefs.removed))
                 paths.push_back(OrganizerWide(entry.path));
         unsigned dpi = 96;
@@ -863,7 +863,7 @@ struct DockSession::Impl {
         if (!prefs.launchpadEnabled || !ActiveDock().Visible()) return false;
         collectionPopup.Hide();
         if (launchpad.Visible()) { launchpad.Hide(); return true; }
-        if (launchpad.Show(ActiveDock().ScreenBounds(), prefs.frosted, prefs.edge)) return true;
+        if (launchpad.Show(ActiveDock().ScreenBounds(), prefs.frosted, prefs.edge)) { UpdateIcons(); return true; }
         error = "launchpad"; Changed(false);
         return false;
     }

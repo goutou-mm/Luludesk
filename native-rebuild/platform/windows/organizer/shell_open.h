@@ -45,20 +45,22 @@ inline bool OpenShellTarget(const wchar_t* path,
     request.lpVerb = L"open";
     request.lpFile = target.c_str();
     request.nShow = SW_SHOWNORMAL;
-    // Open local raster images in Photos through its image-viewing protocol.
-    // Keep the original file and its provenance metadata intact.
-    std::wstring photoUri;
-    const auto extension = std::filesystem::path(target).extension().wstring();
-    const bool raster = !_wcsicmp(extension.c_str(), L".png") || !_wcsicmp(extension.c_str(), L".jpg") ||
-                        !_wcsicmp(extension.c_str(), L".jpeg") || !_wcsicmp(extension.c_str(), L".bmp");
-    if (raster && target.size()>3 && target[1]==L':' && target[2]==L'\\' && target.find(L':',2)==target.npos) {
-        std::wstring escaped(target.size()*12+16,L'\0');
-        DWORD count=static_cast<DWORD>(escaped.size());
-        if(SUCCEEDED(UrlEscapeW(target.c_str(),escaped.data(),&count,URL_ESCAPE_SEGMENT_ONLY|URL_ESCAPE_PERCENT|URL_ESCAPE_AS_UTF8))){
-            photoUri=L"ms-photos:viewer?fileName="+escaped.substr(0,count);
-            request.lpFile=photoUri.c_str();
+    // Pass raster files as documents to a known image application.
+    std::wstring viewer, arguments;
+    const auto ext = std::filesystem::path(target).extension().wstring();
+    if ((!_wcsicmp(ext.c_str(), L".png") || !_wcsicmp(ext.c_str(), L".jpg") ||
+         !_wcsicmp(ext.c_str(), L".jpeg") || !_wcsicmp(ext.c_str(), L".bmp")) &&
+        target.size()>3 && target[1]==L':' && target[2]==L'\\' && target.find_first_of(L"\":",2)==target.npos) {
+        wchar_t system[MAX_PATH]{};
+        const UINT systemLength=GetSystemDirectoryW(system,MAX_PATH);
+        if(systemLength && systemLength<MAX_PATH){
+            viewer=std::wstring(system)+L"\\mspaint.exe";
+            arguments=L"\""+target+L"\"";
+            request.lpFile=viewer.c_str();
+            request.lpParameters=arguments.c_str();
             if(execute(&request)){if(request.hProcess)CloseHandle(request.hProcess);return true;}
             request.lpFile=target.c_str();
+            request.lpParameters=nullptr;
         }
     }
     const bool opened = execute(&request) != FALSE;

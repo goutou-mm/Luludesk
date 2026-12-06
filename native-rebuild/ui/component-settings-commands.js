@@ -9,7 +9,7 @@ const selects={
   'countdown-preset':['countdown','preset'],'countdown-mode':['countdown','mode'],
   'moments-material':['moments','material'],'moments-style':['moments','style'],'spectrum-style':['spectrum','style'],
   'todayTodo-material':['todayTodo','material'],'almanac-material':['almanac','material'],
-  'weather-material':['weather','material'],'weather-style':['weather','style'],
+  'weather-city':['weather','city'],'weather-material':['weather','material'],'weather-style':['weather','style'],
   'organizer-material':['organizer','material'],'minimize-engine':['minimize','engine'],
   'taskbar-hide-behavior':['taskbar','hideBehavior'],'radial-material':['radial','material'],
   'dock-material':['dock','material'],'dynamicIsland-size':['dynamicIsland','size'],

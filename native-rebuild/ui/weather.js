@@ -35,6 +35,7 @@ export function weatherPage(state,tab='settings') {
   const description=t('在桌面显示当前天气。','Display current weather on your desktop.');
   const disabled=state.weatherStatus==='saving',p=state.weather;
   const body=tab==='settings'?
+    `<div class="setting-row"><label for="weather-city">${t("天气位置","Weather location")}</label>${settingsSelect("weather-city",t("天气位置","Weather location"),p.city,weatherCities,disabled)}</div>`+
     `<div class="setting-row"><label for="weather-style">${t('样式','Style')}</label>${settingsSelect('weather-style',t('样式','Style'),p.style||'1',weatherStyles(),disabled)}</div>`+
     `<div class="setting-row"><label for="weather-material">${t('材质设置','Material')}</label>${settingsSelect('weather-material',t('材质设置','Material'),p.material,materials(),disabled)}</div>`+
     glassSettingsSection('weather')+
@@ -49,6 +50,7 @@ export function syncWeatherControls(root,state) {
     button.classList.toggle('checked',state.weather.enabled);
     button.setAttribute('aria-checked',String(state.weather.enabled));button.disabled=disabled;
   });
+  syncSettingsSelect(root,'weather-city',state.weather.city,weatherCities,disabled);
   syncSettingsSelect(root,'weather-style',state.weather.style||'1',weatherStyles(),disabled);
   syncSettingsSelect(root,'weather-material',state.weather.material,materials(),disabled);
   const reset=root.querySelector('[data-action="weather-reset"]');if(reset)reset.disabled=disabled;

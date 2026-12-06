@@ -65,8 +65,6 @@ inline void DrawIslandPerformanceCard(WidgetCanvas& canvas,WidgetRect card,
         canvas.Rounded({barX,barY,barWidth,6*scale},3*scale,0xffffff,.13f*alpha);
         if(battery&&*battery>0)canvas.Rounded({barX,barY,barWidth*static_cast<float>(*battery/100.),6*scale},3*scale,batteryColor,alpha);
     }
-    const auto devices=power.peripheralBattery.empty()?(english?L"No peripheral battery reported":L"暂无外设电量数据"):power.peripheralBattery;
-    canvas.Text(devices,{left,top+groupHeight-23*scale,groupWidth,22*scale},11*scale,0xffffff,alpha,WidgetTextWeight::Medium,WidgetTextAlign::Center);
     canvas.PopClip();
 }
 }

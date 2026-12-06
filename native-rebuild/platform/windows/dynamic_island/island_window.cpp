@@ -1050,9 +1050,9 @@ struct IslandWindow::Impl {
             c.ImageResource(page==IslandPage::Files?6212:6213,{next,6,16,16});
             if(page==IslandPage::Files)active=next+8;
         }
-        const auto label = (view.english ? std::wstring(L"Devices: ") : std::wstring(L"外设电量：")) +
-            (compactData.peripheralBattery.empty() ? (view.english ? L"No reading" : L"暂无读数") : compactData.peripheralBattery);
-        c.Text(label,{next+30,4,std::max(0.f,w-next-46),20},11,0xffffff,alpha,WidgetTextWeight::Medium,WidgetTextAlign::Right);
+        if(tools->stashEnabled) next+=28;
+        c.Text(view.english?L"Battery":L"外设电量",{next,4,66,20},11,0xffffff,alpha,WidgetTextWeight::Medium,WidgetTextAlign::Center);
+        if(page==IslandPage::Battery)active=next+33;
         c.Rounded({active-3,26,6,1},.5f,0xffffff,.65f*alpha);
     }
     std::size_t FileColumns(float w) const {return static_cast<std::size_t>(std::max(1.f,std::floor((w-36)/68))); }
@@ -2271,6 +2271,7 @@ struct IslandWindow::Impl {
         pages.push_back(IslandPage::Music);
         if(tools->clipboardEnabled)pages.push_back(IslandPage::Clipboard);
         if(tools->stashEnabled)pages.push_back(IslandPage::Files);
+        pages.push_back(IslandPage::Battery);
         if (!reminders.empty()) pages.push_back(IslandPage::Reminder);
         return pages;
     }
@@ -2474,6 +2475,17 @@ struct IslandWindow::Impl {
         case IslandPage::Music: if(Workspace())WorkspaceView(w,h,content);
             else {canvas->Offset(slide,WorkspaceTop-18);Expanded(w,content);canvas->Offset(slide,0);}
             break;
+        case IslandPage::Battery: {
+            float y=38;
+            if(compactData.peripheralBattery.empty())canvas->Text(view.english?L"No battery data":L"暂无外设电量数据",{18,y,w-36,22},13,0xffffff,content);
+            for(const auto& device:compactData.deviceLevels){
+                canvas->Text(device.first+L"  "+std::to_wstring(device.second)+L"%",{18,y,w-36,19},12,0xffffff,content);
+                canvas->Rounded({18,y+21,w-36,5},2,0xffffff,.2f*content);
+                if(device.second)canvas->Rounded({18,y+21,(w-36)*device.second/100.f,5},2,0x75e5a5,content);
+                y+=35;
+            }
+            break;
+        }
         case IslandPage::Reminder: ReminderPage(w, h, content); break;
         case IslandPage::Clipboard: case IslandPage::Files: ToolsView(w,h,content); break;
         }
@@ -2723,7 +2735,8 @@ struct IslandWindow::Impl {
             if(x>=12&&x<40)return 150;
             float next=40;
             if(tools->clipboardEnabled){if(x>=next&&x<next+28)return 151;next+=28;}
-            if(tools->stashEnabled&&x>=next&&x<next+28)return 152;
+            if(tools->stashEnabled){if(x>=next&&x<next+28)return 152;next+=28;}
+            if(x>=next&&x<next+72)return 153;
         }
         if (page == IslandPage::Reminder) {
             if (y >= 54 && y < 78 && x >= width.x - 76) return 540;
@@ -2964,6 +2977,7 @@ struct IslandWindow::Impl {
         }
         if(hit==150){SetPage(IslandPage::Music);return;}
         if(hit==151){SetPage(IslandPage::Clipboard);return;}
+        if(hit==153){SetPage(IslandPage::Battery);return;}
         if(hit==152){SetPage(IslandPage::Files);return;}
         if(hit==202){tools->history.clear();clipboardOffset=0;copiedHit=-1;NotifyTools();Place();return;}
         if(hit==203){tools->files.clear();fileOffset=0;compactData.files=0;stagedCount=0;SyncFileIcons();NotifyTools();Place();return;}

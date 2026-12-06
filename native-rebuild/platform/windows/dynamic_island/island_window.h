@@ -53,7 +53,7 @@ enum class IslandClockStyle { Simple, Progress, Digital, Date, Flip, Pixel };
 enum class IslandCalendarStyle { Default, ChineseAlmanac };
 enum class IslandCountdownStyle { Standard, Violet };
 // Playback includes an idle empty state; active reminders have their own view.
-enum class IslandPage { Music, Reminder, Clipboard, Files };
+enum class IslandPage { Music, Reminder, Clipboard, Files, Battery };
 struct IslandTodo {
     std::string id;
     std::wstring title, time;

@@ -12,6 +12,7 @@ struct CompactData {
     SYSTEMTIME time{};
     std::optional<double> battery,disk;
     bool plugged=false,hasBattery=false,charging=false;
+    std::vector<std::pair<std::wstring,unsigned>> deviceLevels;
     std::wstring peripheralBattery;
     unsigned files=0;
     ULONGLONG refreshed=0,diskAt=0;

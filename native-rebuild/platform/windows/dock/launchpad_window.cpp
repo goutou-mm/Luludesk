@@ -283,6 +283,7 @@ struct LaunchpadWindow::Impl {
     std::string collectionId, dropCollectionId, renameId;
     std::wstring collectionTitle;
     OrganizerDropTarget dropTarget;
+    ULONGLONG lastDragPanelPaint=0;
     bool caretVisible = true, itemsMoving = false, dirty = false;
     UINT caretInterval = 0;
     COLORREF matte = 0;
@@ -2280,11 +2281,15 @@ struct LaunchpadWindow::Impl {
             // showed as a stop in the middle of the glide.
             const bool opening = self->presenceMoving && !self->closing;
             if (self->itemsMoving || self->collectionMoving || (self->dirty && !opening)) {
-                if (self->Paint()) self->dirty = false;
+                const auto now=GetTickCount64();
+                if(self->dragged<0 || now-self->lastDragPanelPaint>=16){
+                    if (self->Paint()) self->dirty=false;
+                    self->lastDragPanelPaint=now;
+                }else self->dirty=true;
             }
             else if (self->dragged < 0) self->Compose();
             if (self->closing && !moving && self->presence.value < .02f) { self->Finish(); return 0; }
-            if (!moving && !self->closing) {
+            if (!moving && !self->closing && !self->dirty) {
                 self->ReportOpen();
                 // One more frame: the glass drops the content it drew while staged.
                 if (self->stageHandoff) return 0;

@@ -40,7 +40,7 @@ Windows 10 可运行兼容功能。依赖 Windows 11 的桌面材质和任务栏
 
 ---
 
-## 1.0.1 公开测试版
+## 1.0.2 公开测试版
 
 Luludesk 是一个由 AI 开发和维护的“缝合项目”。项目基于 Lume 1.1.5，并整合第三方组件；原作者、许可证和修改记录见 ATTRIBUTION.md 与 THIRD-PARTY.md。
 

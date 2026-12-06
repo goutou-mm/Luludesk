@@ -8,7 +8,7 @@ async function checkRelease() {
     const release=await response.json();
     const match=/^v?(\d+)\.(\d+)\.(\d+)$/.exec(release.tag_name);
     if(!match)return;
-    const current=[1,0,1], next=match.slice(1).map(Number);
+    const current=[1,0,2], next=match.slice(1).map(Number);
     const part=next.findIndex((n,i)=>n!==current[i]);
     localStorage.setItem(key,Date.now());
     if(part<0 || next[part]<current[part])return;

@@ -5,7 +5,7 @@
 #error OutputDir must be supplied by package-original-pages.ps1
 #endif
 #ifndef OutputBaseFilename
-#define OutputBaseFilename "LuludeskSetup-1.0.1"
+#define OutputBaseFilename "LuludeskSetup-1.0.2"
 #endif
 #ifndef IconFile
 #error IconFile must be supplied by package-original-pages.ps1
@@ -38,7 +38,7 @@ SignToolRetryCount=1
 #endif
 AppId={{BFD915C7-F3F6-48C0-945A-AE1927687A30}
 AppName=Luludesk
-AppVersion=1.0.1
+AppVersion=1.0.2
 AppPublisher=Luludesk
 AppPublisherURL=https://github.com/goutou-mm/Luludesk
 AppSupportURL=https://github.com/goutou-mm/Luludesk
@@ -76,11 +76,11 @@ CloseApplications=no
 RestartApplications=no
 LanguageDetectionMethod=uilanguage
 ShowLanguageDialog=yes
-VersionInfoVersion=1.0.1
+VersionInfoVersion=1.0.2
 VersionInfoCompany=Luludesk
 VersionInfoDescription=Luludesk Setup
 VersionInfoProductName=Luludesk
-VersionInfoProductVersion=1.0.1
+VersionInfoProductVersion=1.0.2
 
 [Languages]
 Name: "chinesesimp"; MessagesFile: "{#SourcePath}\installer-languages\ChineseSimplified.isl"

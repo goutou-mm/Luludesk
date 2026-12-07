@@ -261,9 +261,10 @@ float3 shadedBackground(float2 q, float2 screenPoint, float2 offsetUp, float blu
 // is plain black at that alpha.
 float4 shadowPixel(float3 background, float known, float shadow) {
   float least = min(background.r, min(background.g, background.b));
-  float alpha = saturate(shadow / max(max(least, shadow), 0.00001));
+  // Dark desktop pixels must not become opaque replicas outside the glass.
+  float alpha = saturate(shadow / max(least, 0.19));
   float4 subtracted = float4(max(background * alpha - shadow, 0.0), alpha);
-  return lerp(float4(0.0, 0.0, 0.0, shadow), subtracted, known);
+  return lerp(float4(0.0, 0.0, 0.0, shadow), subtracted, known * smoothstep(0.0, 0.19, least));
 }
 float uncompand(float a) { return a > 0.04045 ? pow(max((a + 0.055) / 1.055, 0.0), 2.4) : a / 12.92; }
 float compand(float a) { return a <= 0.0031308 ? 12.92 * a : 1.055 * pow(max(a, 0.0), 0.41666666666) - 0.055; }

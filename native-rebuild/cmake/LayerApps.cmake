@@ -5,6 +5,14 @@
 add_executable(LuludeskLauncher WIN32 apps/launcher/main.cpp platform/windows/lume_app.rc)
 
 add_executable(LuludeskShell WIN32 apps/shell/main.cpp platform/windows/lume_app.rc)
+set(updater_source "${CMAKE_CURRENT_SOURCE_DIR}/apps/updater/Updater.cs")
+add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/LuludeskUpdater.exe"
+  COMMAND "$ENV{SystemRoot}/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    /nologo /target:winexe /optimize+ /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll
+    "/out:${CMAKE_BINARY_DIR}/LuludeskUpdater.exe" "${updater_source}"
+  DEPENDS "${updater_source}" VERBATIM)
+add_custom_target(lume-release-updater DEPENDS "${CMAKE_BINARY_DIR}/LuludeskUpdater.exe")
+add_dependencies(LuludeskShell lume-release-updater)
 
 # Metadata alone does not register identity. A trusted signed identity package
 # can be supplied to the installer for normal per-user registration.

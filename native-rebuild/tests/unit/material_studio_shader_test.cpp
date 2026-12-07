@@ -235,6 +235,8 @@ void FlatBackground(Renderer& renderer){
 
 // The shadow is subtracted from every channel of a coloured background.
 void SubtractiveShadow(Renderer& renderer){
+    const auto dark=renderer.Render(Solid(0),Parameters(1.0f));
+    Expect(At(dark,kMiddleX,kBottom+9).alpha<128,"shadow stays translucent on a black desktop");
     const Pixel orange{50,100,200,255};
     const auto image=renderer.Render(Image(kSize*kSize,orange),Parameters(1.0f));
     const auto peak=At(image,kMiddleX,kBottom+9);

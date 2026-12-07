@@ -185,7 +185,8 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     </div>
     <div class="application-settings__panel application-settings__about" data-settings-panel="about" hidden>
     <div class="application-settings__brand"><div class="application-settings__logo">${LUME_LOGO}</div><div class="application-settings__brand-name">Luludesk</div>
-    <div class="application-settings__version"><span data-settings-text="version"></span> 1.0.2</div>
+    <div class="application-settings__version"><span data-settings-text="version"></span> 1.0.3</div>
+    <div><button type="button" data-release-check data-settings-text="checkUpdate"></button> <span role="status" data-release-status></span> <button type="button" data-support-action="open-release" data-release-download hidden>立即升级</button></div>
     </div>
     <div class="application-settings__copyright">Copyright 2026 Luludesk · <button type="button" class="application-settings__legal" data-settings-legal data-settings-text="agreement"></button></div><div class="application-settings__legal-text" data-settings-legal-text hidden></div></div></div>
     <p class="application-settings__message" data-settings-message role="status" aria-live="polite"></p></section>`;
@@ -403,7 +404,11 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
       event.preventDefault();
       if((button.dataset.supportAction==='create'||button.dataset.supportAction==='copy')&&supportBusy)return;
       let sent=false;
-      try {sent=bridge?.diagnosticReport?.(button.dataset.supportAction,'')===true;} catch { /* 宿主不可用时提示即可。 */ }
+      try {sent=bridge?.diagnosticReport?.(button.dataset.supportAction,button.dataset.releaseDownload||'')===true;} catch { /* 宿主不可用时提示即可。 */ }
+      if(button.hasAttribute('data-release-download')){
+        if(!sent)$('[data-release-status]').textContent=text[effective('language')].supportUnavailable;
+        return;
+      }
       const t=text[effective('language')];
       if(!sent) supportStatus=t.supportUnavailable;
       else if(button.dataset.supportAction==='create') {supportBusy=true;supportStatus=t.supportWorking;}

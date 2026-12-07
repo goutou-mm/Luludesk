@@ -25,6 +25,7 @@ labels['zh-TW']=Object.fromEntries(Object.entries(labels['zh-CN']).map(([key,val
 export function mountTitlebar(host, bridge, unavailable=()=>{}, callbacks={}) {
   const doc=host.ownerDocument,win=doc.defaultView;
   host.innerHTML = `<div data-lume-shared-titlebar data-visible="true"><div class="lume-titlebar__drag"></div><div class="lume-titlebar__controls">
+    <button type="button" class="lume-titlebar__button lume-titlebar__launcher" data-release-arrow hidden aria-label="更新 Luludesk" title="更新 Luludesk">↑</button>
     <button type="button" class="lume-titlebar__button lume-titlebar__launcher" data-titlebar-settings>${icon(GEAR_ICON_PATH)}</button>
     <button type="button" class="lume-titlebar__button lume-titlebar__launcher" data-titlebar-music>${icon(MUSIC_ICON_PATH)}</button>${[
     ["minimize", "最小化", "\uE921"],
@@ -70,7 +71,8 @@ export function mountTitlebar(host, bridge, unavailable=()=>{}, callbacks={}) {
   listen(root,"click", (event) => {
     const button = event.target.closest("button");
     if (!button || !root.contains(button) || button.closest('[hidden]') || button.disabled || button.getAttribute('aria-disabled')==='true') return;
-if(button.hasAttribute('data-titlebar-settings')) {
+    if(button.hasAttribute('data-release-arrow')) { callbacks.onSettings?.('about'); }
+    else if(button.hasAttribute('data-titlebar-settings')) {
       if(callbacks.onSettings)callbacks.onSettings('general');else unavailable(labels[language].settings);
     } else if(button.hasAttribute('data-titlebar-music')) {  if(callbacks.onMusic) callbacks.onMusic(); else unavailable(labels[language].music); }
     else if(button.dataset.window) {bridge?.send?.("window", button.dataset.window);}

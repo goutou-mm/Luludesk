@@ -496,6 +496,14 @@ struct DesktopApplication::State {
             if(exiting)return;
             if(const auto report=ParseDiagnosticReportCommand(message)) {
                 if(report->action=="open-logs")OpenLogFolder();
+                else if(report->action=="open-release"){
+                    wchar_t executable[32768]{};
+                    if(GetModuleFileNameW(nullptr,executable,32768)){
+                        const auto helper=std::filesystem::path(executable).parent_path()/L"LuludeskUpdater.exe";
+                        if(reinterpret_cast<INT_PTR>(ShellExecuteW(window.Handle(),L"open",helper.c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32)
+                            MessageBoxW(window.Handle(),L"无法启动升级程序，请检查安装文件。",L"Luludesk",MB_ICONERROR);
+                    }
+                }
                 else if(report->action=="open-help")
                     ShellExecuteW(window.Handle(),L"open",L"https://github.com/goutou-mm/Luludesk/issues",nullptr,nullptr,SW_SHOWNORMAL);
                 else if(report->action=="copy")StartDiagnosticJob(DiagnosticJob::Copy,report->note);

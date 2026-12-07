@@ -1,24 +1,44 @@
-async function checkRelease() {
-  try {
-    const key='luludesk-release-last-check';
-    if(Date.now()-Number(localStorage.getItem(key))<86400000)return;
-    const response=await fetch('https://api.github.com/repos/goutou-mm/Luludesk/releases/latest',{credentials:'omit'});
-    if(response.status===404){localStorage.setItem(key,Date.now());return;}
-    if(!response.ok)return;
-    const release=await response.json();
-    const match=/^v?(\d+)\.(\d+)\.(\d+)$/.exec(release.tag_name);
-    if(!match)return;
-    const current=[1,0,2], next=match.slice(1).map(Number);
-    const part=next.findIndex((n,i)=>n!==current[i]);
-    localStorage.setItem(key,Date.now());
-    if(part<0 || next[part]<current[part])return;
-    const notice=document.createElement('aside');
-    notice.setAttribute('role','status');
-    notice.style.cssText='position:fixed;right:16px;bottom:16px;z-index:9999;background:Canvas;color:CanvasText;padding:12px';
-    notice.textContent='Luludesk '+release.tag_name+' 已发布。请前往 GitHub 仓库的 Releases 页面下载。 ';
-    const close=document.createElement('button');close.textContent='关闭';close.onclick=()=>notice.remove();
-    notice.append(close);document.body.append(notice);
-  } catch {}
+const current=[1,0,3], day=86400000, key='luludesk-github-release-v2';
+let latest='',message='',checking=false;
+function newer(tag){
+  const match=/^v?(\d+)\.(\d+)\.(\d+)$/.exec(tag);
+  if(!match)return false;
+  const next=match.slice(1).map(Number);
+  const i=next.findIndex((v,i)=>v!==current[i]);
+  return i>=0 && next[i]>current[i];
 }
-checkRelease();
-setInterval(checkRelease,86400000);
+function render(){
+  const available=newer(latest);
+  for(const el of document.querySelectorAll('[data-release-arrow],[data-release-download]'))el.hidden=!available;
+  const download=document.querySelector('[data-release-download]');
+  if(download)download.dataset.releaseDownload=available?latest:'';
+  const status=document.querySelector('[data-release-status]');
+  if(status)status.textContent=message || (available?'发现新版本 '+latest:'');
+  const button=document.querySelector('[data-release-check]');
+  if(button)button.disabled=checking;
+}
+async function check(manual=false){
+  if(checking)return;
+  try{
+    const cached=JSON.parse(localStorage.getItem(key)||'null');
+    if(cached && !manual && Date.now()-cached.time<day){latest=cached.tag;render();return;}
+  }catch{}
+  checking=true;message='正在检查更新…';render();
+  try{
+    const response=await fetch('https://api.github.com/repos/goutou-mm/Luludesk/releases/latest',{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)});
+    if(!response.ok)throw Error();
+    const release=await response.json();
+    if(!/^v?\d+\.\d+\.\d+$/.test(release.tag_name))throw Error();
+    latest=release.tag_name;
+    message=newer(latest)?'发现新版本 '+latest:'已是最新版本';
+    try{localStorage.setItem(key,JSON.stringify({time:Date.now(),tag:latest}));}catch{}
+  }catch{message='检查失败，请重试。';}
+  finally{checking=false;render();}
+}
+document.addEventListener('click',event=>{
+  if(event.target.closest('[data-release-check]'))void check(true);
+  else if(event.target.closest('[data-titlebar-settings],[data-release-arrow],[data-settings-section]'))queueMicrotask(render);
+});
+window.addEventListener('DOMContentLoaded',render);
+void check();
+setInterval(()=>check(),day);

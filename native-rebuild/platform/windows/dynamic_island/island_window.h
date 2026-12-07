@@ -171,7 +171,7 @@ public:
     // permanent layering change. Returns false while notifications are blocked.
     bool ShowNotification(const IslandNotification&);
     // Clears both visible and queued notification content immediately.
-    void ClearNotifications();
+    void ClearNotifications(std::string_view source = {});
     // Repaints after the shared todo store changed.
     void RefreshTodos();
     IslandPage Page() const;

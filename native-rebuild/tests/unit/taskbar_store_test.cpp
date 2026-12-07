@@ -38,14 +38,17 @@ int main() {
           RequiresExplicitRetry(Error::CoreFailure),
           "failed initialization and fatal dialogs cannot enter an automatic restart loop");
     Record source; source.preferences.enabled = true; source.preferences.autoHideTaskbar = true;
+    source.preferences.transparency = 37;
     source.ownsAutoHide = true; source.ownsCore = true;
     source.appearances = {{0x123456789ULL, 12345, 0x1122334455667788ULL, 3, UINT32_MAX, 0xabcdef, 1}};
     std::string text; Check(Encode(source, text), "encode exact 64-bit window/process identity");
     Record decoded;
     Check(Decode(text, decoded) && decoded.appearances[0].processCreated == source.appearances[0].processCreated &&
           decoded.appearances[0].flags == UINT32_MAX && decoded.ownsCore && decoded.ownsAutoHide &&
-          decoded.preferences.autoHideTaskbar, "journal exact roundtrip preserves saved auto-hide on");
+          decoded.preferences.transparency == 37 && decoded.preferences.autoHideTaskbar, "journal exact roundtrip preserves saved auto-hide on");
     auto legacy = nlohmann::json::parse(text);
+    legacy.erase("transparency");
+    Check(Decode(legacy.dump(), decoded) && decoded.preferences.transparency == 100, "old preferences default to clear");
     legacy["version"] = 1; legacy.erase("hideBehavior"); legacy.erase("hiddenTaskbars");
     Check(Decode(legacy.dump(), decoded) && decoded.preferences.hideBehavior == HideBehavior::AutoHide &&
           decoded.hiddenTaskbars.empty() && decoded.ownsAutoHide, "version 1 migrates without losing recovery or changing hiding behavior");

@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include "glass_scope.h"
 #include <cmath>
 #include <chrono>
 #include <cstdio>
@@ -1081,7 +1082,8 @@ bool InitializeAndRun(GlassInstance* glass) {
       if (!activeCanvas->Place(nextCanvas)) { glass->lastError = E_FAIL; break; }
       surfaceCanvas = nextCanvas;
     }
-    frameCanvas->SetClickThrough(HasWideSurface(glass));
+    frameCanvas->SetClickThrough(HasWideSurface(glass) ||
+        glass->studioScope.load(std::memory_order_relaxed) == lume::platform::windows::glass_scope::DynamicIsland);
     const auto lensRead = std::chrono::steady_clock::now();
     const auto interactionNow = std::chrono::steady_clock::now();
     lume_glass::InteractionInput input;

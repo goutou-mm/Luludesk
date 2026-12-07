@@ -28,6 +28,7 @@ struct ReceivedIslandNotification {
 };
 // Exact identities only. Matching a display name, a substring, or a window
 // title could mistake another program for a messaging application.
+std::string MessagingWindowSource(HWND window);
 bool IsQQNotificationSource(std::wstring_view appUserModelId);
 bool IsQQExecutablePath(std::wstring_view path);
 bool IsWeChatExecutablePath(std::wstring_view path);
@@ -69,6 +70,7 @@ public:
     // Restores an existing, verified application window. Does not execute
     // notification-provided commands or attempt to select a conversation.
     bool OpenApp(std::string_view source);
+    void FocusChanged(std::string_view source);
     void Shutdown();
 private:
     struct Impl;

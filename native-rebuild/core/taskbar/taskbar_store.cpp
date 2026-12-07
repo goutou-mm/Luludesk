@@ -48,7 +48,7 @@ const char* ModeName(Mode mode) {
 }
 namespace {
 bool Valid(const Record& r) {
-    if (r.appearances.size() > MaxTaskbars || r.hiddenTaskbars.size() > MaxTaskbars ||
+    if (r.preferences.transparency < 0 || r.preferences.transparency > 100 || r.appearances.size() > MaxTaskbars || r.hiddenTaskbars.size() > MaxTaskbars ||
         (r.preferences.hideBehavior != HideBehavior::AutoHide && r.preferences.hideBehavior != HideBehavior::FullyHidden)) return false;
     for (std::size_t i = 0; i < r.hiddenTaskbars.size(); ++i) {
         const auto& a = r.hiddenTaskbars[i];
@@ -80,7 +80,7 @@ bool Encode(const Record& r, std::string& out) {
         {"extendedStyle", a.extendedStyle}, {"colorKey", a.colorKey}, {"alpha", a.alpha},
         {"layeredFlags", a.layeredFlags}, {"visible", a.visible}});
     const auto text = Json{{"version", 2}, {"enabled", r.preferences.enabled},
-        {"transparentTaskbar", r.preferences.transparentTaskbar}, {"autoHideTaskbar", r.preferences.autoHideTaskbar},
+        {"transparency", r.preferences.transparency}, {"transparentTaskbar", r.preferences.transparentTaskbar}, {"autoHideTaskbar", r.preferences.autoHideTaskbar},
         {"hideBehavior", r.preferences.hideBehavior == HideBehavior::FullyHidden ? "fully-hidden" : "auto-hide"},
         {"hiddenTaskbars", std::move(hidden)},
         {"ownsAutoHide", r.ownsAutoHide}, {"originalAutoHide", r.originalAutoHide},
@@ -103,8 +103,13 @@ bool Decode(std::string_view text, Record& out) {
     if (duplicate || data.is_discarded() || !data.is_object() ||
         !data.contains("version") || !data["version"].is_number_unsigned()) return false;
     const bool legacy = data["version"] == 1;
-    if (!(legacy ? data.size() == 8 : data["version"] == 2 && data.size() == 10)) return false;
+    if (!(legacy ? data.size() == 8 : data["version"] == 2 && data.size() == 10 + data.contains("transparency"))) return false;
     Record r;
+    if (data.contains("transparency")) {
+        const auto& value = data["transparency"];
+        if (!value.is_number_unsigned() || value > 100) return false;
+        r.preferences.transparency = value.get<int>();
+    }
     if (!legacy) {
         const auto behavior = data.find("hideBehavior");
         if (behavior == data.end() || !behavior->is_string() ||

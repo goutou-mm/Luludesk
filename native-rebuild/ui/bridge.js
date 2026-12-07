@@ -407,10 +407,11 @@ export function validHostMessage(m) {
   if(m.type==='taskbar-state') {
     return exactKeys(m,['version','type','enabled','running','transparentTaskbar','autoHideTaskbar','hideBehavior',
       'applying','pendingRecovery','taskbars','mode','error','loadStatus','revision'],
-      ['effectStatus','taskbarType','stage','hresult','registeredTaskbars','backgrounds','appliedTaskbars',
+      ['transparency','effectStatus','taskbarType','stage','hresult','registeredTaskbars','backgrounds','appliedTaskbars',
         'hideApplied','effectiveAutoHide','fullyHidden','autoHideDemand']) &&
       ['enabled','running','transparentTaskbar','autoHideTaskbar','applying','pendingRecovery'].every(key=>typeof m[key]==='boolean') &&
       ['hideApplied','effectiveAutoHide','fullyHidden','autoHideDemand'].every(key=>!Object.hasOwn(m,key)||typeof m[key]==='boolean') &&
+      (!Object.hasOwn(m,'transparency')||Number.isInteger(m.transparency)&&m.transparency>=0&&m.transparency<=100) &&
       (!Object.hasOwn(m,'effectStatus')||['inactive','initializing','applied','pending','failed'].includes(m.effectStatus)) &&
       (!Object.hasOwn(m,'taskbarType')||['unknown','classic','mixed','xaml'].includes(m.taskbarType)) &&
       (!Object.hasOwn(m,'stage')||(typeof m.stage==='string'&&m.stage.length<=96)) &&
@@ -710,6 +711,7 @@ export function createBridge(webview = globalThis.window?.chrome?.webview) {
             (action==='material' && [...materials,'none'].includes(value)))))) ||
         (kind === 'taskbar' && ((parts.length===2 && action==='reset') ||
           (parts.length===3 && ((['enabled','transparent','autoHide'].includes(action) && typeof value==='boolean') ||
+            (action==='transparency' && integerIn(value,0,100)) ||
             (action==='hideBehavior' && ['auto-hide','fully-hidden'].includes(value)))))) ||
         (kind === 'minimize' && ((parts.length===2 && action==='reset') ||
           (parts.length===3 && ((['enabled','restore','launch','multiMonitor','unhideTaskbar'].includes(action) && typeof value==='boolean') ||

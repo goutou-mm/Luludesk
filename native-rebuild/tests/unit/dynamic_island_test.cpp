@@ -2238,15 +2238,37 @@ void Scenario(){
 int main(int argc,char** argv){
     const bool browserOnly=argc==2&&std::strcmp(argv[1],"--browser-overlay-only")==0;
     const bool autoPopupOnly=argc==2&&std::strcmp(argv[1],"--auto-popup-only")==0;
-    if(argc!=1&&!browserOnly&&!autoPopupOnly)return 2;
+    const bool messageFocus=argc==2&&std::strcmp(argv[1],"--message-focus")==0;
+    if(argc!=1&&!browserOnly&&!autoPopupOnly&&!messageFocus)return 2;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const auto name=L"LumeIslandTest-"+std::to_wstring(GetCurrentProcessId());
     HDESK desktop=CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);Check(desktop!=nullptr,"create isolated desktop");
-    std::thread runner([&]{Check(SetThreadDesktop(desktop)!=FALSE,"bind isolated desktop");
+    std::thread runner{[&]{Check(SetThreadDesktop(desktop)!=FALSE,"bind isolated desktop");
         Gdiplus::GdiplusStartupInput input;ULONG_PTR token=0;Check(Gdiplus::GdiplusStartup(&token,&input,nullptr)==Gdiplus::Ok,"PNG encoder");
-        if(browserOnly)BrowserOverlayScenario();
+        if(messageFocus) {
+            using namespace lume::platform::windows;
+            Check(SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)),"initialize message fixture COM");
+            {
+            IslandWindow island(GetModuleHandleW(nullptr), {}, []{return true;});
+            widget::Preferences prefs; prefs.enabled=true;
+            IslandDisplay display; display.autoHide=false;
+            Check(island.Start(prefs,display),"start message focus fixture");
+            int qq=0,wechat=0;
+            IslandNotification a{"qq:a",L"QQ",L"message",[&]{++qq;},"qq","qq"};
+            IslandNotification b{"wechat:b",L"WeChat",L"message",[&]{++wechat;},"wechat","wechat"};
+            for(bool qqFirst : {true,false}) {
+                Check(island.ShowNotification(qqFirst?a:b)&&island.ShowNotification(qqFirst?b:a),"queue both sources");
+                island.ClearNotifications("qq"); island.Settle();
+                Click(island.Handle(),170,30); island.Settle();
+                Check(qq==0&&wechat==(qqFirst?1:2),"viewing QQ dismisses visible or queued QQ and preserves WeChat");
+                island.ClearNotifications();
+            }
+            island.Stop();
+            }
+            CoUninitialize();
+        } else if(browserOnly)BrowserOverlayScenario();
         else {AutoPopupScenario();if(!autoPopupOnly)Scenario();}
-        Gdiplus::GdiplusShutdown(token);});runner.join();
+        Gdiplus::GdiplusShutdown(token);}};runner.join();
     const auto closed=CloseDesktop(desktop);
     if(!closed){
         std::cerr<<"desktop close error="<<GetLastError()<<'\n';

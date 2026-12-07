@@ -67,7 +67,7 @@ enum class PageCommand {
     IconsDelayFirst,
     IconsDelayLast = IconsDelayFirst + 57,
     TaskbarEnable, TaskbarDisable, TaskbarTransparentOn, TaskbarTransparentOff,
-    TaskbarAutoHideOn, TaskbarAutoHideOff, TaskbarHideFully, TaskbarHideAuto, TaskbarReset,
+    TaskbarAutoHideOn, TaskbarAutoHideOff, TaskbarHideFully, TaskbarHideAuto, TaskbarTransparencyFirst, TaskbarTransparencyLast = TaskbarTransparencyFirst + 100, TaskbarReset,
     MinimizeEnable, MinimizeDisable, MinimizeRestoreOn, MinimizeRestoreOff,
     MinimizeLaunchOn, MinimizeLaunchOff, MinimizeMultiMonitorOn, MinimizeMultiMonitorOff,
     MinimizeUnhideTaskbarOn, MinimizeUnhideTaskbarOff, MinimizeModern, MinimizeClassic, MinimizeReset,

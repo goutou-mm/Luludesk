@@ -10,9 +10,10 @@ struct Preferences {
     bool transparentTaskbar = true;
     bool autoHideTaskbar = false;
     HideBehavior hideBehavior = HideBehavior::AutoHide;
+    int transparency = 100;
 };
 inline bool operator==(const Preferences& a, const Preferences& b) {
-    return a.enabled == b.enabled && a.transparentTaskbar == b.transparentTaskbar &&
+    return a.transparency == b.transparency && a.enabled == b.enabled && a.transparentTaskbar == b.transparentTaskbar &&
            a.autoHideTaskbar == b.autoHideTaskbar && a.hideBehavior == b.hideBehavior;
 }
 enum class Mode { Unknown, Classic, Windows11X64, Windows11Arm64 };

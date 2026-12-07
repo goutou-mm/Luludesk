@@ -475,6 +475,7 @@ struct LaunchpadWindow::Impl {
     bool rewarm = false;
     RECT lastDock{};
     // Dragging (indices into `shown`).
+    bool transientCollectionDrag = false;
     int pressed = -1, dragged = -1, drop = -1;
     bool outside = false;  // the dragged item is over the Dock
     bool refreshPending = false;
@@ -1837,20 +1838,20 @@ struct LaunchpadWindow::Impl {
         return collectionView && collectionId.rfind("auto:", 0) != 0;
     }
     bool DragOutOfCollection() {
-        if (!editableCollection() || dragged < 0 || !ports.removeFromCollection) return false;
+        if (!collectionView || dragged < 0 || !ports.back) return false;
         const auto entry = shown[static_cast<std::size_t>(dragged)];
         const auto oldCell = Cell(CurrentLayout(), dragged % PageSize());
         const float oldLeft = dragX - grabX, oldTop = dragY - grabY;
         // Retire indices before a callback refreshes/saves the collection.
-        const int previousDrag = dragged, previousDrop = drop;
         dragged = drop = -1;
-        if (!ports.removeFromCollection(entry)) {
-            dragged = previousDrag; drop = previousDrop;
-            return false;
-        }
+        ports.back();
         FinishCollectionClose();
-        const auto found = std::find_if(shown.begin(), shown.end(), [&](const auto& value) { return value.path == entry.path; });
-        if (found == shown.end()) { pressed = -1; HideGhost(); if (GetCapture() == window) ReleaseCapture(); return true; }
+        auto found = std::find_if(shown.begin(), shown.end(), [&](const auto& value) { return value.path == entry.path; });
+        if (found == shown.end()) {
+            shown.push_back(entry);
+            found = shown.end() - 1;
+            transientCollectionDrag = true;
+        }
         dragged = pressed = drop = static_cast<int>(found - shown.begin());
         page = dragged / PageSize();
         const auto cell = Cell(CurrentLayout(), dragged % PageSize());
@@ -1867,6 +1868,9 @@ struct LaunchpadWindow::Impl {
         const int from = dragged, to = drop;
         const auto source = shown[static_cast<std::size_t>(from)];
         const auto targetCollection = dropCollectionId;
+        const bool transient = transientCollectionDrag;
+        transientCollectionDrag = false;
+        auto restoreGrid = ScopeExit([&] { if (transient) Refresh(); });
         const auto preview = Preview();
         // Land from where it was released.
         auto& m = motion[shown[static_cast<std::size_t>(from)].path];
@@ -1893,7 +1897,7 @@ struct LaunchpadWindow::Impl {
                 return;
             }
         }
-        if (commit && to >= 0 && to != from) {
+        if (commit && !transient && to >= 0 && to != from) {
             std::vector<std::string> order;
             for (const auto& entry : preview) order.push_back(entry.path);
             // Adopt the arrangement locally; the session saves it.

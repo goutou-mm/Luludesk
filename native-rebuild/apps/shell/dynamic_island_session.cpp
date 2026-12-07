@@ -19,6 +19,7 @@
 #include <deque>
 #include <atomic>
 #include <limits>
+#include <map>
 #include <shellapi.h>
 
 namespace lume::shell {
@@ -571,13 +572,38 @@ struct DynamicIslandSession::Impl {
         if(message==WM_NCDESTROY)SetWindowLongPtrW(hwnd,GWLP_USERDATA,0);
         return DefWindowProcW(hwnd,message,wparam,lparam);
     }
+    inline static thread_local std::map<HWINEVENTHOOK, Impl*> focusListeners;
+    HWINEVENTHOOK focusHook = nullptr;
+    std::string focusedMessenger;
+    void MessageFocus(HWND foreground) {
+        const auto source = MessagingWindowSource(foreground);
+        if (source == focusedMessenger) return;
+        focusedMessenger = source;
+        notificationReceiver.FocusChanged(source);
+        if (source.empty()) return;
+        pendingNotifications.erase(std::remove_if(pendingNotifications.begin(),pendingNotifications.end(),
+            [&](const auto& item){return item.notice.coalesceKey == source;}),pendingNotifications.end());
+        EachWindow([&](auto& target){target.ClearNotifications(source);});
+    }
+    static void CALLBACK FocusEvent(HWINEVENTHOOK hook,DWORD,HWND foreground,LONG,LONG,DWORD,DWORD) {
+        const auto it = focusListeners.find(hook);
+        if (it != focusListeners.end()) it->second->MessageFocus(foreground);
+    }
     void SyncNotificationWake(bool enabled){
         if(!enabled){
+            if(focusHook){focusListeners.erase(focusHook);UnhookWinEvent(focusHook);focusHook=nullptr;}
+            MessageFocus(nullptr);
             notificationReceiver.SetWakeTarget(nullptr,0,0);
             if(notificationWakeWindow)DestroyWindow(notificationWakeWindow);
             notificationWakeWindow=nullptr;notificationWakeCookie=0;
             offWorkTimerDue=0;
             return;
+        }
+        if (!focusHook) {
+            focusHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND,EVENT_SYSTEM_FOREGROUND,nullptr,
+                FocusEvent,0,0,WINEVENT_OUTOFCONTEXT);
+            if (focusHook) focusListeners[focusHook] = this;
+            MessageFocus(GetForegroundWindow());
         }
         if(notificationWakeWindow)return;
         WNDCLASSW type{};type.hInstance=instance;type.lpfnWndProc=NotificationWakeProcedure;
@@ -655,7 +681,9 @@ struct DynamicIslandSession::Impl {
             }
             QueueNotification(std::move(notice));
         }
+        MessageFocus(GetForegroundWindow());
         for(auto& message:notificationReceiver.Drain()){
+            if(message.source==focusedMessenger)continue;
             if(message.source=="qq"?!p.messagesQQ:!p.messagesWeChat)continue;
             const auto source=message.source;
             diag::Log("island-notifications","received source="+source);

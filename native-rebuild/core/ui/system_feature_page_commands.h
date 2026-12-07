@@ -7,6 +7,10 @@
 namespace lume::ui {
 inline std::optional<taskbar::Preferences> TaskbarPreferencesForPage(
     PageCommand command,taskbar::Preferences next) {
+    if (command >= PageCommand::TaskbarTransparencyFirst && command <= PageCommand::TaskbarTransparencyLast) {
+        next.transparency = static_cast<int>(command) - static_cast<int>(PageCommand::TaskbarTransparencyFirst);
+        return next;
+    }
     switch(command) {
         case PageCommand::TaskbarEnable:next.enabled=true;break;
         case PageCommand::TaskbarDisable:next.enabled=false;break;

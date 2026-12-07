@@ -59,7 +59,7 @@ export function reduceSystemFeatureState(state,event) {
       // preferences; holding the page placeholder would show an enabled
       // feature as off until the apply completes.
       const preferences=m.applying && state.taskbarRequestRevision!==null ? {enabled:state.taskbar.enabled,transparentTaskbar:state.taskbar.transparentTaskbar,autoHideTaskbar:state.taskbar.autoHideTaskbar,hideBehavior:state.taskbar.hideBehavior} : {enabled,transparentTaskbar,autoHideTaskbar,hideBehavior};
-      return {...state,taskbar:{...preferences,running,applying,pendingRecovery,taskbars,mode,
+      return {...state,taskbar:{...preferences,transparency:m.transparency??100,running,applying,pendingRecovery,taskbars,mode,
         effectStatus:m.effectStatus || (enabled&&transparentTaskbar?'pending':'inactive'),taskbarType:m.taskbarType||'unknown',stage:m.stage||'',hresult:m.hresult||0,
         registeredTaskbars:m.registeredTaskbars||0,backgrounds:m.backgrounds||0,appliedTaskbars:m.appliedTaskbars||0,
         hideApplied:m.hideApplied===true,effectiveAutoHide:m.effectiveAutoHide===true,fullyHidden:m.fullyHidden===true,autoHideDemand:m.autoHideDemand===true},

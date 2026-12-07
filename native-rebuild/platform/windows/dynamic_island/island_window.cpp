@@ -2237,9 +2237,12 @@ struct IslandWindow::Impl {
         ArmNotice();
         return notice && notice->transient;
     }
-    void ClearNotifications() {
-        queued.erase(std::remove_if(queued.begin(), queued.end(), [](const Notice& item) { return item.transient; }), queued.end());
-        if (notice && notice->transient) DismissNotice();
+    void ClearNotifications(std::string_view source = {}) {
+        const auto matches = [source](const Notice& item) {
+            return item.transient && (source.empty() || item.coalesceKey == source);
+        };
+        queued.erase(std::remove_if(queued.begin(), queued.end(), matches), queued.end());
+        if (notice && matches(*notice)) DismissNotice();
     }
     void DismissNotice(bool all = false) {
         if (!notice) return;
@@ -3523,7 +3526,7 @@ bool IslandWindow::ShowNotice(const std::string& id, const std::wstring& title, 
     return impl_->ShowNotice(id, title, time);
 }
 bool IslandWindow::ShowNotification(const IslandNotification& value) { return impl_->ShowNotification(value); }
-void IslandWindow::ClearNotifications() { impl_->ClearNotifications(); }
+void IslandWindow::ClearNotifications(std::string_view source) { impl_->ClearNotifications(source); }
 HWND IslandWindow::Handle() const { return impl_->hwnd; }
 bool IslandWindow::Expanded() const { return impl_->expanded; }
 bool IslandWindow::Shown() const { return impl_->hwnd && impl_->visible; }

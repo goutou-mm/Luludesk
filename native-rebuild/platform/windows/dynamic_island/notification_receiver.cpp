@@ -67,6 +67,13 @@ std::wstring BoundedText(const winrt::hstring& value, std::size_t limit) {
 }
 }
 
+std::string MessagingWindowSource(HWND window) {
+    if (!window) return {};
+    const auto path = Executable(window);
+    if (IsQQExecutablePath(path)) return "qq";
+    if (IsWeChatExecutablePath(path)) return "wechat";
+    return {};
+}
 bool IsQQNotificationSource(std::wstring_view identity) {
     // QQ's desktop shortcut registers this exact AppUserModelID. Other QQ
     // products, arbitrary Tencent identities and display names are excluded.
@@ -157,7 +164,10 @@ struct IslandNotificationReceiver::Impl : std::enable_shared_from_this<Impl> {
         if (!stopped && !pending.empty() && wakeTarget && wakeTargetMessage && !wakePosted)
             wakePosted = PostMessageW(wakeTarget, wakeTargetMessage, wakeTargetCookie, 0) != FALSE;
     }
+    std::string focused;
+    std::int64_t qqViewedThrough = 0;
     void Queue(ReceivedIslandNotification notice) {
+        if (notice.source == focused || notice.source == MessagingWindowSource(GetForegroundWindow())) return;
         const bool empty = pending.empty();
         if (pending.size() == MaxPending) pending.pop_front();
         pending.push_back(std::move(notice));
@@ -293,7 +303,7 @@ struct IslandNotificationReceiver::Impl : std::enable_shared_from_this<Impl> {
                 auto notice = Notice(notification, event.id, created, current.preview);
                 std::lock_guard lock(mutex);
                 if (!stopped && expected == generation && options.enabled && options.qq && qqAccessAllowed && !qqDenied && !removedNotificationIds.count(event.id) &&
-                    deduplicator.Accept(event.id, created))
+                    deduplicator.Accept(event.id, created) && created > qqViewedThrough)
                     Queue(std::move(notice));
             } catch (const winrt::hresult_error& error) {
                 // A dismissed toast can disappear before GetNotification. It
@@ -341,7 +351,7 @@ struct IslandNotificationReceiver::Impl : std::enable_shared_from_this<Impl> {
             auto notice = Notice(notification, id, created, current.preview);
             std::lock_guard lock(mutex);
             if (stopped || expected != generation || !options.enabled || !options.qq || !qqAccessAllowed || qqDenied) return false;
-            if (!removedNotificationIds.count(id) && deduplicator.Accept(id, created)) Queue(std::move(notice));
+            if (!removedNotificationIds.count(id) && deduplicator.Accept(id, created) && created > qqViewedThrough) Queue(std::move(notice));
             } catch (const winrt::hresult_error& error) {
                 if (error.code() == E_ACCESSDENIED) throw;
                 // One desktop toast without AppInfo must not disconnect the
@@ -607,6 +617,13 @@ bool IslandNotificationReceiver::OpenApp(std::string_view source) {
     if (!search.window || !ApplicationWindow(search.window, source)) return false;
     ShowWindowAsync(search.window, SW_RESTORE);
     return SetForegroundWindow(search.window) != FALSE;
+}
+void IslandNotificationReceiver::FocusChanged(std::string_view source) {
+    std::lock_guard lock(impl_->mutex);
+    if (impl_->focused == "qq" || source == "qq")
+        impl_->qqViewedThrough = winrt::clock::now().time_since_epoch().count();
+    impl_->focused = source;
+    if (!source.empty()) impl_->ClearSource(source);
 }
 void IslandNotificationReceiver::Shutdown() {
     if (!impl_ || !worker_.joinable()) return;

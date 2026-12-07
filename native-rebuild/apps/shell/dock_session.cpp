@@ -1070,13 +1070,25 @@ struct DockSession::Impl {
             return;
         }
         const bool pinned = dock::IsPinned(prefs, entry.path, pathKey);
+        std::vector<std::wstring> titles;
+        std::vector<std::string> ids;
+        for (const auto& folder : prefs.collections) {
+            if (folder.id == collectionId) continue;
+            titles.push_back(OrganizerWide(folder.title));
+            ids.push_back(folder.id);
+        }
+        const auto source = entry.path;
         const bool inCollection = !collectionId.empty() && collectionId.rfind("auto:",0)!=0;
         const UINT command = Menu([&] {
             // Every launchpad item can be removed: added items leave the list,
             // desktop items are hidden from the launchpad (the file stays).
-            return LumeWidgetMenu::ShowDockItem(launchpad.Handle(), point, pinned, true, inCollection);
+            return LumeWidgetMenu::ShowDockItem(launchpad.Handle(), point, pinned, true, inCollection, false, false, false, false, true, titles);
         });
         auto next = prefs;
+        if (command >= 2000 && command - 2000 < ids.size()) {
+            DropIntoCollection({source}, ids[command - 2000]);
+            return;
+        }
         const auto change = command == Pin ? dock::Pin(next, entry.path, pathKey)
                           : command == Unpin ? dock::Unpin(next, entry.path, pathKey)
                           : command == RemoveAdded ? dock::RemoveFromLaunchpad(next, entry.path, InstalledPaths(), pathKey)

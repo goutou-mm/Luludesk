@@ -1105,7 +1105,7 @@ UINT LumeWidgetMenu::ShowIsland(HWND owner, POINT position, bool frosted, bool n
 }
 
 UINT LumeWidgetMenu::ShowDockItem(HWND owner, POINT position, bool pinned, bool removable,
-                                  bool inCollection, bool dockActions, bool frosted, bool none, bool runningItem, bool startPinned)
+                                  bool inCollection, bool dockActions, bool frosted, bool none, bool runningItem, bool startPinned, const std::vector<std::wstring>& destinations)
 {
     if (dockActions)
         return DockPopup(owner, position, frosted, none, startPinned, !pinned, pinned, runningItem);
@@ -1115,6 +1115,12 @@ UINT LumeWidgetMenu::ShowDockItem(HWND owner, POINT position, bool pinned, bool 
     else
         items.push_back({ L"移除图标", 21, MenuKind::Root, MenuIcon::Close });
     items.push_back({ L"打开所在位置", 22, MenuKind::Root, MenuIcon::Position });
+    if (!destinations.empty()) {
+        MenuItem move{L"移动到收纳", 0, MenuKind::Position, MenuIcon::Position};
+        for (size_t i = 0; i < destinations.size(); ++i)
+            move.children.push_back({destinations[i], 2000u + static_cast<UINT>(i)});
+        items.push_back(std::move(move));
+    }
     if (inCollection)
     {
         items.push_back({ L"", 0, MenuKind::Root, MenuIcon::None, true });

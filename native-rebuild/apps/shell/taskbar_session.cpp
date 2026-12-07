@@ -3,6 +3,8 @@
 #include "platform/windows/diagnostics/runtime_log.h"
 #include "vendor/nlohmann/json.hpp"
 #include <atomic>
+#include <map>
+#include <set>
 
 namespace lume::shell {
 namespace {
@@ -30,6 +32,46 @@ struct TaskbarSession::Impl {
             else ArmRecovery();
         }
     }
+    // A click-through tint immediately below each transparent Explorer tray
+    // leaves its buttons, notification area and text at their native opacity.
+    std::map<HWND, HWND> tints;
+    void ClearTints() {
+        if (window) KillTimer(window, 2);
+        for (const auto& item : tints) DestroyWindow(item.second);
+        tints.clear();
+    }
+    void SyncTints() {
+        const auto status = runtime.Snapshot();
+        const auto& p = status.state.preferences;
+        if (!systemRecovery || !p.enabled || !p.transparentTaskbar || p.transparency >= 100 ||
+            status.transparency.effectStatus != "applied" || status.state.fullyHidden) {
+            ClearTints();
+            return;
+        }
+        std::set<HWND> seen;
+        for (const auto cls : {L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd"}) {
+            HWND tray = nullptr;
+            while ((tray = FindWindowExW(nullptr, tray, cls, nullptr))) {
+                RECT r{};
+                if (!IsWindowVisible(tray) || !GetWindowRect(tray, &r)) continue;
+                seen.insert(tray);
+                HWND& tint = tints[tray];
+                if (!tint) tint = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE |
+                    WS_EX_TOOLWINDOW, L"STATIC", nullptr, WS_POPUP | SS_BLACKRECT, 0, 0, 0, 0,
+                    nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+                if (!tint) continue;
+                SetLayeredWindowAttributes(tint, 0, static_cast<BYTE>((100-p.transparency)*255/100), LWA_ALPHA);
+                SetWindowPos(tint, tray, r.left, r.top, r.right-r.left, r.bottom-r.top,
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER);
+            }
+        }
+        for (auto it=tints.begin(); it!=tints.end();) {
+            if (seen.count(it->first)) { ++it; continue; }
+            DestroyWindow(it->second);
+            it=tints.erase(it);
+        }
+        SetTimer(window, 2, 200, nullptr);
+    }
     ~Impl() { notify = {}; Shutdown(); }
     static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM w, LPARAM l) {
         auto* self = reinterpret_cast<Impl*>(GetWindowLongPtrW(window, GWLP_USERDATA));
@@ -42,6 +84,7 @@ struct TaskbarSession::Impl {
             if (!self->stopped) {
                 const auto status = self->runtime.Snapshot();
                 if (!status.applying) self->requested = status.state.preferences;
+                self->SyncTints();
                 if (self->foregroundHook) self->ArmRecovery();
                 // Worker status arrives in the background (Explorer restarts, recovery):
                 // the page shows the error, but the manager is never brought forward.
@@ -49,6 +92,7 @@ struct TaskbarSession::Impl {
             }
             return 0;
         }
+        if (self && message == WM_TIMER && w == 2) { self->SyncTints(); return 0; }
         if (self && message == WM_TIMER && w == RecoveryTimer) {
             self->RecoveryTick(true); return 0;
         }
@@ -63,7 +107,7 @@ struct TaskbarSession::Impl {
         const auto& p = requested;
         const auto text = nlohmann::json{
             {"version", 1}, {"type", "taskbar-state"}, {"enabled", p.enabled},
-            {"transparentTaskbar", p.transparentTaskbar}, {"autoHideTaskbar", p.autoHideTaskbar},
+            {"transparency", p.transparency}, {"transparentTaskbar", p.transparentTaskbar}, {"autoHideTaskbar", p.autoHideTaskbar},
             {"hideBehavior", p.hideBehavior == taskbar::HideBehavior::FullyHidden ? "fully-hidden" : "auto-hide"},
             {"running", status.state.running}, {"applying", status.applying},
             {"pendingRecovery", status.state.pendingRecovery}, {"taskbars", status.state.taskbars},
@@ -89,6 +133,7 @@ struct TaskbarSession::Impl {
     }
     bool Shutdown() {
         stopped = true;
+        ClearTints();
         StopRecovery();
         const bool ok = runtime.Shutdown();
         if (window) { DestroyWindow(window); window = nullptr; }

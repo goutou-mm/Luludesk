@@ -1,3 +1,4 @@
+import {settingsRange,syncSettingsRange} from './settings-range.js';
 import {toggle} from './dom.js';
 import {settingsFrame,settingsGroup,settingsSelect,syncSettingsSelect,syncSettingsControlBusy,settingsReset} from './settings-frame.js';
 import {taskbarDisplayedPreferences} from './state.js';
@@ -75,7 +76,7 @@ export function taskbarPage(state,tab='settings') {
   const p=taskbarDisplayedPreferences(state),busy=['saving','loading'].includes(state.taskbarStatus);
   const row=(label,action,value)=>`<div class="setting-row"><label>${label}</label>${toggle(value,label,`taskbar-${action}`,busy)}</div>`;
   const body=tab==='settings'?
-    settingsGroup(row(t('任务栏透明化','Taskbar transparency'),'transparent',p.transparentTaskbar))+
+    settingsGroup(row(t('任务栏透明化','Taskbar transparency'),'transparent',p.transparentTaskbar)+settingsRange('taskbar-transparency',t('背景透明度','Background transparency'),p.transparency??100,0,100,'%',busy||!p.transparentTaskbar,'taskbar','transparency'))+
     settingsGroup(row(t('自动隐藏任务栏','Automatically hide taskbar'),'autoHide',p.autoHideTaskbar)+
       `<div class="setting-row" data-taskbar-hide-behavior ${p.autoHideTaskbar?'':'hidden'}><label>${t('隐藏行为','Hiding behavior')}</label>${settingsSelect('taskbar-hide-behavior',t('隐藏行为','Hiding behavior'),p.hideBehavior,hideBehaviorOptions(),busy || !p.autoHideTaskbar)}</div>`)+
     `${settingsReset('taskbar-reset',busy)}`:
@@ -93,6 +94,7 @@ export function syncTaskbarControls(root,state) {
       syncSettingsControlBusy(button,busy);
     });
   }
+  syncSettingsRange(root,'taskbar-transparency',p.transparency??100,0,100,'%',busy||!p.transparentTaskbar);
   const behaviorRow=root.querySelector('[data-taskbar-hide-behavior]');
   if(behaviorRow) {
     behaviorRow.hidden=!p.autoHideTaskbar;

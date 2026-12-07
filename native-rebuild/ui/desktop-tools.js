@@ -1,4 +1,4 @@
-const current=[1,0,3], day=86400000, key='luludesk-github-release-v2';
+const current=[1,0,4], day=86400000, key='luludesk-github-release-v2';
 let latest='',message='',checking=false;
 function newer(tag){
   const match=/^v?(\d+)\.(\d+)\.(\d+)$/.exec(tag);

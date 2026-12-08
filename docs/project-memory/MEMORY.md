@@ -2,7 +2,7 @@
 
 ## 产品定位
 - Luludesk 是独立公开运营的 Windows x64 桌面产品；Lume 1.1.5 仅作一次性源码起点，后续不持续合并 Lume 更新。
-- **Windows 10 / 11 按功能兼容**（2026-12-03）：保留 Classic 回退。Windows 10 22H2 可安装和启动，Windows 11 专属效果按能力启用。
+- **只支持 Windows 11**（下限 build 22000 / 21H2），不做 Win10 兼容；源码里 `dwBuildNumber < 22000` 的 Classic 回退分支可删，安装器加 MinVersion 校验。
 - 独立品牌、产品 ID、进程、安装目录、配置和卸载入口；与 Lume 共存，不迁移其配置。
 - 基于 AGPL-3.0 源码，持续保留原版权、许可、来源、修改说明和对应源码获取方式。
 - AGPL-3.0 第 7 条保留商标：不含 "Lume" 名称/图标使用权，改名是分发前提，不是可选项。用户 2026-12-02 曾问「保留 Lume 商标、只在 GitHub 标明分支来源行不行」，**已核上游 README 与 LICENSE 第 7(e) 条原文，结论：不行**。署名是第 4/5(a)(b)(d)/7(b)(c) 条义务，换不来商标授权；第 7(e) 属明确列举的允许附加条款，不能当 further restrictions 删，违反则第 8 条自动终止授权。
@@ -23,3 +23,12 @@
 - **仓库落地（2026-12-02，已上线）**：owner `goutou-mm`，`https://github.com/goutou-mm/Luludesk`（Public）。`main` 分支 5 个提交、5778 受控文件、pack 39.55 MiB，`main` HEAD `cc30bd0` 与远程一致，blob SHA 逐字节校验通过。推送踩坑：Git OpenSSL EOF / 代理 502 / 直连超时均属通道波动，`api.github.com` 返回 200 即凭据有效，**保持 `git -c http.version=HTTP/1.1` 重试即可，别改认证方式**。早期自动建仓曾被环境挡住（GitHub App 403 / PAT 401 / 代理 502），最终由用户浏览器建空仓 + `tools/push-to-github.cmd` 完成。仓库自带 `CONTEXT.md` 作为换设备/换 AI 交接文档，是**单一事实来源**。
 - **Step 1 身份替换已完成**：`tools/rebrand.cjs`（幂等白名单）+ `tools/make-runtime-assets.ps1`；进程名前缀 `Luludesk*`，新 AppId `BFD915C7-…`；358 文本文件改动、3 rename、28 个 C 类跳过；编译 `BUILD_EXIT=0`、产物全套 `Luludesk*`；UI 测试 622/15/283（基线 624/13/283）。**铁律：只替换独立词 `Lume` 与明确二进制 token，C++ 类名/`lume::`/CMake target/第三方名一律保留；内部在线端点域名不碰，留 Step 3 整段删**。详见 `build-baseline/IDENTITY-MAP.md` 第十节。
 - 首个公开测试版本建议 0.1.0-alpha.1；以后可选同步电量引擎，不同步 Lume。
+
+## 已知坑（换设备/换 AI 必读）
+
+- **更新器 JSON 编码坑（2026-12-08 修复，1.0.5 已发版）**：`.NET Framework` 的 `WebClient.DownloadString` 在无法采信响应 charset 时回退 `Encoding.Default`（中文系统 = GBK），GitHub 返回的 UTF-8 中文会被误解码。**精确机制**：GBK 把中文尾字节当 lead byte，下一个字节正好是 JSON 闭合引号 `0x22`（不是合法 trail byte），.NET **不抛异常而是把引号一起吞掉** → JSON 语法损坏 → `JavaScriptSerializer` 报 `传入的对象无效，应为“:”或“}”。(1465)`。**该 bug 数据依赖：只有中文末字节恰好撞上引号才触发**，所以换 release 名称可能碰巧躲过、也可能复发 —— 不能靠改名称绕，必须改解码。**任何用 `DownloadString` 拉含中文 JSON 的地方都会中招，一律改 `DownloadDataTaskAsync` + 显式 UTF-8 解码**。复现方法：`python` 模拟 .NET GBK 无抛异常语义（lead 0x81-0xFE 遇非法 trail 时吞掉后者），对真实 v1.0.4 响应得到「引号 260→258、报错 column 1465」。
+- **拉远程代码的备用通道**：`github.com:443`（git push/fetch）在本机经常挂（OpenSSL EOF / 代理 502 / Empty reply），但 **`api.github.com` 稳定可用**。可绕道取补丁：`curl -H "Accept: application/vnd.github.v3.diff" https://api.github.com/repos/goutou-mm/Luludesk/commits/<sha>` → `git apply`。别用 MCP 逐文件硬推（会造出本地/远程 SHA 分叉）。**发 release 走 REST API 也稳**：`POST /repos/:o/:r/releases` + `POST uploads.github.com/.../assets`（`git credential fill` 取 token，需 `repo` scope）。
+- **本地与远程同一提交内容不同 SHA 时用 rebase**：`git apply` 同步来的提交与远程原提交树相同但 SHA 不同，push 会 `fetch first` 拒绝。`git rebase origin/main` 会自动 `skipped previously applied commit`，历史保持线性。
+- **安装目录是 `C:\Program Files (x86)\Luludesk\`**，不是 x64：安装器 `DefaultDirName={autopf}\Luludesk`，Inno Setup 按 32 位解析。
+- **1.0.5 已发版（2026-12-08）**：`main` = `353221c`（`f73f7d7` 1.0.4 → `41aa8a9` 更新器修复 → `353221c` 版本号），tag `v1.0.5`，release id `473237221`，资产 `LuludeskSetup-1.0.5.exe` 30317866 字节 / sha256 `7d25a918…abfb`。1.0.3/1.0.4 的应用内升级全部失败，**从 1.0.4 起可用「立即升级」，1.0.3 及更早仍需手动下载**。过渡产物 `build-artifacts/updater-hotfix/LuludeskUpdater.exe`。
+- **发版打包命令**：`cd native-rebuild; powershell -File .\tests\scripts\package-original-pages.ps1 -PublicBeta -VerificationMode Quick -OutputDirectory <dir>`。`-PublicBeta` = 无签名、不带通知身份，对齐 1.0.4 口径。**脚本最后一步「首页首帧截图检查」在本机常因 WebView2 启动超时（`hr=0x800705b4`）失败并中止，但此时 `output/LuludeskSetup-*.exe` 已产出且解包校验完成**，可手工复制出来用。沙箱还会挡 `reg.exe`。

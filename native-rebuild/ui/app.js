@@ -40,6 +40,7 @@ import { createLumeModalController } from "./lume-modal.js";
 import { setLanguage, t } from "./localization.js";
 import { initialMusicState, normalizeMusicState, applyMusicLyrics, applyMusicScore } from "./music-runtime-state.js";
 import { DIAGNOSTICS_ENABLED, createDiagnosticsRecorder, buildDiagnosticReport, diagnosticReportText } from "./diagnostics.js";
+import { RELEASE_VERSION } from "./release-version.js";
 const bridge = createBridge();
 const diagnosticsRecorder = createDiagnosticsRecorder({enabled:DIAGNOSTICS_ENABLED});
 const announcedDiagnosticMismatches=new Set();
@@ -53,7 +54,7 @@ const diagnostics = {
   },
   buildReport: options => buildDiagnosticReport({
     ...options,
-    version: "1.0.5",
+    version: RELEASE_VERSION,
     events: diagnosticsRecorder.list(),
     health: diagnosticsRecorder.health(),
     native: diagnosticsRecorder.native(),

@@ -1,11 +1,11 @@
-const current=[1,0,4], day=86400000, key='luludesk-github-release-v2';
+import {isNewerThanCurrent,parseReleaseTag} from './release-version.js';
+// The baseline version comes from release-version.js. Never inline it here:
+// a stale literal makes this panel announce a "new version" that the updater
+// then rejects as already installed.
+const day=86400000, key='luludesk-github-release-v2';
 let latest='',message='',checking=false;
 function newer(tag){
-  const match=/^v?(\d+)\.(\d+)\.(\d+)$/.exec(tag);
-  if(!match)return false;
-  const next=match.slice(1).map(Number);
-  const i=next.findIndex((v,i)=>v!==current[i]);
-  return i>=0 && next[i]>current[i];
+  return isNewerThanCurrent(tag);
 }
 function render(){
   const available=newer(latest);
@@ -28,7 +28,7 @@ async function check(manual=false){
     const response=await fetch('https://api.github.com/repos/goutou-mm/Luludesk/releases/latest',{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw Error();
     const release=await response.json();
-    if(!/^v?\d+\.\d+\.\d+$/.test(release.tag_name))throw Error();
+    if(!parseReleaseTag(release.tag_name))throw Error();
     latest=release.tag_name;
     message=newer(latest)?'发现新版本 '+latest:'已是最新版本';
     try{localStorage.setItem(key,JSON.stringify({time:Date.now(),tag:latest}));}catch{}

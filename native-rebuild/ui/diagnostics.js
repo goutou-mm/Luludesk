@@ -1,3 +1,5 @@
+import {RELEASE_VERSION} from './release-version.js';
+
 const STORAGE_KEY = "lume-diagnostics-v1";
 export const DIAGNOSTICS_ENABLED = false;
 const NOTE_KEY = "lume-diagnostic-note-v1";
@@ -460,7 +462,7 @@ export function createDiagnosticsRecorder({
 }
 
 export function buildDiagnosticReport({
-  version = "1.0.5",
+  version = RELEASE_VERSION,
   language = "zh-CN",
   view = "",
   events = [],

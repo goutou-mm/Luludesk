@@ -65,12 +65,26 @@ test('UI modules consume the shared release version', () => {
 test('the update check reports the running build as up to date', () => {
   // The regression: the About page announced v1.0.5 while running 1.0.5, then
   // the updater correctly refused it. Same tag must never look newer.
+  // Derive neighbours from the current version so this survives future bumps.
+  const [major, minor, patch] = RELEASE_VERSION_PARTS;
+  const tag = (a, b, c) => `v${a}.${b}.${c}`;
+
   assert.equal(isNewerThanCurrent('v' + RELEASE_VERSION), false, 'own tag must not be newer than itself');
   assert.equal(isNewerThanCurrent(RELEASE_VERSION), false, 'bare own version must not be newer');
-  assert.equal(isNewerThanCurrent('v1.0.4'), false, 'older tag must not be newer');
-  assert.equal(isNewerThanCurrent('v1.0.6'), true, 'newer patch must be newer');
-  assert.equal(isNewerThanCurrent('v1.1.0'), true, 'newer minor must be newer');
-  assert.equal(isNewerThanCurrent('v2.0.0'), true, 'newer major must be newer');
+
+  if (patch > 0) {
+    assert.equal(isNewerThanCurrent(tag(major, minor, patch - 1)), false, 'older patch must not be newer');
+  }
+  if (minor > 0) {
+    assert.equal(isNewerThanCurrent(tag(major, minor - 1, 99)), false, 'older minor must not be newer');
+  }
+  if (major > 0) {
+    assert.equal(isNewerThanCurrent(tag(major - 1, 99, 99)), false, 'older major must not be newer');
+  }
+
+  assert.equal(isNewerThanCurrent(tag(major, minor, patch + 1)), true, 'newer patch must be newer');
+  assert.equal(isNewerThanCurrent(tag(major, minor + 1, 0)), true, 'newer minor must be newer');
+  assert.equal(isNewerThanCurrent(tag(major + 1, 0, 0)), true, 'newer major must be newer');
 });
 
 test('malformed tags are rejected instead of compared', () => {

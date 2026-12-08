@@ -427,20 +427,27 @@ foreach ($relative in Get-Content -LiteralPath (Join-Path $releaseRoot 'ui/paylo
 # (0x80070017)". Compare every staged UI hash against the bytes inside the shell.
 $shellPath = Join-Path $releaseRoot 'LuludeskShell.exe'
 if (-not (Test-Path -LiteralPath $shellPath -PathType Leaf)) { throw "Missing shell binary: $shellPath" }
-$shellText = [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($shellPath))
+# Collect the digests the shell embeds once, then look each staged file up.
+# Scanning the ~9.5 MB binary per file would mean 700+ full passes and hung
+# the run; extraction plus hash-set lookups takes about a second.
+$shellAscii = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($shellPath))
+$shellHashes = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+foreach ($found in [regex]::Matches($shellAscii, '[0-9a-f]{64}')) { [void]$shellHashes.Add($found.Value) }
 $embeddedMismatch = @()
+$embeddedChecked = 0
 foreach ($relative in Get-Content -LiteralPath (Join-Path $releaseRoot 'ui/payload-manifest.txt')) {
     if (-not $relative) { continue }
     $stagedUi = Join-Path $stage ('ui/' + $relative)
     if (-not (Test-Path -LiteralPath $stagedUi -PathType Leaf)) { continue }
+    $embeddedChecked++
     $stagedHash = (Get-FileHash -LiteralPath $stagedUi -Algorithm SHA256).Hash.ToLowerInvariant()
-    if (-not $shellText.Contains($stagedHash)) { $embeddedMismatch += "$relative ($stagedHash)" }
+    if (-not $shellHashes.Contains($stagedHash)) { $embeddedMismatch += "$relative ($stagedHash)" }
 }
 if ($embeddedMismatch.Count -gt 0) {
     throw ("LuludeskShell.exe does not embed the staged UI hashes for: " + ($embeddedMismatch -join ', ') +
         ". Relink the shell against the current ui_integrity_manifest.h before packaging.")
 }
-Write-Host ("PASS: LuludeskShell.exe embeds all {0} staged UI hashes" -f (Get-Content -LiteralPath (Join-Path $releaseRoot 'ui/payload-manifest.txt')).Count)
+Write-Host ("PASS: LuludeskShell.exe embeds all {0} staged UI hashes" -f $embeddedChecked)
 
 $uiIntegrityChecksFile=Join-Path $packageRoot 'ui-integrity-checks.iss'
 $uiInstallChecks | Set-Content -LiteralPath $uiIntegrityChecksFile -Encoding utf8

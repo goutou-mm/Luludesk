@@ -204,6 +204,8 @@ bool IsWindowsSettings(const std::string& path) {
     return !WindowsSettingsImage().empty() && _wcsicmp(OrganizerWide(path).c_str(), WindowsSettingsImage().c_str()) == 0;
 }
 
+std::string ShortcutTarget(const std::string& path);
+
 std::vector<std::string> DesktopPaths() {
     std::vector<std::string> paths;
     for (const auto& folder : {KnownFolder(FOLDERID_Desktop), KnownFolder(FOLDERID_PublicDesktop)}) {
@@ -264,7 +266,34 @@ std::vector<std::string> DesktopPaths() {
             paths.push_back(OrganizerUtf8(link.wstring()));
         }
     }
-    return paths;
+    // One program must appear once. The same application normally ships a
+    // shortcut on the desktop and another in the Start Menu, and both folders
+    // are scanned above, so without this the launchpad draws two identical
+    // tiles for one program. LaunchpadItems only deduplicates by path and
+    // cannot see that two different .lnk files resolve to the same executable.
+    //
+    // Matching on the resolved target alone is too aggressive: an uninstaller
+    // and the program itself can share one executable, and several distinct
+    // launchers point at cmd.exe or powershell.exe. Those must all survive, so
+    // a shortcut is folded away only when an earlier shortcut resolves to the
+    // same target AND shows the same name, which is exactly the duplicate-tile
+    // case. Desktop entries are scanned first, so the desktop one is kept.
+    std::vector<std::string> unique;
+    unique.reserve(paths.size());
+    std::set<std::string> seenShortcuts;
+    for (const auto& path : paths) {
+        if (!EndsWithLnk(OrganizerWide(path))) { unique.push_back(path); continue; }
+        const auto target = ShortcutTarget(path);
+        // ShortcutTarget returns its input when resolution fails; without a
+        // resolved target there is nothing safe to compare against.
+        if (target == path) { unique.push_back(path); continue; }
+        const auto targetKey = PathKey(target);
+        const auto nameKey = PathKey(dock::EntryName(path));
+        if (targetKey.empty() || nameKey.empty()) { unique.push_back(path); continue; }
+        if (!seenShortcuts.insert(targetKey + '\x01' + nameKey).second) continue;
+        unique.push_back(path);
+    }
+    return unique;
 }
 
 std::string ShortcutTarget(const std::string& path) {

@@ -419,6 +419,29 @@ foreach ($relative in Get-Content -LiteralPath (Join-Path $releaseRoot 'ui/paylo
     $uiInstallChecks.Add("  VerifyInstalledUiFile('ui\$pascalRelative', '$expectedUiHash');")
     $uiInstallChecks.Add("  VerifyInstalledUiFile('ui-recovery\$pascalRelative', '$expectedUiHash');")
 }
+# The shipped LuludeskShell.exe embeds the SHA-256 of every staged UI file and
+# refuses to start when the installed copy does not match. Ninja does not relink
+# the shell when StageUi.cmake regenerates the manifest header, so an incremental
+# build can ship a shell that still carries the previous release's UI hashes; the
+# installer then passes while the app dies at boot with "release-version.js
+# (0x80070017)". Compare every staged UI hash against the bytes inside the shell.
+$shellPath = Join-Path $releaseRoot 'LuludeskShell.exe'
+if (-not (Test-Path -LiteralPath $shellPath -PathType Leaf)) { throw "Missing shell binary: $shellPath" }
+$shellText = [Text.Encoding]::Unicode.GetString([IO.File]::ReadAllBytes($shellPath))
+$embeddedMismatch = @()
+foreach ($relative in Get-Content -LiteralPath (Join-Path $releaseRoot 'ui/payload-manifest.txt')) {
+    if (-not $relative) { continue }
+    $stagedUi = Join-Path $stage ('ui/' + $relative)
+    if (-not (Test-Path -LiteralPath $stagedUi -PathType Leaf)) { continue }
+    $stagedHash = (Get-FileHash -LiteralPath $stagedUi -Algorithm SHA256).Hash.ToLowerInvariant()
+    if (-not $shellText.Contains($stagedHash)) { $embeddedMismatch += "$relative ($stagedHash)" }
+}
+if ($embeddedMismatch.Count -gt 0) {
+    throw ("LuludeskShell.exe does not embed the staged UI hashes for: " + ($embeddedMismatch -join ', ') +
+        ". Relink the shell against the current ui_integrity_manifest.h before packaging.")
+}
+Write-Host ("PASS: LuludeskShell.exe embeds all {0} staged UI hashes" -f (Get-Content -LiteralPath (Join-Path $releaseRoot 'ui/payload-manifest.txt')).Count)
+
 $uiIntegrityChecksFile=Join-Path $packageRoot 'ui-integrity-checks.iss'
 $uiInstallChecks | Set-Content -LiteralPath $uiIntegrityChecksFile -Encoding utf8
 'Luludesk UI integrity boundary' | Set-Content -LiteralPath (Join-Path $stage 'ui-integrity.stamp') -Encoding ascii

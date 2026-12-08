@@ -93,18 +93,29 @@ def build_tree(base_tree, local_commit):
 
 
 def main():
-    base = git("rev-parse", "origin/main").strip()
-    revs = git("rev-list", "--reverse", f"{base}..HEAD").split()
-
     remote_base = call("GET", "/git/ref/heads/main")["object"]["sha"]
+    base = git("rev-parse", "origin/main").strip()
     if remote_base != base:
-        raise SystemExit(f"remote main is {remote_base}, expected {base}; refusing")
+        # A previous API push rewrote history, so the local origin/main ref no
+        # longer exists locally. Fall back to the last commit whose content is
+        # already on the remote and re-push only what follows it.
+        print(f"local origin/main {base[:7]} != remote {remote_base[:7]}; "
+              f"re-basing onto the remote tip")
+        remote_tree = call("GET", f"/git/commits/{remote_base}")["tree"]["sha"]
+        base = None
+        for local in git("rev-list", "--reverse", "HEAD").split():
+            if git("rev-parse", f"{local}^{{tree}}").strip() == remote_tree:
+                base = local
+                break
+        if base is None:
+            raise SystemExit("no local commit matches the remote tree; refusing")
+    revs = git("rev-list", "--reverse", f"{base}..HEAD").split()
 
     print(f"base    {base[:7]}")
     print(f"commits {len(revs)}")
 
-    parent = base
-    parent_tree = call("GET", f"/git/commits/{base}")["tree"]["sha"]
+    parent = remote_base
+    parent_tree = call("GET", f"/git/commits/{remote_base}")["tree"]["sha"]
     for local in revs:
         subject = git("log", "-1", "--format=%s", local).strip()
         body = git("log", "-1", "--format=%b", local).strip()

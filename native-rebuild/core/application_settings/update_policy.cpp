@@ -37,7 +37,10 @@ bool IsOfficialUpdateUrl(std::string_view url) noexcept {
     const auto end = url.find('/', prefix.size());
     if (end == url.npos) return false;
     const auto host = url.substr(prefix.size(), end - prefix.size());
-    return host == "lumedesktop.com" || host == "www.lumedesktop.com" || host == "static.lumedesktop.com";
+    // Luludesk ships from GitHub Releases. The upstream lumedesktop.com hosts
+    // are deliberately not accepted: they belong to a different product, and
+    // this transport must never fetch an installer Luludesk did not publish.
+    return host == "github.com" || host == "objects.githubusercontent.com";
 }
 ManifestResult EvaluateManifest(std::string_view body, std::string_view current) noexcept {
     try {

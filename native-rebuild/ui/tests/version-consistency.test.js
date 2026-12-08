@@ -100,3 +100,13 @@ test('RELEASE_VERSION_PARTS stays in sync with RELEASE_VERSION', () => {
   assert.deepEqual([...RELEASE_VERSION_PARTS], RELEASE_VERSION.split('.').map(Number));
   assert.ok(Object.isFrozen(RELEASE_VERSION_PARTS), 'parts must be frozen against accidental mutation');
 });
+
+test('the update-check cache cannot outlive the build that wrote it', () => {
+  // An upgrade must not keep replaying an answer cached by the previous build,
+  // which is how a freshly installed release still announced itself as new.
+  const source = readUi('desktop-tools.js');
+  assert.match(source, /key\s*=\s*'luludesk-github-release-v2@'\s*\+\s*RELEASE_VERSION/,
+    'the cache key must include RELEASE_VERSION so an upgrade invalidates it');
+  assert.match(source, /cached\.tag[\s\S]{0,200}newer\(latest\)/,
+    'a cache hit must recompute the verdict against the running build');
+});

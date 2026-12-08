@@ -34,14 +34,17 @@ int main() {
         R"({"version":"1.2.0","runtime":["native-win32"],"channel":"native-verification"})",
         R"({"version":"1.2.0","runtime":"native-win32","channel":1})"
     }) Check(EvaluateManifest(body).update.status == "incompatible", "new version requires explicit string identity, never a coerced one");
-    const std::string valid = R"({"version":"1.1.5","runtime":"native-win32","channel":"native-verification","downloadUrl":"https://www.lumedesktop.com/LuludeskSetup-1.1.5.exe","sha256":")" +
+    const std::string valid = R"({"version":"1.1.5","runtime":"native-win32","channel":"native-verification","downloadUrl":"https://github.com/goutou-mm/Luludesk/releases/download/v1.1.5/LuludeskSetup-1.1.5.exe","sha256":")" +
         std::string(64, 'a') + R"(","size":1024})";
     const auto release = EvaluateManifest(valid, "1.0.7");
     Check(release.update.status == "available" && release.update.version == "1.1.5" && release.error.empty() && release.installer.size == 1024,
           "valid native metadata exposes a verified download descriptor");
-    for (const auto* bad : {"https://lumedesktop.com.evil.test/x.exe", "http://lumedesktop.com/x.exe",
-                            "https://user@lumedesktop.com/x.exe", "https://lumedesktop.com:443/x.exe",
-                            "https://lumedesktop.com\\evil/x.exe", "https://lumedesktop.com/x.exe#fragment"})
+    for (const auto* bad : {"https://github.com.evil.test/x.exe", "http://github.com/x.exe",
+                            "https://user@github.com/x.exe", "https://github.com:443/x.exe",
+                            "https://github.com\\evil/x.exe", "https://github.com/x.exe#fragment",
+                            // The upstream product's hosts must never be accepted.
+                            "https://lumedesktop.com/x.exe", "https://www.lumedesktop.com/x.exe",
+                            "https://static.lumedesktop.com/x.exe"})
         Check(!IsOfficialUpdateUrl(bad), "strict official URL policy");
     for (const auto* bad : {
         R"({"version":"1.1.5","version":"1.0.2.1"})", R"({"version":123})", "{", "[]",

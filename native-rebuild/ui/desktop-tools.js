@@ -1,8 +1,10 @@
-import {isNewerThanCurrent,parseReleaseTag} from './release-version.js';
+import {isNewerThanCurrent,parseReleaseTag,RELEASE_VERSION} from './release-version.js';
 // The baseline version comes from release-version.js. Never inline it here:
 // a stale literal makes this panel announce a "new version" that the updater
 // then rejects as already installed.
-const day=86400000, key='luludesk-github-release-v2';
+// The cache key carries the running version so an upgrade invalidates any
+// answer cached by the previous build instead of showing it for up to a day.
+const day=86400000, key='luludesk-github-release-v2@'+RELEASE_VERSION;
 let latest='',message='',checking=false;
 function newer(tag){
   return isNewerThanCurrent(tag);
@@ -21,7 +23,13 @@ async function check(manual=false){
   if(checking)return;
   try{
     const cached=JSON.parse(localStorage.getItem(key)||'null');
-    if(cached && !manual && Date.now()-cached.time<day){latest=cached.tag;render();return;}
+    if(cached && !manual && Date.now()-cached.time<day){
+      latest=cached.tag;
+      // Recompute the verdict against the running build instead of replaying
+      // the message stored by whatever build wrote the cache.
+      message=newer(latest)?'发现新版本 '+latest:'已是最新版本';
+      render();return;
+    }
   }catch{}
   checking=true;message='正在检查更新…';render();
   try{

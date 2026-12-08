@@ -12,7 +12,8 @@ namespace lume::application_settings {
 inline constexpr char CurrentVersion[] = "1.0.6";
 inline constexpr char NativeRuntime[] = "native-win32";
 inline constexpr char NativeChannel[] = "native-verification";
-inline constexpr char ManifestUrl[] = "https://lumedesktop.com/updates.json";
+// The native manifest channel was retired: Luludesk checks GitHub Releases
+// from the About page and installs through LuludeskUpdater.exe.
 
 struct Preferences {
     std::string language = "zh-CN";

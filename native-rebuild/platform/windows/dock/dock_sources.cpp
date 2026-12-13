@@ -204,9 +204,10 @@ bool IsWindowsSettings(const std::string& path) {
     return !WindowsSettingsImage().empty() && _wcsicmp(OrganizerWide(path).c_str(), WindowsSettingsImage().c_str()) == 0;
 }
 
-std::string ShortcutTarget(const std::string& path);
+static std::string ResolveShortcut(const std::string& path, std::string* launchOptions);
 
-std::vector<std::string> DesktopPaths() {
+std::vector<std::string> DesktopPaths(const std::vector<std::string>& dismissed,
+                                      std::map<std::string, std::vector<std::string>>* folded) {
     std::vector<std::string> paths;
     for (const auto& folder : {KnownFolder(FOLDERID_Desktop), KnownFolder(FOLDERID_PublicDesktop)}) {
         if (folder.empty()) continue;
@@ -278,25 +279,44 @@ std::vector<std::string> DesktopPaths() {
     // a shortcut is folded away only when an earlier shortcut resolves to the
     // same target AND shows the same name, which is exactly the duplicate-tile
     // case. Desktop entries are scanned first, so the desktop one is kept.
+    //
+    // A shortcut on the launchpad's removed list stays in the result (the
+    // launchpad hides it) but must not claim the group: before 1.0.8 users
+    // removed one of the two duplicate tiles by hand, and if the removed copy
+    // were still chosen as the representative, its surviving twin would be
+    // folded away and the program would vanish from the launchpad.
+    std::set<std::string> dismissedKeys;
+    for (const auto& path : dismissed) if (const auto key = PathKey(path); !key.empty()) dismissedKeys.insert(key);
+    if (folded) folded->clear();
     std::vector<std::string> unique;
     unique.reserve(paths.size());
-    std::set<std::string> seenShortcuts;
+    std::map<std::string, std::string> seenShortcuts;  // target+name -> PathKey of the kept shortcut
     for (const auto& path : paths) {
         if (!EndsWithLnk(OrganizerWide(path))) { unique.push_back(path); continue; }
-        const auto target = ShortcutTarget(path);
+        if (dismissedKeys.count(PathKey(path))) { unique.push_back(path); continue; }
+        std::string launchOptions;
+        const auto target = ResolveShortcut(path, &launchOptions);
         // ShortcutTarget returns its input when resolution fails; without a
         // resolved target there is nothing safe to compare against.
         if (target == path) { unique.push_back(path); continue; }
         const auto targetKey = PathKey(target);
         const auto nameKey = PathKey(dock::EntryName(path));
         if (targetKey.empty() || nameKey.empty()) { unique.push_back(path); continue; }
-        if (!seenShortcuts.insert(targetKey + '\x01' + nameKey).second) continue;
+        const auto [kept, inserted] = seenShortcuts.emplace(targetKey + '\x01' + nameKey + launchOptions, PathKey(path));
+        if (!inserted) {
+            if (folded) (*folded)[kept->second].push_back(path);
+            continue;
+        }
         unique.push_back(path);
     }
     return unique;
 }
 
 std::string ShortcutTarget(const std::string& path) {
+    return ResolveShortcut(path, nullptr);
+}
+
+static std::string ResolveShortcut(const std::string& path, std::string* launchOptions) {
     const auto wide = OrganizerWide(path);
     if (!EndsWithLnk(wide)) return path;
     IShellLinkW* link = nullptr;
@@ -317,6 +337,17 @@ std::string ShortcutTarget(const std::string& path) {
                     CoTaskMemFree(parsing);
                 }
                 CoTaskMemFree(id);
+            }
+            if (launchOptions && result != path) {
+                // A launcher can use the same executable for several profiles.
+                std::wstring args(32768, 0), directory(32768, 0);
+                if (FAILED(link->GetArguments(args.data(), static_cast<int>(args.size()))) ||
+                    FAILED(link->GetWorkingDirectory(directory.data(), static_cast<int>(directory.size())))) {
+                    result = path;
+                } else {
+                    *launchOptions = std::string(1, '\0') + OrganizerUtf8(args.c_str()) +
+                                     '\0' + PathKey(OrganizerUtf8(directory.c_str()));
+                }
             }
             file->Release();
         }

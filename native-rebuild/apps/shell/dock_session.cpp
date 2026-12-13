@@ -496,14 +496,32 @@ struct DockSession::Impl {
         return path.empty() ? nullptr : icons.Find(OrganizerWide(path));
     }
     std::vector<std::string> installedPaths;
+    // Shortcuts folded into each kept launchpad shortcut (same target and name).
+    std::map<std::string, std::vector<std::string>> installedTwins;
+    std::vector<std::string> installedRemoved;
     ULONGLONG nextCatalogScan = 0;
     const std::vector<std::string>& InstalledPaths() {
         const auto now = GetTickCount64();
-        if (now >= nextCatalogScan) {
-            installedPaths = dock_sources::DesktopPaths();
+        // Which twin represents a program depends on the removed list, so a
+        // change to it must not wait for the next periodic scan.
+        if (now >= nextCatalogScan || installedRemoved != prefs.removed) {
+            installedPaths = dock_sources::DesktopPaths(prefs.removed, &installedTwins);
+            installedRemoved = prefs.removed;
             nextCatalogScan = GetTickCount64() + 5000;
         }
         return installedPaths;
+    }
+    // Removing a tile removes the program: its folded twins go on the removed
+    // list too, otherwise the next scan would promote a twin and the tile
+    // would come straight back.
+    dock::Change RemoveWithTwins(dock::Preferences& next, const std::string& path) {
+        const auto change = dock::RemoveFromLaunchpad(next, path, InstalledPaths(), pathKey);
+        if (change != dock::Change::Changed) return change;
+        const auto twins = installedTwins.find(pathKey(path));
+        if (twins == installedTwins.end()) return change;
+        for (const auto& twin : twins->second)
+            if (dock::RemoveFromLaunchpad(next, twin, twins->second, pathKey) == dock::Change::Limit) return dock::Change::Limit;
+        return change;
     }
     void UpdateIcons() {
         if (!helper) return;
@@ -1091,7 +1109,7 @@ struct DockSession::Impl {
         }
         const auto change = command == Pin ? dock::Pin(next, entry.path, pathKey)
                           : command == Unpin ? dock::Unpin(next, entry.path, pathKey)
-                          : command == RemoveAdded ? dock::RemoveFromLaunchpad(next, entry.path, InstalledPaths(), pathKey)
+                          : command == RemoveAdded ? RemoveWithTwins(next, entry.path)
                           : command == RemoveFromCollectionCommand
                               ? dock::RemoveFromCollection(next, collectionId, entry.path, pathKey)
                           : dock::Change::Unchanged;

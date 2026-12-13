@@ -58,8 +58,9 @@ test("application settings bridge validates exact types and rejects arbitrary up
   const sent = [];
   const bridge = createBridge({ postMessage: (message) => sent.push(message) });
   assert.equal(typeof bridge.applicationSettings, "function");
-  for (const action of ["snapshot", "checkUpdate", "downloadUpdate", "installUpdate"])
-    assert.equal(bridge.applicationSettings(action), true);
+  assert.equal(bridge.applicationSettings("snapshot"), true);
+  for (const action of ["checkUpdate", "downloadUpdate", "installUpdate"])
+    assert.equal(bridge.applicationSettings(action), false, `${action} is handled by the GitHub release check, not the host`);
   assert.equal(bridge.applicationSettings("language", { value: "en" }), true);
   assert.equal(bridge.applicationSettings("balancedMode", { value: false }), false);
   assert.equal(bridge.applicationSettings("chooseWallpaperDirectory"), false);
@@ -69,7 +70,7 @@ test("application settings bridge validates exact types and rejects arbitrary up
   assert.equal(bridge.applicationSettings("autostart", { value: 1 }), false);
   assert.equal(bridge.applicationSettings("installUpdate", { path: "C:\\anything.exe" }), false);
   assert.equal(bridge.applicationSettings("checkUpdate", { url: "https://example.com" }), false);
-  assert.equal(sent.length, 6);
+  assert.equal(sent.length, 3);
   assert.deepEqual(sent[0], { version: 1, scope: "app-settings", action: "snapshot" });
 });
 

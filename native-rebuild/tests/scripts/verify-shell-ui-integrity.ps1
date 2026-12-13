@@ -26,14 +26,15 @@ $manifestPath = Join-Path $ReleaseRoot 'ui/payload-manifest.txt'
 $mismatch = @()
 $checked = 0
 foreach ($relative in Get-Content -LiteralPath $manifestPath) {
-    if (-not $relative) { continue }
+    if (-not $relative) { throw "Empty UI manifest entry" }
     $stagedUi = Join-Path $Stage ('ui/' + $relative)
-    if (-not (Test-Path -LiteralPath $stagedUi -PathType Leaf)) { continue }
+    if (-not (Test-Path -LiteralPath $stagedUi -PathType Leaf)) { throw "Missing staged UI: $relative" }
     $checked++
     $stagedHash = (Get-FileHash -LiteralPath $stagedUi -Algorithm SHA256).Hash.ToLowerInvariant()
     if (-not $shellHashes.Contains($stagedHash)) { $mismatch += "$relative ($stagedHash)" }
 }
 
+if ($checked -eq 0) { throw "Empty UI manifest" }
 if ($mismatch.Count -gt 0) {
     throw ("LuludeskShell.exe does not embed the staged UI hashes for: " + ($mismatch -join ', ') +
         ". Relink the shell against the current ui_integrity_manifest.h before packaging.")

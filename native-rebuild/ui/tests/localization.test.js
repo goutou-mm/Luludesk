@@ -194,7 +194,7 @@ test("every component settings and details page resolves translations at render 
   const state = initialState();
   const keywords = {
     clock: ["Clock style", "Style 2"],
-    calendar: ["Calendar theme", "Classic", "Spacious", "Text color", "Highlight color"],
+    calendar: ["Calendar style", "Style 1", "Style 2", "Material", "Liquid glass"],
     performance: ["Performance", "Material", "Liquid glass", "Frosted glass"],
     almanac: ["Almanac", "Material"],
     weather: ["Weather", "Material"],
@@ -254,7 +254,7 @@ test("language round trips restore every captured page and leave user data untou
     assert.equal(render(), chinese, name);
   }
   setLanguage("en");
-  assert.doesNotMatch(weatherPage(state), /weather-city/);
+  assert.match(weatherPage(state), /aria-label="Weather location"/);
   assert.deepEqual(weatherCities, cities);
   assert.deepEqual(state, before);
 });
@@ -270,7 +270,8 @@ test("partial preview, download and clock updates use the active language", () =
   pages.updateWallpaperDownloadControls(root, state);
   assert.equal(label.textContent, "Download and apply");
   const span = {};
-  const trigger = { querySelector: () => span, nextElementSibling: { querySelectorAll: () => [] } };
+  const trigger = { querySelector: () => span, setAttribute() {}, ownerDocument: { activeElement: null },
+    nextElementSibling: { querySelectorAll: () => [] } };
   const clockRoot = {
     querySelectorAll: () => [],
     querySelector: selector => selector === "#clock-style" ? trigger : null,

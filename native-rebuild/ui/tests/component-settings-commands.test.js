@@ -21,7 +21,7 @@ test('component selections keep exact command keys and numeric conversions',()=>
     'clock-style':['clock','style'],'calendar-theme':['calendar','theme'],'calendar-material':['calendar','material'],
     'performance-material':['performance','material'],'spectrum-style':['spectrum','style'],
     'todayTodo-material':['todayTodo','material'],'almanac-material':['almanac','material'],
-    'weather-material':['weather','material'],
+    'weather-material':['weather','material'],'weather-city':['weather','city'],
     'organizer-material':['organizer','material'],'minimize-engine':['minimize','engine'],
     'taskbar-hide-behavior':['taskbar','hideBehavior'],'radial-material':['radial','material'],
     'dock-material':['dock','material'],'dynamicIsland-size':['dynamicIsland','size'],'dynamicIsland-material':['dynamicIsland','material'],
@@ -40,7 +40,6 @@ test('component selections keep exact command keys and numeric conversions',()=>
   const before=f.commands.length;
   assert.equal(f.controller.select('dynamicIsland-layer','unknown'),true);
   assert.equal(f.controller.select('wallpaper-kind','image'),false);
-  assert.equal(f.controller.select('weather-city','shanghai'),false);
   assert.equal(f.commands.length,before);
 });
 

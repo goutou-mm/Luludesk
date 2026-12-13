@@ -48,13 +48,15 @@ test('weather keeps pending saves through background updates and uses confirmed 
   assert.equal(state.weather.city,'shanghai');
   assert.equal(reduce(initialState(),{type:'unavailable',scope:'all'}).weatherStatus,'unavailable');
 });
-test('weather settings hide city selection and retain material and saved city',()=>{
+test('weather settings offer preset city selection and retain material and saved city',()=>{
   const state=reduce(initialState(),{type:'host',message:message({enabled:true,city:'shanghai'})});
   const html=weatherPage(state);
   assert.match(html,/data-settings-scope="weather"/);
   assert.doesNotMatch(html,/data-action="weather-toggle"/);
   assert.match(card({id:'weather',title:'天气'},state,true),/aria-checked="true"[^>]*data-action="weather-toggle"/);
-  assert.doesNotMatch(html,/weather-city|选择城市|Select a city/);
+  assert.match(html,/id="weather-city"/);
+  assert.match(html,/data-select-value="shanghai"[^>]*>上海/);
+  assert.match(html,/aria-selected="true" data-select-value="shanghai"/);
   assert.equal(state.weather.city,'shanghai');
   assert.match(html,/data-action="weather-reset"/);
   assert.doesNotMatch(weatherPage(state,'details'),/数据来源与许可|Data sources and licenses|CC BY 4.0/);

@@ -65,7 +65,7 @@ $packageRoot = Join-Path $repoRoot ('build-artifacts\native-rebuild\package-orig
 $stage = Join-Path $packageRoot 'stage'
 $outputRoot = Join-Path $packageRoot 'output'
 $extractRoot = Join-Path $packageRoot 'extracted'
-$outputName = 'LuludeskSetup-1.0.8.exe'
+$outputName = 'LuludeskSetup-1.0.9.exe'
 $output = Join-Path $OutputDirectory $outputName
 # LUME_ISCC / LUME_INNOUNP select other installs of Inno Setup 6 and innounp.
 $iscc = if ($env:LUME_ISCC) { $env:LUME_ISCC } else { Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe' }
@@ -425,29 +425,7 @@ foreach ($relative in Get-Content -LiteralPath (Join-Path $releaseRoot 'ui/paylo
 # build can ship a shell that still carries the previous release's UI hashes; the
 # installer then passes while the app dies at boot with "release-version.js
 # (0x80070017)". Compare every staged UI hash against the bytes inside the shell.
-$shellPath = Join-Path $releaseRoot 'LuludeskShell.exe'
-if (-not (Test-Path -LiteralPath $shellPath -PathType Leaf)) { throw "Missing shell binary: $shellPath" }
-# Collect the digests the shell embeds once, then look each staged file up.
-# Scanning the ~9.5 MB binary per file would mean 700+ full passes and hung
-# the run; extraction plus hash-set lookups takes about a second.
-$shellAscii = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($shellPath))
-$shellHashes = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
-foreach ($found in [regex]::Matches($shellAscii, '[0-9a-f]{64}')) { [void]$shellHashes.Add($found.Value) }
-$embeddedMismatch = @()
-$embeddedChecked = 0
-foreach ($relative in Get-Content -LiteralPath (Join-Path $releaseRoot 'ui/payload-manifest.txt')) {
-    if (-not $relative) { continue }
-    $stagedUi = Join-Path $stage ('ui/' + $relative)
-    if (-not (Test-Path -LiteralPath $stagedUi -PathType Leaf)) { continue }
-    $embeddedChecked++
-    $stagedHash = (Get-FileHash -LiteralPath $stagedUi -Algorithm SHA256).Hash.ToLowerInvariant()
-    if (-not $shellHashes.Contains($stagedHash)) { $embeddedMismatch += "$relative ($stagedHash)" }
-}
-if ($embeddedMismatch.Count -gt 0) {
-    throw ("LuludeskShell.exe does not embed the staged UI hashes for: " + ($embeddedMismatch -join ', ') +
-        ". Relink the shell against the current ui_integrity_manifest.h before packaging.")
-}
-Write-Host ("PASS: LuludeskShell.exe embeds all {0} staged UI hashes" -f $embeddedChecked)
+& (Join-Path $PSScriptRoot 'verify-shell-ui-integrity.ps1') -ReleaseRoot $releaseRoot -Stage $stage
 
 $uiIntegrityChecksFile=Join-Path $packageRoot 'ui-integrity-checks.iss'
 $uiInstallChecks | Set-Content -LiteralPath $uiIntegrityChecksFile -Encoding utf8
@@ -790,13 +768,13 @@ Complete-PackagePhase 'acceptance-probes'
 $previousHash = $null
 if (Test-Path -LiteralPath $output -PathType Leaf) {
     $previousHash = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash
-    $previous = Join-Path $packageRoot 'previous-LuludeskSetup-1.0.8.exe'
+    $previous = Join-Path $packageRoot 'previous-LuludeskSetup-1.0.9.exe'
     Copy-Item -LiteralPath $output -Destination $previous
     if ((Get-FileHash -LiteralPath $previous -Algorithm SHA256).Hash -ne $previousHash) { throw 'Previous installer backup verification failed' }
 }
 foreach ($suffix in @('.sha256.txt', '.验收说明.txt')) {
     if (Test-Path -LiteralPath ($output + $suffix) -PathType Leaf) {
-        Copy-Item -LiteralPath ($output + $suffix) -Destination (Join-Path $packageRoot ('previous-LuludeskSetup-1.0.8.exe' + $suffix))
+        Copy-Item -LiteralPath ($output + $suffix) -Destination (Join-Path $packageRoot ('previous-LuludeskSetup-1.0.9.exe' + $suffix))
     }
 }
 # Prepare and verify on the destination volume, then replace the installer in

@@ -1,6 +1,7 @@
 #pragma once
 #include "core/dock/dock_model.h"
 #include <windows.h>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -11,7 +12,15 @@ std::string SearchKey(std::string_view);
 bool IsWindowsSettings(const std::string& path);
 // Files and folders on the user and public desktops, excluding hidden and
 // system entries such as desktop.ini. Paths are normalized UTF-8.
-std::vector<std::string> DesktopPaths();
+//
+// Shortcuts with matching targets, names, arguments and working directories are folded
+// into the first one found. `dismissed` (the launchpad's removed list) is kept
+// in the result but never chosen as the visible representative, so removing
+// one of two pre-1.0.8 duplicate tiles does not hide the program entirely.
+// When `folded` is given it receives, per PathKey of a kept shortcut, the
+// paths folded into it, so removing that tile can remove its twins too.
+std::vector<std::string> DesktopPaths(const std::vector<std::string>& dismissed = {},
+                                      std::map<std::string, std::vector<std::string>>* folded = nullptr);
 // The program a shortcut starts, or the path itself for anything else.
 std::string ShortcutTarget(const std::string& path);
 // Programs with a taskbar-style window (visible, unowned, not a tool window,

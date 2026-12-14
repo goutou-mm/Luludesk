@@ -27,7 +27,8 @@ const text={
     autostartLabel:'开机时自动启动 Luludesk',
     dataFolder:'用户数据目录',dataFolderDescription:'账号、待办、音乐库和设置保存在这里；更改后会在下次启动时搬移并生效。',
     changeFolder:'更改…',
-    autostartDescription:'登录 Windows 后自动启动 Luludesk。',version:'版本',checkUpdate:'检查更新',
+    autostartDescription:'登录 Windows 后自动启动 Luludesk。',version:'版本',checkUpdate:'检查更新',upgrade:'立即升级',
+    upgradeError:'无法启动更新程序，请重试。',
     downloadUpdate:'下载并安装',installUpdate:'立即安装',loading:'正在读取设置...',saving:'正在保存...',
     checking:'正在检查更新...',current:'已是最新版本',available:'发现兼容的新版本',incompatible:'此更新与当前版本不兼容，不能直接安装。',
     downloading:'正在下载更新',ready:'更新已下载，可以安装',installing:'正在启动安装程序...',error:'检查或更新失败，请重试。',
@@ -65,7 +66,8 @@ const text={
     autostartLabel:'Start Luludesk with Windows',
     dataFolder:'User data folder',dataFolderDescription:'Account, to-dos, music library and settings are stored here. A change is moved and applied at the next launch.',
     changeFolder:'Change…',
-    autostartDescription:'Start Luludesk automatically when you sign in to Windows.',version:'Version',checkUpdate:'Check for updates',
+    autostartDescription:'Start Luludesk automatically when you sign in to Windows.',version:'Version',checkUpdate:'Check for updates',upgrade:'Upgrade now',
+    upgradeError:'Could not start the updater. Please try again.',
     downloadUpdate:'Download and install',installUpdate:'Install now',loading:'Loading settings...',saving:'Saving...',
     checking:'Checking for updates...',current:'You are up to date',available:'A compatible update is available',
     incompatible:'This update is incompatible and cannot be installed directly.',downloading:'Downloading update',
@@ -131,10 +133,11 @@ const sectionIcon={
  * onBack() 只负责回到原页面；onLanguage(language) 随有效显示语言变化调用，包括失败回退；
  * onUpdateChange(update,busy) 同步更新状态及请求锁，由组合层管理内部弹窗。
  * 主线程应加载 application-settings.css，并将 onLanguage 连接 titlebar.setLanguage。
- * DOM：button[data-settings-section]、[data-settings-panel] 使用 general/user/autostart/diagnostics/about。
+ * onAbout() 在关于页挂载或刷新时同步版本提示。
+ * DOM：button[data-settings-section]、[data-settings-panel] 使用 general/diagnostics/support/about。
  */
 export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=()=>{},onAccountBusyChange=()=>{},onUpdateChange=()=>{},
-  diagnostics=null,getDiagnosticsContext=()=>({})}={}) {
+  onAbout=()=>{},diagnostics=null,getDiagnosticsContext=()=>({})}={}) {
   const doc=host.ownerDocument,root=doc.createElement('div');
   root.className='application-settings';root.dataset.applicationSettings='';
   root.innerHTML=`<button type="button" class="settings-side-nav__back settings-side-nav__back--titlebar" data-settings-back>${titlebarBackIcon}</button><aside class="application-settings__nav settings-side-nav"><div class="application-settings__title-row">
@@ -187,7 +190,10 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     <div class="application-settings__panel application-settings__about" data-settings-panel="about" hidden>
     <div class="application-settings__brand"><div class="application-settings__logo">${LUME_LOGO}</div><div class="application-settings__brand-name">Luludesk</div>
     <div class="application-settings__version"><span data-settings-text="version"></span> ${RELEASE_VERSION}</div>
-    <div><button type="button" data-release-check data-settings-text="checkUpdate"></button> <span role="status" data-release-status></span> <button type="button" data-support-action="open-release" data-release-download hidden>立即升级</button></div>
+    <div class="application-settings__update-actions">
+    <button type="button" data-release-check data-settings-text="checkUpdate"></button>
+    <button type="button" data-support-action="open-release" data-release-download data-settings-text="upgrade" hidden></button></div>
+    <span role="status" data-release-status></span>
     </div>
     <div class="application-settings__copyright">Copyright 2026 Luludesk · <button type="button" class="application-settings__legal" data-settings-legal data-settings-text="agreement"></button></div><div class="application-settings__legal-text" data-settings-legal-text hidden></div></div></div>
     <p class="application-settings__message" data-settings-message role="status" aria-live="polite"></p></section>`;
@@ -246,6 +252,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     message.setAttribute('role',error?'alert':'status');
 
     if(displayLanguage!==language) {displayLanguage=language;onLanguage(language);}
+    if(section==='about')onAbout();
     onUpdateChange({...u},updateBusy);
     if (diagnostics) {
       const note=diagnostics.note();
@@ -407,7 +414,11 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
       let sent=false;
       try {sent=bridge?.diagnosticReport?.(button.dataset.supportAction,button.dataset.releaseDownload||'')===true;} catch { /* 宿主不可用时提示即可。 */ }
       if(button.hasAttribute('data-release-download')){
-        if(!sent)$('[data-release-status]').textContent=text[effective('language')].supportUnavailable;
+        if(!sent){
+          const status=$('[data-release-status]');
+          status.setAttribute('role','alert');
+          status.textContent=text[effective('language')].upgradeError;
+        }
         return;
       }
       const t=text[effective('language')];

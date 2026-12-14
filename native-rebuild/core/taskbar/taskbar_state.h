@@ -22,12 +22,15 @@ enum class Error {
     Discover, ReadAppearance, ApplyAppearance, ReadAutoHide, ApplyAutoHide,
     CoreStart, CoreExited, CoreStop, Cancelled, Recovery, Watch, SystemEffectsDisabled,
     ReadVisibility, ApplyVisibility, FrameworkInstall, CoreAccessDenied,
-    CoreRestartRequired, CoreAttachTimeout, CoreEffectUnconfirmed, CoreFailure
+    CoreRestartRequired, CoreAttachTimeout, CoreEffectUnconfirmed, CoreFailure,
+    // Only the host can report that no child was created. An access denial
+    // from an already-running child may still require background restoration.
+    CoreDesktopLaunchDenied
 };
 inline bool RequiresExplicitRetry(Error error) {
     return error == Error::FrameworkInstall || error == Error::CoreAccessDenied ||
            error == Error::CoreRestartRequired || error == Error::CoreAttachTimeout ||
-           error == Error::CoreFailure;
+           error == Error::CoreFailure || error == Error::CoreDesktopLaunchDenied;
 }
 const char* ErrorName(Error);
 const char* ModeName(Mode);

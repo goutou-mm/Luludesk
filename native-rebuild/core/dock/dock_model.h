@@ -110,7 +110,8 @@ const Collection* FindCollection(const Preferences&, std::string_view id);
 std::vector<Entry> LaunchpadItems(const std::vector<std::string>& desktop, const std::vector<std::string>& added,
                                   const std::vector<std::string>& order, const TextKey& pathKey, const TextKey& searchKey,
                                   const std::vector<Collection>& collections = {},
-                                  const std::vector<std::string>& removed = {});
+                                  const std::vector<std::string>& removed = {},
+                                  const std::map<std::string, std::vector<std::string>>& folded = {});
 // Current contents of one collection, in stored order.
 std::vector<Entry> CollectionItems(const Collection&, const TextKey& pathKey);
 // The arrangement after moving items[from] to index `to` (paths, at most MaxOrder).
@@ -163,7 +164,8 @@ void KeepControlCenterLast(std::vector<Item>& items);
 void AppendWindows(std::vector<Item>&, const std::vector<ProgramWindow>&);
 // targets[i] is pinned[i] with a shortcut resolved to its program (or the
 // pinned path itself). Running programs follow a separator in first-seen order
-// when showRunning is on; pinned running dots and activation targets are always kept.
+// when showRunning is on. Fixed icons already represent their running apps;
+// preview mode also offers their separate window thumbnails.
 std::vector<Item> DockItems(const std::vector<std::string>& pinned, const std::vector<std::string>& targets,
                             const std::vector<RunningApp>& running, const TextKey& pathKey,
                             bool lumeVisible = true, int lumePosition = 0,

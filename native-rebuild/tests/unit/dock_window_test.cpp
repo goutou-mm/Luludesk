@@ -649,8 +649,17 @@ int main() {
         const POINT middle{(open.left + open.right) / 2, (open.top + open.bottom) / 2};
         POINT restore{};
         GetCursorPos(&restore);
-        SetCursorPos(open.left + MulDiv(70, dpi, 96), open.bottom - MulDiv(30, dpi, 96));
+        const POINT target{open.left + MulDiv(70, dpi, 96), open.bottom - MulDiv(30, dpi, 96)};
+        SetCursorPos(target.x, target.y);
         Pump(60);
+        POINT actual{};
+        GetCursorPos(&actual);
+        const HWND hitWindow = WindowFromPoint(target);
+        char hitClass[128]{};
+        GetClassNameA(hitWindow, hitClass, 128);
+        std::cout << "input target " << target.x << "," << target.y << " actual " << actual.x << "," << actual.y
+                  << " hit " << hitWindow << " foreground " << GetForegroundWindow() << " window class "
+                  << hitClass << std::endl;
         INPUT wheel{};
         wheel.type = INPUT_MOUSE;
         wheel.mi.dwFlags = MOUSEEVENTF_WHEEL;

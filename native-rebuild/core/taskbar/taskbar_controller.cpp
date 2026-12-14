@@ -67,7 +67,7 @@ bool Controller::Apply(Preferences preferences) {
     }
     return Tick();
 }
-bool Controller::RestoreOwned() {
+bool Controller::RestoreOwned(bool resumeTransparency) {
     running_ = false;
     hideApplied_ = false;
     if (!HasRecovery(record_)) {
@@ -89,6 +89,13 @@ bool Controller::RestoreOwned() {
         if (!Save(std::move(next))) { remember(error_); ++i; }
     }
     if (!RestoreHiding()) remember(error_);
+    // After an interrupted session the journal may already own the Win11
+    // background. If transparency is still requested, let Tick start the
+    // verified core once under that ownership. A recovery launch immediately
+    // followed by stop/start races Explorer's XAML service teardown.
+    if (resumeTransparency && record_.ownsCore && record_.preferences.enabled &&
+        record_.preferences.transparentTaskbar && (mode_ == Mode::Windows11X64 || mode_ == Mode::Windows11Arm64))
+        return failure == Error::None || Fail(failure);
     // Restore hiding before a potentially slow or denied core shutdown. A
     // failure restoring the background must not leave the user's taskbar hidden.
     if (record_.ownsCore) {
@@ -220,7 +227,7 @@ bool Controller::Tick() {
     hideApplied_ = false;
     Error previousCoreError = Error::None;
     if (initialRecovery_) {
-        if (!RestoreOwned()) {
+        if (!RestoreOwned(true)) {
             // Independent recovery has finished, while a previous core still
             // cannot restore. Retain only that work, rather than restoring and
             // reapplying hiding on every subsequent retry.
@@ -297,12 +304,20 @@ bool Controller::Tick() {
             error = port_.StopCore(true);
             if (error != Error::None) return Fail(error);
         }
-        if (!record_.ownsCore) {
+        const bool newOwnership = !record_.ownsCore;
+        if (newOwnership) {
             auto next = record_; next.ownsCore = true;
             if (!Save(std::move(next))) return false;
         }
         if (!startedCore_) {
             error = port_.StartCore();
+            // We wrote the recovery journal before launch. If Windows never
+            // created this child, undo only that new entry. Previous sessions
+            // and failures after creation still need verified restoration.
+            if (newOwnership && error == Error::CoreDesktopLaunchDenied) {
+                auto next = record_; next.ownsCore = false;
+                if (!Save(std::move(next))) return false;
+            }
             if (error != Error::None) return Fail(error);
             startedCore_ = true;
         }

@@ -98,9 +98,11 @@ internal static class Updater {
                             if (stream.Length != asset.size || !String.Equals("sha256:"+hash,asset.digest,StringComparison.OrdinalIgnoreCase))
                                 throw new InvalidDataException("安装包校验失败");
                             status.Text = "正在升级…";
-                            // The installer replaces this helper too. Release our executable before setup starts copying.
+                            // Inno Setup requests admin rights itself. Launch from the current
+                            // desktop so its runasoriginaluser entry can restore the shell
+                            // at the same integrity level as Explorer after installation.
                             Process.Start(new ProcessStartInfo(file,"/SILENT /NORESTART /LULUDESKUPDATE=1")
-                                { UseShellExecute = true, Verb = "runas" });
+                                { UseShellExecute = true });
                             folder = null;
                         }
                         form.Close();

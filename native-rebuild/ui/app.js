@@ -35,6 +35,7 @@ import { modules, widgets, localizedItem } from "./catalog.js";
 import { isWindowDragTarget } from "./window-interaction.js";
 import { mountMusicDrop } from "./music-drop.js";
 import { mountApplicationSettings } from "./application-settings.js";
+import {renderRelease} from './desktop-tools.js';
 import { createNoticeController } from "./notice.js";
 import { createLumeModalController } from "./lume-modal.js";
 import { setLanguage, t } from "./localization.js";
@@ -160,8 +161,11 @@ const titlebar = mountTitlebar(
   bridge,
   notify,
   { onSettings: showApplicationSettings, onMusic: () => {
-    if(state.view!=="music"&&musicViewState?.screen==="desktop")musicViewState={...musicViewState,screen:"home"};
-    dispatch(state.view==="music"?{type:"music-leave"}:{type:"navigate",view:"music"});
+    tab="home";
+    state={...state,islandStyleWidget:"music"};
+    if(state.view==="dynamicIsland")render();
+    else dispatch({type:"navigate",view:"dynamicIsland"});
+    content.querySelector('[data-island-styles]')?.scrollIntoView({block:"nearest"});
   }, onLogout: () => applicationSettings.logout() },
 );
 const modal = createLumeModalController(document, {
@@ -180,6 +184,7 @@ const modal = createLumeModalController(document, {
   },
 });
 const applicationSettings = mountApplicationSettings(content, {
+  onAbout: renderRelease,
   bridge,
   diagnostics,
   getDiagnosticsContext: () => ({
@@ -383,7 +388,6 @@ function render() {
       break;
     case "music":
       dispatch({type:'navigate',view:'dynamicIsland'});return;
-      break;
     case "search":
       content.innerHTML = search({...state,musicDesktop:musicDesktopState});
       break;
@@ -679,6 +683,15 @@ const unsubscribe = bridge.subscribe((message) => {
       titlebar.updateAccount(message);
     }
   } else if (message.type === "navigate") {
+    if(message.page==="home"){
+      notices.dismiss();
+      modal.close();
+      if(state.view!=="home" || state.history.length){
+        state={...state,view:"home",history:[],query:"",musicReturn:null};
+        render();
+      }
+      return;
+    }
     if (message.page === "applicationSettings") {
       showApplicationSettings(message.section);
       return;
@@ -746,4 +759,3 @@ content.addEventListener('change',event=>{
   localStorage.setItem('global-transparency',String(value));
   for(const component of glassComponents)bridge.glassSettings('set',{component,key:'transparency',value,final:true});
 });
-import './desktop-tools.js';

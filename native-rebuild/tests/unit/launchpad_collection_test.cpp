@@ -91,6 +91,8 @@ int main(){
         for(const auto& path:order)for(const auto& entry:previous)if(entry.path==path){entries.push_back(entry);break;}
     };
     LaunchpadPorts ports;
+    std::vector<std::string> iconQueue;
+    ports.requestIcons=[&](std::vector<std::string> paths){iconQueue=std::move(paths);};
     ports.entries=[&]{
         flat[0].previewPaths.clear();
         for(std::size_t i=0;i<std::min<std::size_t>(4,members.size());++i)flat[0].previewPaths.push_back(members[i].path);
@@ -136,9 +138,32 @@ int main(){
         inCollection=false;window->SetCollection("","");window->Refresh();return true;
     };
     LaunchpadWindow pad(GetModuleHandleW(nullptr),ports);window=&pad;
+    const auto initialCount=flat.size();
+    for(int i=27;i<320;++i)flat.push_back({"C:\\Fixture\\app"+std::to_string(i)+".exe","App "+std::to_string(i),false});
+    Check(pad.Prepare({},true),"prepares icons before the first open");
+    Check(!iconQueue.empty()&&iconQueue.front()==members.front().path&&iconQueue.size()<=45,
+          "prepare prioritizes folder previews and limits work to two pages");
     Check(pad.Show({},true),"launchpad opens");
     original=reinterpret_cast<WNDPROC>(SetWindowLongPtrW(pad.Handle(),GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(Procedure)));
     pad.Settle();auto layout=Layout(pad);
+    pad.Turn(pad.Pages()-1);pad.Settle();
+    Check(iconQueue.front()==pad.PageEntries().front().path&&iconQueue.back()==flat.back().path,
+          "later pages can load apps beyond the first 256 paths");
+    SetWindowTextW(pad.SearchHandle(),L"App 292");
+    Check(iconQueue==std::vector<std::string>{flat[293].path},"search promotes only matching app icons");
+    SetWindowTextW(pad.SearchHandle(),L"");
+    flat.resize(initialCount);pad.Refresh();pad.Settle();
+    // A background scan can replace the pressed tile before the first move.
+    // It must cancel that gesture, not drag or launch the new occupant.
+    const auto heldCell=LaunchpadWindow::Cell(layout,3);
+    const auto heldPoint=At(pad,heldCell.x+heldCell.width/2,heldCell.y+heldCell.height/2);
+    SendMessageW(pad.Handle(),WM_LBUTTONDOWN,MK_LBUTTON,heldPoint);
+    Check(GetCapture()==pad.Handle(),"button-down captures the old app tile");
+    std::swap(flat[3],flat[4]);pad.Refresh();
+    Check(GetCapture()!=pad.Handle(),"changed catalogue cancels a press on a replaced tile");
+    SendMessageW(pad.Handle(),WM_LBUTTONUP,0,heldPoint);
+    Check(opens==0&&pad.Visible(),"release after refresh never opens the replacement app");
+    std::swap(flat[3],flat[4]);pad.Refresh();pad.Settle();
     SaveFrame(pad,L"flat.bmp");
     for(std::size_t i=0;i<4;++i)Check(requestedIcons.count(members[i].path)!=0,"flat tile requests actual member thumbnail");
     pad.BeginRename("c1",flat[0].name);

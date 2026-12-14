@@ -435,7 +435,7 @@ struct DesktopApplication::State {
                 value.managerWindow=[this]{return window.Handle();};
                 if(!value.nowPlaying)value.nowPlaying=[this]{return NowPlayingCover();};return value;}(),
             Notifier(ManagerPage::Dock),
-            [this]{Open(ManagerPage::Home);},[this]{Open(ManagerPage::Dock);},[this]{return visible;}),
+            [this]{Open(ManagerPage::Home);},[this]{Open(ManagerPage::Dock);},[this]{return ManagerPresented();}),
         systemMedia(),
         dynamicIsland(instance, IslandOptions()),
         desktopIcons(instance,this->options.desktopIconsPreferencesPath,
@@ -480,7 +480,7 @@ struct DesktopApplication::State {
             islandTodos.Changed();
             calendar.ForEach([](CalendarSession& session){session.RefreshTodos();});todayTodo.Refresh();dynamicIsland.RefreshTodos();
             if(remindersStarted)reminders.Refresh();
-            if(ready&&visible)Post(todoBoard.State());
+            if(ready&&ManagerPresented())Post(todoBoard.State());
         });
         if(options.verification)window.ConfigureMusicDrop([this](std::vector<std::wstring> paths){
             if(!this->options.musicLibrary.root.empty()) {
@@ -612,6 +612,10 @@ struct DesktopApplication::State {
             if(!visible)materialPermission.Cancel();
             if(!visible)dynamicIsland.ReleasePreview();
             if(!visible){radial.CancelCapture();musicLibrary.SetVisible(false);musicFonts.Cancel();musicBackground.CancelActive();musicBackground.SetVisible(false);}
+            if(window.InTray()){
+                calendar.ForEach([](CalendarSession& session){session.CancelEditor();});
+                dock.Refresh();
+            }
             if(visible && ready && !exiting) {PostCurrentState();}
         });
         ConfigureServiceLifecycle();
@@ -828,6 +832,7 @@ struct DesktopApplication::State {
             :L"{\"version\":1,\"type\":\"reminder-status\",\"available\":false}");
     }
     void Wake(){if(thread)PostThreadMessageW(thread,lume::window_ids::ShellWakeMessage,0,0);}
+    bool ManagerPresented() const {return visible && !window.InTray();}
     void RecordDiagnosticMessage(std::string_view bytes) {diagnosticOperations.Record(bytes);}
     void Post(const std::wstring& message){
         TraceState(message);
@@ -843,11 +848,14 @@ struct DesktopApplication::State {
             mismatchChanged=before.value("mismatches",nlohmann::json::array())!=
                 after.value("mismatches",nlohmann::json::array());
         } }
-        window.Post(message);
+        // A suspended renderer would queue every background snapshot. It gets
+        // fresh state on resume. Keep one-shot replies to pending user actions.
+        if(!window.InTray() || message.find(L"\"diagnostic-report-state\"")!=std::wstring::npos)
+            window.Post(message);
         const auto observer=options.onMessage;
         if(options.verification&&observer)observer(message);
-        if((newEvent||mismatchChanged)&&ready&&visible&&!exiting)PostDiagnosticsState();
-        if(newEvent&&!visible&&!exiting)NotifyDiagnosticIssue();
+        if((newEvent||mismatchChanged)&&ready&&ManagerPresented()&&!exiting)PostDiagnosticsState();
+        if(newEvent&&!ManagerPresented()&&!exiting)NotifyDiagnosticIssue();
     }
     // Each module state change that touches its health goes to the runtime
     // log, so a report shows when (and in which order) things went wrong.
@@ -1019,8 +1027,8 @@ struct DesktopApplication::State {
         const bool newEvent=LatestEventIdentity(before)!=LatestEventIdentity(after);
         const bool mismatchChanged=before.value("mismatches",nlohmann::json::array())!=
             after.value("mismatches",nlohmann::json::array());
-        if(ready&&visible&&!exiting&&(newEvent||mismatchChanged))PostDiagnosticsState();
-        if(newEvent&&!visible&&!exiting)NotifyDiagnosticIssue();
+        if(ready&&ManagerPresented()&&!exiting&&(newEvent||mismatchChanged))PostDiagnosticsState();
+        if(newEvent&&!ManagerPresented()&&!exiting)NotifyDiagnosticIssue();
     }
     void Navigate(){
         if(!ready||!navigation)return;
@@ -1100,6 +1108,7 @@ struct DesktopApplication::State {
         Post(moments.State());
         Post(almanac.State());
         Post(todayTodo.State());
+        Post(todoBoard.State());
         Post(weather.State());
         Post(organizer.State());
         if(options.radialVisible)Post(radial.State());
@@ -1123,7 +1132,17 @@ struct DesktopApplication::State {
     void Open(ManagerPage page){
         if(exiting||(!options.radialVisible&&page==ManagerPage::Radial)||(!options.minimizeVisible&&page==ManagerPage::MinimizeAnimation))return;
         navigation=page;
-        if(visible){window.Present();Navigate();}
+        if(visible){
+            const bool fromTray=window.InTray();
+            const auto started=GetTickCount64();
+            window.Present();
+            if(fromTray){
+                dock.Refresh();
+                if(page==ManagerPage::Home)Post(L"{\"version\":1,\"type\":\"navigate\",\"page\":\"home\"}");
+                diag::Log("webview-startup","tray-resume elapsedMs="+std::to_string(GetTickCount64()-started));
+            }
+            Navigate();
+        }
         else {opening=true;Wake();}
     }
     void CloseManager(){materialPermission.Cancel();radial.CancelCapture();calendar.ForEach([](CalendarSession& session){session.CancelEditor();});window.RequestClose();}
@@ -1224,6 +1243,9 @@ struct DesktopApplication::State {
             {},
             diagnostics::FeatureEnabled?std::function<void()>([this]{ObserveNativeEffects();}):std::function<void()>{});
         diagnosticTray=trayAvailable?&tray:nullptr;
+        window.ConfigureTrayRetention([this]{
+            return !exiting && diagnosticTray && (options.startHidden || lifecycle.HasWork());
+        });
         // The tray window lives on this UI thread: it answers the hang probe.
         if(trayAvailable&&!options.verification)lume::platform::windows::diag::StartHangWatch(tray.Window());
         if(trayAvailable&&!options.verification)StartDiagnosticJob(DiagnosticJob::StartupCheck,{});
@@ -1369,7 +1391,12 @@ int RunDesktopApplication(HINSTANCE instance){
     if(!singleton)return 1;
     if(GetLastError()==ERROR_ALREADY_EXISTS){
         HWND existing=FindWindowW(lume::window_ids::TrayClass,nullptr);
-        if(existing&&launch.kind!=lume::platform::windows::ShellLaunchKind::TrayOnly)PostMessageW(existing,lume::window_ids::TrayOpenMessage,0,0);
+        if(existing&&launch.kind!=lume::platform::windows::ShellLaunchKind::TrayOnly){
+            DWORD process=0;
+            GetWindowThreadProcessId(existing,&process);
+            if(process)AllowSetForegroundWindow(process);
+            PostMessageW(existing,lume::window_ids::TrayOpenMessage,0,0);
+        }
         CloseHandle(singleton);return 0;
     }
     lume::shell::DesktopApplicationOptions options;

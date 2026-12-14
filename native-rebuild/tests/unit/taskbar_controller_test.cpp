@@ -30,7 +30,8 @@ class Port final : public ITaskbarPort {
 public:
     Files* files = nullptr;
     int touches = 0, starts = 0, stops = 0, writes = 0, releases = 0, resetFailures = 0;
-    bool autoHide = false, core = false, failRestore = false, failStart = false;
+    bool autoHide = false, core = false, failRestore = false;
+    Error startError = Error::None;
     bool fullyHidden = false, failHide = false;
     std::vector<Visibility> visibility;
     Mode mode = Mode::Classic;
@@ -82,7 +83,7 @@ public:
     Error StartCore() override {
         Record before; Check(files && Decode(files->data.at("taskbar.json"), before) && before.ownsCore,
                              "durable core recovery precedes launch");
-        ++starts; ++touches; if (failStart) return Error::CoreStart; core = true; return Error::None;
+        ++starts; ++touches; if (startError != Error::None) return startError; core = true; return Error::None;
     }
     void ResetCoreFailure() override { ++resetFailures; }
     bool CoreAlive() const override { return core; }
@@ -197,6 +198,46 @@ int main() {
         Check(c.Apply(p) && !win11.core && win11.autoHide, "disable transparency keeps requested auto-hide");
         Check(c.Shutdown() && !win11.autoHide && c.Snapshot().preferences.enabled,
               "shutdown restores system and preserves requested enable preference");
+    }
+    for (const bool hide : {false, true}) {
+        Files fresh; RecordStore journal(fresh);
+        Port win11; win11.files = &fresh; win11.mode = Mode::Windows11X64;
+        win11.startError = Error::CoreDesktopLaunchDenied;
+        Controller c(journal, "taskbar.json", win11);
+        Preferences on; on.enabled = true; on.autoHideTaskbar = hide;
+        Check(!c.Apply(on) && c.Snapshot().error == Error::CoreDesktopLaunchDenied &&
+              RequiresExplicitRetry(c.Snapshot().error) && std::string(ErrorName(c.Snapshot().error)) == "core-access-denied",
+              "desktop launch denial remains visible and requires explicit retry");
+        const auto saved = journal.Load("taskbar.json").record;
+        Check(saved.preferences == on && !saved.ownsCore && saved.ownsAutoHide == hide &&
+              c.Snapshot().pendingRecovery == hide && win11.autoHide == hide,
+              "a denied process creation rolls back only the new core reservation");
+        Check(c.Apply({}) && c.Shutdown() && !win11.autoHide && win11.starts == 1 && !win11.stops &&
+              !HasRecovery(journal.Load("taskbar.json").record),
+              "disable and exit restore hiding without starting recovery for a nonexistent child");
+    }
+    for (const bool previousOwner : {false, true}) {
+        Files previous; RecordStore journal(previous);
+        Record on; on.preferences.enabled = true; on.ownsCore = previousOwner;
+        Check(journal.Save("taskbar.json", on), "save Windows 11 ownership before denied attach");
+        Port win11; win11.files = &previous; win11.mode = Mode::Windows11X64;
+        win11.startError = previousOwner ? Error::CoreDesktopLaunchDenied : Error::CoreAccessDenied;
+        Controller c(journal, "taskbar.json", win11);
+        Check(!c.Tick() && c.Snapshot().pendingRecovery && journal.Load("taskbar.json").record.ownsCore,
+              "a previous reservation or a denial after process creation still needs recovery");
+    }
+    {
+        Files previous; RecordStore journal(previous);
+        Record abandoned; abandoned.ownsCore = true; abandoned.preferences.enabled = true;
+        abandoned.ownsAutoHide = true; abandoned.originalAutoHide = false;
+        Check(journal.Save("taskbar.json", abandoned), "write interrupted Windows 11 session");
+        Port win11; win11.files = &previous; win11.mode = Mode::Windows11X64; win11.autoHide = true;
+        Controller c(journal, "taskbar.json", win11);
+        Check(c.Tick() && c.Tick() && win11.starts == 1 && !win11.stops && !win11.autoHide &&
+              c.Journal().ownsCore && !c.Journal().ownsAutoHide && c.Snapshot().running,
+              "resume transparency once without a recovery stop/start or stale hiding");
+        Check(c.Shutdown() && win11.stops == 1 && !HasRecovery(c.Journal()),
+              "resumed core still restores on shutdown");
     }
     {
         Record abandoned; abandoned.ownsAutoHide = true; abandoned.originalAutoHide = false;

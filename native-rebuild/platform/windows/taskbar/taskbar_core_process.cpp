@@ -129,6 +129,30 @@ TaskbarCoreDiagnostics ReadTaskbarCoreDiagnostics(const std::filesystem::path& p
     return result;
 }
 namespace {
+// Explorer's XAML service runs in the interactive logon. An elevated shell
+// cannot see the same COM registration (MK_E_UNAVAILABLE). Use only this
+// process's own UAC-linked, limited token and never elevate the helper.
+struct TaskbarLaunchToken {
+    HANDLE limited = nullptr;
+    ~TaskbarLaunchToken() { if (limited) CloseHandle(limited); }
+
+    bool Resolve() {
+        HANDLE current = nullptr;
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &current)) return false;
+        DWORD bytes = 0;
+        TOKEN_ELEVATION_TYPE type{};
+        const bool queried = GetTokenInformation(current, TokenElevationType, &type, sizeof(type), &bytes) != FALSE;
+        TOKEN_LINKED_TOKEN linked{};
+        if (queried && type == TokenElevationTypeFull &&
+            GetTokenInformation(current, TokenLinkedToken, &linked, sizeof(linked), &bytes)) {
+            limited = linked.LinkedToken;
+        }
+        CloseHandle(current);
+        if (!queried || type != TokenElevationTypeFull) return queried;
+        return limited && GetTokenInformation(limited, TokenElevationType, &type, sizeof(type), &bytes) &&
+            type == TokenElevationTypeLimited;
+    }
+};
 DWORD CurrentExplorerPid() {
     DWORD pid = 0;
     if (const auto window = FindWindowW(L"Shell_TrayWnd", nullptr)) GetWindowThreadProcessId(window, &pid);
@@ -280,7 +304,10 @@ struct TaskbarCoreProcess::Impl {
         // recover on the next heartbeat. Do not turn it into a sticky launch
         // failure; the independent effect status still reports that failure.
         if (report.valid && !report.serviceReady && report.error != Error::None &&
-            !taskbar::RequiresExplicitRetry(reportedFailure.load())) reportedFailure = report.error;
+            !taskbar::RequiresExplicitRetry(reportedFailure.load())) {
+            reportedFailure = report.error;
+            terminalReport = report.transparency;
+        }
         else if (report.valid && report.serviceReady && !taskbar::RequiresExplicitRetry(reportedFailure.load())) reportedFailure = Error::None;
         return report;
     }
@@ -346,13 +373,30 @@ struct TaskbarCoreProcess::Impl {
         if (!diagnosticsFile.empty()) command += L" --lume-status-file \"" + diagnosticsFile.wstring() + L"\"";
         // The kernel assigns the child to the kill-on-close job as part of
         // creation, including while suspended and before this call returns.
-        const bool started = api.createProcess(launch.executable.c_str(), command.data(), nullptr, nullptr, FALSE,
-                            CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr,
-                            launch.executable.parent_path().c_str(), &startup.StartupInfo, &created) != FALSE;
+        constexpr DWORD flags = CREATE_SUSPENDED | CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT;
+        const auto directory = launch.executable.parent_path();
+        TaskbarLaunchToken token;
+        const bool resolved = !launch.useDesktopPrivileges || token.Resolve();
+        const bool started = resolved && (token.limited
+            ? CreateProcessAsUserW(token.limited, launch.executable.c_str(), command.data(), nullptr, nullptr,
+                FALSE, flags, nullptr, directory.c_str(), &startup.StartupInfo, &created)
+            : api.createProcess(launch.executable.c_str(), command.data(), nullptr, nullptr, FALSE,
+                flags, nullptr, directory.c_str(), &startup.StartupInfo, &created));
+        const DWORD launchError = started ? ERROR_SUCCESS : GetLastError();
         DeleteProcThreadAttributeList(attributes);
         if (!started) {
-            Close(); return Error::CoreStart;
+            diag::Log("taskbar", "core launch failed, Windows error " + std::to_string(launchError));
+            Close();
+            if (!resolved || token.limited) {
+                reportedFailure = Error::CoreDesktopLaunchDenied;
+                terminalReport.effectStatus = "failed";
+                terminalReport.stage = "desktop-launch";
+                terminalReport.hresult = HRESULT_FROM_WIN32(launchError);
+                return Error::CoreDesktopLaunchDenied;
+            }
+            return Error::CoreStart;
         }
+        if (token.limited) diag::Log("taskbar", "core launched with limited desktop privileges");
         process = created.hProcess; pid = created.dwProcessId;
         const bool resumed = ResumeThread(created.hThread) != static_cast<DWORD>(-1);
         CloseHandle(created.hThread);
@@ -408,6 +452,7 @@ struct TaskbarCoreProcess::Impl {
     std::thread guard;
     std::atomic_bool guardStop{false};
     std::atomic<Error> reportedFailure{Error::None};
+    taskbar::TransparencyStatus terminalReport;
     // Separate from reportedFailure: a later heartbeat or Explorer reload must
     // not erase a dialog or fatal exit (including a manually dismissed dialog).
     std::atomic<Error> dialogFailure{Error::None};
@@ -423,12 +468,16 @@ void TaskbarCoreProcess::ResetFailure() {
     if (impl_->process && impl_->api.wait(impl_->process, 0) == WAIT_OBJECT_0) impl_->Close();
     impl_->dialogFailure = Error::None;
     impl_->reportedFailure = Error::None;
+    impl_->terminalReport = {};
 }
 Error TaskbarCoreProcess::Stop(bool previous) { return impl_->Stop(previous); }
 bool TaskbarCoreProcess::Alive() const { return impl_->Alive(); }
 bool TaskbarCoreProcess::Ready() const { return impl_->FailureOr(Error::None) == Error::None && impl_->ready && !impl_->closeRequested && impl_->Alive(); }
 bool TaskbarCoreProcess::HasProcess() const { return impl_->process != nullptr; }
 taskbar::TransparencyStatus TaskbarCoreProcess::Transparency() const {
+    // A failed startup stops writing heartbeats. Preserve the actual cause
+    // until explicit retry, never a stale confirmation of successful effects.
+    if (impl_->terminalReport.effectStatus == "failed") return impl_->terminalReport;
     return ReadTaskbarCoreDiagnostics(impl_->diagnosticsFile, impl_->pid, CurrentExplorerPid()).transparency;
 }
 bool TaskbarCoreProcess::ReloadResolved() const {

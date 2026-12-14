@@ -7,6 +7,10 @@ const dom=new JSDOM('<div id="app"><header id="titlebar"></header><main id="cont
   {url:'https://lume.local/',pretendToBeVisual:true});
 globalThis.window=dom.window;
 globalThis.document=dom.window.document;
+// Keep periodic refreshes owned by the window so closing it also stops them.
+globalThis.setInterval=window.setInterval.bind(window);
+globalThis.clearInterval=window.clearInterval.bind(window);
+globalThis.fetch=async()=>({ok:false});
 const finishStartup=installStartupBrowserApis(dom.window);
 globalThis.matchMedia=()=>({matches:true});
 const callbacks=new Set(),commands=[];
@@ -17,7 +21,7 @@ window.chrome={webview:{
 const receive=data=>callbacks.forEach(fn=>fn({data}));
 const taskbar=(fields={})=>receive({
   version:1,type:'taskbar-state',enabled:false,running:false,transparentTaskbar:true,autoHideTaskbar:true,
-  applying:false,pendingRecovery:false,taskbars:0,mode:'classic',error:'',loadStatus:'loaded',revision:0,...fields,
+  hideBehavior:'auto-hide',applying:false,pendingRecovery:false,taskbars:0,mode:'classic',error:'',loadStatus:'loaded',revision:0,...fields,
 });
 const minimize=(fields={})=>receive({
   version:1,type:'minimize-state',enabled:false,running:false,durationMs:450,restore:true,launch:false,
@@ -34,7 +38,7 @@ try {
   await import('../app.js?system-settings-dom');
   await finishStartup(commands);
   taskbar();minimize();
-  click('[data-view="desktopBeauty"]');
+  // The desktop modules now appear on the initial page.
   const taskbarToggle=find('.Card [data-action="taskbar-toggle"]');
   taskbarToggle.focus();taskbarToggle.click();
   assert.equal(commands.at(-1),'v1|taskbar|enabled|true');
@@ -48,13 +52,13 @@ try {
   assert.equal(document.activeElement,taskbarToggle);
   taskbar();
   assert.equal(taskbarToggle.getAttribute('aria-disabled'),'true','old snapshot does not complete the operation');
-  taskbar({revision:1,enabled:true,running:true});
+  taskbar({revision:1,enabled:true,running:true,effectStatus:'applied',hideApplied:true,effectiveAutoHide:true});
   assert.equal(taskbarToggle.getAttribute('aria-checked'),'true');
   assert.equal(taskbarToggle.getAttribute('aria-disabled'),'false');
   assert.equal(document.activeElement,taskbarToggle);
   click('[data-open="taskbar"]');
   assert.ok(find('[data-settings-scope="taskbar"]'));
-  assert.equal(document.querySelector('[data-action="taskbar-toggle"]'),null);
+  assert.equal(find('[data-action="taskbar-toggle"]').getAttribute('aria-checked'),'true');
   assert.match(status(),/已应用/);
   click('[data-action="taskbar-autoHide"]');
   assert.equal(commands.at(-1),'v1|taskbar|autoHide|false');
@@ -65,22 +69,41 @@ try {
   taskbar({revision:2,enabled:true,error:'apply-auto-hide',pendingRecovery:true});
   assert.equal(find('[data-action="taskbar-autoHide"]').getAttribute('aria-checked'),'true','failure restores the actual preference');
   assert.match(status(),/自动隐藏/);
-  assert.match(status(),/恢复/);
+  assert.doesNotMatch(status(),/尚未完全恢复/,'只在关闭功能时展示未完成恢复提示');
   assert.equal(find('.status').getAttribute('role'),'alert');
   assert.doesNotMatch(status(),/已应用|保存成功/);
   click('[data-action="taskbar-transparent"]');
   assert.equal(commands.at(-1),'v1|taskbar|transparent|false');
-  taskbar({revision:3,enabled:true,running:true,transparentTaskbar:false});
+  taskbar({revision:3,enabled:true,running:true,transparentTaskbar:false,hideApplied:true,effectiveAutoHide:true});
   click('[data-action="taskbar-reset"]');assert.equal(commands.at(-1),'v1|taskbar|reset');
-  taskbar({revision:4,enabled:true,running:true});
+  taskbar({revision:4,enabled:true,running:true,autoHideTaskbar:false,effectStatus:'applied'});
   click('[data-tab="details"]');
   assert.match(find('.settings-body').textContent,/关闭/);
   receive({version:1,type:'navigate',page:'taskbar'});
   assert.ok(find('[data-action="taskbar-transparent"]'));
+  const master=find('[data-action="taskbar-toggle"]');
+  master.focus();master.click();
+  assert.equal(commands.at(-1),'v1|taskbar|enabled|false');
+  assert.equal(master.getAttribute('aria-checked'),'false');
+  assert.equal(master.getAttribute('aria-busy'),'true');
+  assert.equal(find('[data-action="taskbar-transparent"]').getAttribute('aria-disabled'),'true');
+  taskbar({revision:5,autoHideTaskbar:false});
+  assert.match(status(),/任务栏美化已关闭/);
+  assert.equal(document.activeElement,master);
+  master.click();
+  assert.equal(commands.at(-1),'v1|taskbar|enabled|true');
+  taskbar({revision:6,enabled:true,running:true,autoHideTaskbar:false,effectStatus:'pending'});
+  assert.match(status(),/等待背景透明效果确认/);
+  assert.doesNotMatch(status(),/已应用/);
+  taskbar({revision:7,enabled:true,running:true,autoHideTaskbar:false,effectStatus:'applied'});
+  assert.equal(master.getAttribute('aria-checked'),'true');
+  assert.equal(master.getAttribute('aria-busy'),'false');
   click('[data-action="back"]');
-  assert.ok(find('[data-open="taskbar"]'));
+  assert.equal(find('.Card [data-action="taskbar-toggle"]').getAttribute('aria-checked'),'true');
 
-  click('[data-open="minimize"]');
+  // The animation module has no home card but its deep link remains supported.
+  assert.equal(document.querySelector('[data-open="minimize"]'),null);
+  receive({version:1,type:'navigate',page:'minimize'});
   assert.ok(find('[data-settings-scope="minimize"]'));
   const duration=find('#minimize-durationMs');
   duration.focus();duration.value='900';
@@ -122,17 +145,11 @@ try {
   assert.equal(tab.defaultPrevented,false,'pending controls do not trap focus');
   minimize({durationMs:900,engine:'classic',saved:true,result:'applied'});
   assert.match(engine.textContent,/经典样式/);assert.equal(document.activeElement,engine);
-  click('[data-action="back"]');
-  click('.Card [data-action="minimize-toggle"]');
-  assert.equal(commands.at(-1),'v1|minimize|enabled|true');
   minimize({error:'missing-host',systemError:2,result:'applied'});
-  assert.equal(find('[data-action="minimize-toggle"]').getAttribute('aria-checked'),'false');
-  assert.equal(find('[data-action="minimize-toggle"]').disabled,false,'启动失败仍可从卡片重试');
-  click('[data-open="minimize"]');
   assert.equal(document.querySelector('[data-action="minimize-toggle"]'),null);
   assert.match(status(),/32 位.*64 位/);assert.match(status(),/2/);
   assert.doesNotMatch(status(),/已保存|已应用|运行中/);
-  taskbar({revision:4,enabled:true,running:true});
+  taskbar({revision:8,enabled:true,running:true,autoHideTaskbar:false,effectStatus:'applied'});
   assert.match(status(),/32 位.*64 位/,'unrelated host messages preserve the error');
   click('[data-action="minimize-reset"]');assert.equal(commands.at(-1),'v1|minimize|reset');
   minimize({saved:true,result:'applied'});
@@ -140,9 +157,9 @@ try {
   receive({version:1,type:'navigate',page:'minimize'});
   assert.ok(find('#minimize-durationMs'));
   click('[data-action="back"]');
-  assert.ok(find('[data-open="minimize"]'));
+  assert.ok(find('[data-open="taskbar"]'));
   click('[data-action="taskbar-toggle"]');
-  taskbar({revision:5,enabled:false,pendingRecovery:true,error:'recovery'});
+  taskbar({revision:9,enabled:false,pendingRecovery:true,error:'recovery'});
   assert.match(find('#notice').textContent,/恢复/);
   assert.doesNotMatch(find('#notice').textContent,/已应用|保存成功/);
   console.log('系统设置 DOM 回归通过：卡片启停、准确命令、异步确认、真实失败、草稿与焦点保留、重复输入阻断和重置返回。');

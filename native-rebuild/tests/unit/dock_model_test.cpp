@@ -1,5 +1,6 @@
 #include "core/dock/dock_model.h"
 #include "core/ui/page_bridge.h"
+#include "platform/windows/dock/dock_sources.h"
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -33,6 +34,28 @@ int main() {
     Check(items[0].name == "Apps" && items[1].name == "calc.exe" && items[2].name == "notes.txt" && items[3].name == "Zed",
           "items are sorted by case-insensitive name; shortcuts drop .lnk");
     Check(items[2].added && items[1].added && !items[0].added, "user-added items are marked even when also on the desktop");
+    {
+        using lume::platform::windows::dock_sources::ShortcutIdentity;
+        const auto identity = [](std::string_view args) {
+            return ShortcutIdentity("C:\\Apps\\Weixin.exe", "微信", args, "C:\\Apps");
+        };
+        Check(identity("--scene=startmenu") == identity("--scene=desktop"),
+              "installer source markers do not create a second tile");
+        Check(identity("--scene=desktop --profile=user") != identity("--scene=desktop") &&
+              identity("--scene=startmenu") != ShortcutIdentity("C:\\Apps\\Weixin.exe", "微信", "--scene=startmenu", "C:\\Other"),
+              "launch profiles and different working directories remain distinct");
+        Check(ShortcutIdentity("C:\\Tools\\host.exe", "Host", "--scene=desktop", "") !=
+              ShortcutIdentity("C:\\Tools\\host.exe", "Host", "--scene=startmenu", ""),
+              "unknown programs retain all their arguments");
+        const std::string kept = "C:\\Desktop\\Tool.lnk", twin = "C:\\Programs\\Tool.lnk";
+        const std::map<std::string, std::vector<std::string>> folded{{key(kept), {twin}}};
+        const auto merged = LaunchpadItems({"C:\\Desktop\\Alpha.lnk", kept}, {twin}, {twin}, key, key, {}, {}, folded);
+        Check(merged.size() == 2 && merged.front().path == kept && merged.front().added,
+              "a saved shortcut twin restores its order without recreating an extra tile");
+        const auto grouped = LaunchpadItems({kept}, {twin}, {}, key, key, {{"c", "Group", {twin}}}, {}, folded);
+        Check(grouped.size() == 1 && grouped.front().collection && grouped.front().previewPaths.front() == twin,
+              "a saved collection membership also hides the newly discovered twin");
+    }
 
     // Removing from the launchpad: added items leave `added`, desktop items are
     // hidden (the file stays); adding the path again shows it once more.
@@ -130,20 +153,20 @@ int main() {
     const std::vector<std::string> targets{"C:\\Program Files\\Chrome\\chrome.exe", "C:\\Apps\\music.exe"};
     const auto dockItems = DockItems(pinned, targets,
         {{"c:\\program files\\chrome\\CHROME.EXE", "Chrome"}, {"C:\\Apps\\editor.exe", "Editor"}, {"C:\\Apps\\editor.exe", "Editor"}}, key);
-    Check(dockItems.size() == 7, "launchpad, Luludesk, 2 pinned, separator, 2 running");
+    Check(dockItems.size() == 6, "launchpad, Luludesk, 2 pinned, separator, 1 unpinned running");
     Check(dockItems[0].kind == Kind::Launchpad && dockItems[1].kind == Kind::Luludesk, "fixed first two items");
     Check(dockItems[2].kind == Kind::Pinned && dockItems[2].running && dockItems[2].name == "Chrome", "shortcut target matches running program");
     Check(dockItems[3].kind == Kind::Pinned && !dockItems[3].running, "idle pinned program has no dot");
-    Check(dockItems[4].kind == Kind::Separator && dockItems[5].kind == Kind::Running && dockItems[5].name == "Chrome" &&
-          dockItems[6].kind == Kind::Running && dockItems[6].name == "Editor" && dockItems[6].running,
-          "pinned apps also appear on the right, with duplicate windows grouped once");
+    Check(dockItems[4].kind == Kind::Separator && dockItems[5].kind == Kind::Running &&
+          dockItems[5].name == "Editor" && dockItems[5].running,
+          "pinned apps keep their dot, only unpinned programs need a running icon");
     Check(DockItems({}, {}, {}, key).size() == 2, "no separator without running extras");
     {   // A launcher whose UI runs from a subfolder under another name keeps one icon.
         const std::vector<std::string> launcher{"C:\\Users\\a\\Desktop\\WeGame.lnk"};
         const std::vector<std::string> launcherTarget{"C:\\Program Files (x86)\\WeGame\\wegame.exe"};
         const auto claimed = DockItems(launcher, launcherTarget,
             {{"C:\\Program Files (x86)\\WeGame\\x64\\wegameui.exe", "WeGame UI"}}, key);
-        Check(claimed.size() == 5 && claimed[2].running && claimed[4].kind == Kind::Running &&
+        Check(claimed.size() == 3 && claimed[2].running &&
               claimed[2].runningProgram == "C:\\Program Files (x86)\\WeGame\\x64\\wegameui.exe",
               "pinned launcher claims its UI program from a subfolder");
         const auto sibling = DockItems(launcher, launcherTarget,
@@ -152,6 +175,10 @@ int main() {
         const auto shared = DockItems({"C:\\Apps\\music.exe"}, {"C:\\Apps\\music.exe"},
             {{"C:\\Apps\\tools\\editor.exe", "Editor"}}, key);
         Check(shared.size() == 5 && !shared[2].running, "a shallow shared folder does not claim programs");
+        const auto document = DockItems({"C:\\Users\\Test\\Desktop\\readme.txt"}, {},
+            {{"C:\\Users\\Test\\Desktop\\Tools\\editor.exe", "Editor"}}, key);
+        Check(document.size() == 5 && !document[2].running && document[4].kind == Kind::Running,
+              "a pin for a document does not swallow a nested app's only running icon");
         const auto system = DockItems({"C:\\Windows\\System32\\cmd.exe"}, {"C:\\Windows\\System32\\cmd.exe"},
             {{"C:\\Windows\\System32\\wbem\\wmic.exe", "WMIC"}}, key);
         Check(system.size() == 5 && !system[2].running, "Windows folders never claim programs");
@@ -190,8 +217,8 @@ int main() {
         Check(quiet.size() == 3 && quiet.back().kind == Kind::Pinned, "resident widgets alone add no running Luludesk or separator");
         manager.lumeVisible = true;
         const auto both = DockItemsFor(manager, targets, other, key, executable, true);
-        Check(both.size() == 7 && both[2].kind == Kind::Luludesk && both.back().kind == Kind::Running &&
-              MotionKey(both[2]) != MotionKey(both.back()), "fixed and running Luludesk have independent animation identities");
+        Check(both.size() == 6 && both[2].kind == Kind::Luludesk && both.back().name == "Editor",
+              "an open manager with a fixed Luludesk icon needs no second icon");
         auto duplicate = other;
         duplicate.push_back({"c:\\luludesk\\LULUDESK.EXE", "Luludesk"});
         Check(DockItemsFor(manager, targets, duplicate, key, executable, true).size() == both.size(),
@@ -260,15 +287,13 @@ int main() {
             {launcherUi, "WeGame UI", false, 12}, {"C:\\Apps\\editor.exe", "Editor"},
             {"C:\\Apps\\editor.exe", "Editor duplicate"}, {targets[1], "Music", true}};
         const auto before = DockItemsFor(visibility, resolved, active, key, executable, true);
-        Check(before.size() == 10 && before[5].kind == Kind::Separator &&
-              before[6].name == "Chrome" && before[7].name == "WeGame UI" &&
-              before[8].name == "Editor" && before[9].path == executable,
-              "enabled running section preserves first-seen app order and the open manager");
+        Check(before.size() == 7 && before[5].kind == Kind::Separator && before[6].name == "Editor",
+              "icon mode shows each of the fixed launcher, pinned program and manager just once");
         visibility.runningPreview = true;
         const auto previews = DockItemsFor(visibility, resolved, active, key, executable, true);
-        Check(previews.size() == before.size() && previews[7].window == 12 && !before[7].window &&
-              previews[3].running && !previews[3].window && MotionKey(previews[7]) == MotionKey(before[7]) &&
-              Movable(previews[7]), "preview style keeps pinned icons, app grouping and drag identity");
+        Check(previews.size() == 8 && previews[6].window == 12 && previews[7].name == "Editor" &&
+              previews[3].running && !previews[3].window && MotionKey(previews[6]) != MotionKey(previews[3]) &&
+              Movable(previews[6]), "preview mode keeps the real thumbnail and avoids icon-only duplicates");
         const auto savedPins = visibility.pinned;
         visibility.showRunning = false;
         const auto hidden = DockItemsFor(visibility, resolved, active, key, executable, true);
@@ -296,6 +321,7 @@ int main() {
               }), "an open manager cannot recreate the hidden running section when its fixed icon is also hidden");
         visibility.lumeVisible = true;
         visibility.showRunning = true;
+        visibility.runningPreview = false;
         const auto restoredRunning = DockItemsFor(visibility, resolved, active, key, executable, true);
         Check(restoredRunning.size() == before.size() && std::equal(before.begin(), before.end(), restoredRunning.begin(),
               [](const auto& a, const auto& b) {

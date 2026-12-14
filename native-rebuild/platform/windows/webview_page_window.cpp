@@ -43,9 +43,12 @@ constexpr UINT kWallpaperDropMessage = WM_APP + 25;
 constexpr UINT kApplicationCommandMessage = WM_APP + 26;
 constexpr UINT kLifecycleCleanupMessage = WM_APP + 27;
 constexpr UINT kMusicDropMessage = WM_APP + 28;
+constexpr UINT kReleaseWindow = WM_APP + 29;
 constexpr UINT_PTR kStartupTimeout = 1;
 constexpr UINT_PTR kCleanupTimeout = 2;
 constexpr UINT_PTR kIntegrityPoll = 3;
+constexpr UINT_PTR kTrayExpiry = 4;
+constexpr ULONGLONG kTrayRetentionMs = 10 * 60 * 1000;
 constexpr UINT kMaxDroppedFiles = 32;
 constexpr auto kWebView3Id = L"{A0D6DF20-3B92-416D-AA0C-437A9C727857}";
 constexpr auto kController2Id = L"{c979903e-d4ca-4228-92eb-47ee3fa96eab}";
@@ -211,6 +214,9 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
     MusicDropHandler musicDropHandler;
     ApplicationCommandHandler applicationHandler;
     VisibilityHandler visibilityHandler;
+    std::function<bool()> canRetain;
+    bool inTray = false;
+    ULONGLONG hiddenAt = 0;
     std::wstring wallpaperMediaDirectory;
     std::wstring musicFontDirectory;
     MusicFontAssetLookup musicFontAssetLookup;
@@ -229,7 +235,7 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
     bool suspendInFlight = false, gameCovered = false;
     void UpdateVisibility(bool minimized) {
         if (closing) return;
-        const bool show=!gameCovered && !minimized;
+        const bool show=!inTray && !gameCovered && !minimized;
         if (controller) controller->put_IsVisible(show);
         const auto actions=show ? lifecycle.OnVisible() : lifecycle.OnHidden();
         ApplyLifecycleActions(actions);
@@ -252,6 +258,7 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
         if (hwnd) KillTimer(hwnd, kStartupTimeout);
         if (hwnd) KillTimer(hwnd, kCleanupTimeout);
         if (hwnd) KillTimer(hwnd, kIntegrityPoll);
+        if (hwnd) KillTimer(hwnd, kTrayExpiry);
         integrityTask.reset();
         if (view) {
             if (messageRegistered) view->remove_WebMessageReceived(messageToken);
@@ -807,7 +814,11 @@ LRESULT CALLBACK WebViewPageWindow::WindowProc(HWND hwnd, UINT message, WPARAM w
         }
         return 0;
     case WM_TIMER:
-        if(wparam==kIntegrityPoll)state->CompleteIntegrity();
+        if(wparam==kTrayExpiry){
+            if(state->inTray && (GetTickCount64()-state->hiddenAt>=kTrayRetentionMs || !state->canRetain()))
+                DestroyWindow(hwnd);
+        }
+        else if(wparam==kIntegrityPoll)state->CompleteIntegrity();
         else if(wparam==kCleanupTimeout){KillTimer(hwnd,kCleanupTimeout);state->ApplyLifecycleActions(state->lifecycle.OnCleanupTimeout());}
         else if (wparam == kStartupTimeout && !state->ready) state->Fail(L"界面初始化超时", HRESULT_FROM_WIN32(ERROR_TIMEOUT));
         return 0;
@@ -832,7 +843,18 @@ LRESULT CALLBACK WebViewPageWindow::WindowProc(HWND hwnd, UINT message, WPARAM w
         buffer.Present(state->fullscreen?0.f:static_cast<float>(34*zoom*dpi));
         EndPaint(hwnd, &paint); return 0;
     }
-    case WM_CLOSE: DestroyWindow(hwnd); return 0;
+    case WM_CLOSE:
+        if(state->inTray)return 0;
+        if(state->ready && state->error.empty() && IsWindowVisible(hwnd) && IsWindowEnabled(hwnd) &&
+            state->canRetain && state->canRetain() && SetTimer(hwnd,kTrayExpiry,5000,nullptr)){
+            state->inTray=true;
+            state->hiddenAt=GetTickCount64();
+            ShowWindow(hwnd,SW_HIDE);
+            state->UpdateVisibility(true);
+            return 0;
+        }
+        [[fallthrough]];
+    case kReleaseWindow: DestroyWindow(hwnd); return 0;
     case WM_DESTROY: state->Close(); if(!state->ending)PostQuitMessage(state->result); return 0;
     case WM_NCDESTROY: state->hwnd = nullptr; SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); break;
     }
@@ -852,6 +874,7 @@ int WebViewPageWindow::Run(HINSTANCE instance,CommandHandler handler,bool verifi
     state_->musicFontAssetLookup=musicFontAssetLookup_;
     state_->applicationHandler=applicationHandler_;
     state_->visibilityHandler=visibilityHandler_;
+    state_->canRetain=canRetain_;
     if(verification) {
         state_->verificationReadyScript=verificationReadyScript;
         if(verificationRasterDpi) {
@@ -944,6 +967,10 @@ void WebViewPageWindow::ConfigureApplicationCommands(ApplicationCommandHandler h
 void WebViewPageWindow::ConfigureVisibility(VisibilityHandler handler) {
     visibilityHandler_=std::move(handler);
 }
+void WebViewPageWindow::ConfigureTrayRetention(std::function<bool()> canRetain) {
+    canRetain_=std::move(canRetain);
+}
+bool WebViewPageWindow::InTray() const { return state_ && state_->inTray; }
 bool WebViewPageWindow::SetInterfaceScale(int percent) {
     if (percent<50 || percent>75) return false;
     if (state_ && state_->hwnd && !state_->SetScale(percent)) return false;
@@ -955,14 +982,21 @@ void WebViewPageWindow::SetGameCovered(bool covered) {
     state_->gameCovered=covered;
     state_->UpdateVisibility(IsIconic(state_->hwnd)!=FALSE);
 }
-void WebViewPageWindow::RequestClose() { if (state_ && state_->hwnd) PostMessageW(state_->hwnd, WM_CLOSE, 0, 0); }
+void WebViewPageWindow::RequestClose() { if (state_ && state_->hwnd) PostMessageW(state_->hwnd, kReleaseWindow, 0, 0); }
 HWND WebViewPageWindow::Handle() const { return state_?state_->hwnd:nullptr; }
 void WebViewPageWindow::Post(const std::wstring& message) { if (state_) state_->Post(message); }
 void WebViewPageWindow::Present() {
     if (!state_ || !state_->hwnd || (!state_->ready&&state_->error.empty())) return;
+    const bool fromTray=state_->inTray;
+    if(fromTray){
+        KillTimer(state_->hwnd,kTrayExpiry);
+        state_->inTray=false;
+        state_->gameCovered=false;
+        state_->UpdateVisibility(false);
+    }
     ShowWindow(state_->hwnd, IsIconic(state_->hwnd) ? SW_RESTORE : SW_SHOW);
     SetForegroundWindow(state_->hwnd);
     desktop_level::ManagerSelected();
-    state_->Post(L"{\"version\":1,\"type\":\"visibility\",\"visible\":true}");
+    if(!fromTray)state_->Post(L"{\"version\":1,\"type\":\"visibility\",\"visible\":true}");
 }
 }

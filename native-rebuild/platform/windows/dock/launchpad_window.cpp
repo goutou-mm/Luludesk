@@ -477,6 +477,7 @@ struct LaunchpadWindow::Impl {
     // Dragging (indices into `shown`).
     bool transientCollectionDrag = false;
     int pressed = -1, dragged = -1, drop = -1;
+    bool rejectedDragOut = false;
     bool outside = false;  // the dragged item is over the Dock
     bool refreshPending = false;
     POINT pressPoint{};
@@ -697,10 +698,29 @@ struct LaunchpadWindow::Impl {
     int PageSize() const {const auto layout=CurrentLayout();return std::max(1,layout.columns*layout.rows);}
     int Pages() const { return std::max(1, static_cast<int>((shown.size() + PageSize() - 1) / PageSize())); }
     std::vector<dock::Entry> PageEntries() const {
-        const auto preview = Preview();
+        // Outside reordering, only copy this page, not the full app catalogue
+        // on every spring frame and icon notification.
+        const auto reordered = dragged >= 0 && drop >= 0 ? Preview() : std::vector<dock::Entry>{};
+        const auto& preview = reordered.empty() ? shown : reordered;
         const std::size_t begin = std::min(preview.size(), static_cast<std::size_t>(std::max(0, page)) * PageSize());
         const std::size_t end = std::min(preview.size(), begin + PageSize());
         return {preview.begin() + static_cast<std::ptrdiff_t>(begin), preview.begin() + static_cast<std::ptrdiff_t>(end)};
+    }
+    void RequestPageIcons() const {
+        if (!ports.requestIcons) return;
+        const auto count = static_cast<std::size_t>(PageSize());
+        const auto begin = static_cast<std::size_t>(page) * count;
+        const auto end = std::min(shown.size(), begin + 2 * count);
+        std::vector<std::string> paths;
+        for (auto i = begin; i < end; ++i) {
+            const auto& item = shown[i];
+            if (!item.collection) paths.push_back(item.path);
+            else {
+                const auto& preview = item.previewPaths;
+                paths.insert(paths.end(), preview.begin(), preview.begin() + std::min<std::size_t>(4, preview.size()));
+            }
+        }
+        ports.requestIcons(std::move(paths));
     }
     // Content scale: uniform, the smaller spread, so icons never stretch.
     // The rise (OpenDrop) follows the unfolding itself, not the fade, so the
@@ -818,8 +838,20 @@ struct LaunchpadWindow::Impl {
         return true;
     }
     void Filter() {
-        shown = ports.filter ? ports.filter(all, query) : all;
+        if (dragged >= 0) { refreshPending = true; return; }
+        auto filtered = ports.filter ? ports.filter(all, query) : all;
+        // The catalogue can arrive between button-down and the first drag
+        // movement. Never open the new occupant or index a removed tile.
+        if (pressed >= 0) {
+            const auto index = static_cast<std::size_t>(pressed);
+            if (index >= shown.size() || index >= filtered.size() || shown[index].path != filtered[index].path) {
+                pressed = -1;
+                if (GetCapture() == window) ReleaseCapture();
+            }
+        }
+        shown = std::move(filtered);
         page = std::clamp(page, 0, Pages() - 1);
+        RequestPageIcons();
         hover = -1;
     }
     void Refresh() {
@@ -1100,6 +1132,7 @@ struct LaunchpadWindow::Impl {
         collectionSharp.reset();collectionBackground.reset();motion.clear();
         page=std::clamp(page,0,Pages()-1);
         if(!visible)return true;
+        RequestPageIcons();
         PositionSearch();return Paint();
     }
     bool SetMaximized(bool next){
@@ -1113,6 +1146,7 @@ struct LaunchpadWindow::Impl {
         hoverKind=HitKind::None;hover=-1;
         page=std::clamp(page,0,Pages()-1);
         if(!visible)return true;
+        RequestPageIcons();
         PositionSearch();return Paint();
     }
     bool Show(RECT dockBounds, bool nextFrosted, bool prepareOnly, dock::Edge edge) {
@@ -1471,9 +1505,12 @@ struct LaunchpadWindow::Impl {
         }
         // Items; the dragged one floats above the rest.
         const auto items = PageEntries();
-        if (items.empty())
-            canvas->Text(!query.empty() ? L"没有找到匹配的项目" : collectionView ? L"这个收纳还是空的" : L"桌面上没有项目",
+        if (items.empty()) {
+            const bool loading = !collectionView && ports.catalogLoading && ports.catalogLoading();
+            canvas->Text(loading ? L"正在读取应用…" : !query.empty() ? L"没有找到匹配的项目" :
+                         collectionView ? L"这个收纳还是空的" : L"暂无应用",
                          R(layout.grid), 15 * s, 0xffffff, .6f, false, WidgetTextAlign::Center);
+        }
         int floating = -1;
         for (std::size_t i = 0; i < items.size(); ++i) {
             if (IsDragged(items[i])) { floating = static_cast<int>(i); continue; }
@@ -1738,6 +1775,7 @@ struct LaunchpadWindow::Impl {
         const int next = std::clamp(page + delta, 0, Pages() - 1);
         if (next == page) return;
         page = next;
+        RequestPageIcons();
         hover = -1;
         // The new page slides in from the side it came from.
         const auto layout = CurrentLayout();
@@ -1838,14 +1876,28 @@ struct LaunchpadWindow::Impl {
         return collectionView && collectionId.rfind("auto:", 0) != 0;
     }
     bool DragOutOfCollection() {
-        if (!collectionView || dragged < 0 || !ports.back) return false;
+        if (!collectionView || dragged < 0 || (!editableCollection() && !ports.back)) return false;
         const auto entry = shown[static_cast<std::size_t>(dragged)];
         const auto oldCell = Cell(CurrentLayout(), dragged % PageSize());
         const float oldLeft = dragX - grabX, oldTop = dragY - grabY;
         // Retire indices before a callback refreshes/saves the collection.
-        dragged = drop = -1;
-        ports.back();
-        FinishCollectionClose();
+        pressed = dragged = drop = -1;
+        if (editableCollection()) {
+            // The owner saves the change and returns to the main page only
+            // on success. Do not turn a failed save into a blank-area click
+            // or retry it on every mouse move during this gesture.
+            if (!ports.removeFromCollection || !ports.removeFromCollection(entry)) {
+                rejectedDragOut = true;
+                HideGhost();
+                FinishDragDiagnostics("remove-failed");
+                dirty = true;
+                Animate();
+                return true;
+            }
+        } else {
+            ports.back();
+        }
+        if (collectionClosing) FinishCollectionClose();
         auto found = std::find_if(shown.begin(), shown.end(), [&](const auto& value) { return value.path == entry.path; });
         if (found == shown.end()) {
             shown.push_back(entry);
@@ -1854,6 +1906,7 @@ struct LaunchpadWindow::Impl {
         }
         dragged = pressed = drop = static_cast<int>(found - shown.begin());
         page = dragged / PageSize();
+        RequestPageIcons();
         const auto cell = Cell(CurrentLayout(), dragged % PageSize());
         grabX = dragX - (oldLeft + (oldCell.width - cell.width) / 2);
         grabY = dragY - (oldTop + (oldCell.height - cell.height) / 2);
@@ -2252,7 +2305,8 @@ struct LaunchpadWindow::Impl {
             if (w == RefreshTimer) {
                 KillTimer(hwnd, RefreshTimer);
                 if (self->visible && self->presenceMoving) { SetTimer(hwnd, RefreshTimer, 100, nullptr); return 0; }
-                if (self->visible && self->dragged < 0) { self->Refresh(); self->Animate(); self->Paint(); }
+                if (self->visible && self->dragged >= 0) self->refreshPending = true;
+                else if (self->visible) { self->Refresh(); self->Animate(); self->Paint(); }
                 return 0;
             }
             break;
@@ -2413,6 +2467,7 @@ struct LaunchpadWindow::Impl {
         case WM_MOUSEWHEEL: if (self->visible) self->Turn(GET_WHEEL_DELTA_WPARAM(w) > 0 ? -1 : 1); return 0;
         case WM_LBUTTONDOWN: {
             if (!self->visible) return 0;
+            self->rejectedDragOut = false;
             const auto hit = self->HitAt(l);
             self->pressed = hit.kind == HitKind::Item ? self->page * self->PageSize() + hit.index : -1;
             self->pressPoint = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
@@ -2426,6 +2481,10 @@ struct LaunchpadWindow::Impl {
                 if (traceStarted) self->RecordDragSample(DragSample::Release, ui_stall::Now() - traceStarted);
                 self->FlushDragDiagnostics();
             });
+            if (std::exchange(self->rejectedDragOut, false)) {
+                if (GetCapture() == hwnd) ReleaseCapture();
+                return 0;
+            }
             if (!self->compact && self->editableCollection() && !self->outside && self->dragged >= 0 && self->ports.removeFromCollection) {
                 if (!Inside(self->CurrentLayout().grid, self->dragX, self->dragY)) {
                     const auto entry = self->shown[static_cast<std::size_t>(self->dragged)];
@@ -2528,6 +2587,7 @@ struct LaunchpadWindow::Impl {
             break;
         case DesktopChanged:
             // Coalesce bursts of shell notifications into one re-read.
+            if (self->ports.desktopChanged) self->ports.desktopChanged();
             if (self->visible) SetTimer(hwnd, RefreshTimer, 300, nullptr);
             return 0;
         case WM_DISPLAYCHANGE:
@@ -2577,10 +2637,10 @@ int LaunchpadWindow::Pages() const { return impl_->Pages(); }
 std::vector<dock::Entry> LaunchpadWindow::PageEntries() const { return impl_->PageEntries(); }
 void LaunchpadWindow::Turn(int delta) { impl_->Turn(delta); }
 void LaunchpadWindow::Invalidate() {
-    if (!impl_->visible && !impl_->closing) return;
-    // While opening, repaint once the glide settles (see FrameMessage).
-    if (impl_->clock.Running() && (impl_->presenceMoving || std::abs(impl_->presence.velocity) > .05f)) impl_->dirty = true;
-    else impl_->Paint();
+    if (!impl_->visible) return;
+    // Coalesce bursts of completed icon extractions into one paint per frame.
+    impl_->dirty = true;
+    impl_->Animate();
 }
 bool LaunchpadWindow::Animating() const { return impl_->clock.Running(); }
 void LaunchpadWindow::Settle() { impl_->Settle(); }

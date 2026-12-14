@@ -94,6 +94,14 @@ test('taskbar effect evidence crosses the bridge without treating core liveness 
 });
 
 test('taskbar reload, timeout and hiding have independent truthful notices',()=>{
+  for(const [error,stage,hresult,detail] of [
+    ['core-failure','service-connect',-2147221021,/0x800401E3/],
+    ['core-access-denied','desktop-launch',-2147023582,/普通权限/],
+  ]) {
+    const state=reduce(initialState(),{type:'host',message:taskbarMessage({revision:1,enabled:true,running:false,
+      loadStatus:'loaded',error,stage,hresult,effectStatus:'failed'})});
+    assert.match(taskbarStatus(state),detail);
+  }
   for(const [error,detail] of [['core-restart-required',/重新启动 Windows 资源管理器/],['core-attach-timeout',/0x80070102/],['core-failure',/已停止自动重试/]]) {
     const state=reduce(initialState(),{type:'host',message:taskbarMessage({revision:1,enabled:true,running:false,
       loadStatus:'loaded',error,autoHideTaskbar:true,hideApplied:true,effectiveAutoHide:true})});
@@ -219,12 +227,15 @@ test('taskbar startup restore shows the host preferences while it is still apply
 
 test('taskbar toggles respond immediately while confirmation and failures stay truthful',()=>{
   const settled=reduce(initialState(),{type:'host',message:taskbarMessage({revision:8,loadStatus:'loaded'})});
+  assert.match(taskbarStatus(settled),/任务栏美化已关闭/);
+  assert.match(taskbarStatus({...settled,taskbarStatus:'applied'}),/开启后.*才会生效/);
+  assert.match(taskbarPage(settled),/aria-checked="false"[^>]*data-action="taskbar-toggle"/);
   let state=reduce(settled,{type:'request',scope:'taskbar',key:'enabled',value:true});
   const assertRequested=()=>{
     assert.equal(state.taskbar.enabled,false,'confirmed state must remain separate from requested state');
     assert.equal(state.taskbarStatus,'saving');
     assert.match(card({id:'taskbar',title:'任务栏透明化',toggle:true},state),/aria-checked="true"[^>]*data-action="taskbar-toggle" disabled/);
-    assert.doesNotMatch(taskbarPage(state),/data-action="taskbar-toggle"/);
+    assert.match(taskbarPage(state),/aria-checked="true"[^>]*data-action="taskbar-toggle" disabled/);
     assert.match(taskbarPage(state),/data-action="taskbar-transparent" disabled/);
     assert.match(taskbarPage(state),/data-action="taskbar-autoHide" disabled/);
     assert.equal(taskbarStatus(state),'');

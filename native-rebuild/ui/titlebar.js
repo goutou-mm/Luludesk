@@ -5,10 +5,10 @@ const icon = (path) =>
 const labels={
   'zh-CN':{login:'登录',loginTitle:'登录 Luludesk',menu:'打开账户菜单',account:'Luludesk 账户菜单',user:'用户设置',logout:'退出登录',
     restoring:'正在恢复...',authorizing:'登录中...',cancel:'取消登录',working:'正在处理...',fallback:'Luludesk 用户',
-    settings:'设置',music:'音乐',wallpaper:'壁纸',minimize:'最小化',maximize:'全屏',restore:'还原',close:'关闭',vip:'VIP 会员'},
+    settings:'设置',update:'有新版本，查看更新',music:'灵动岛音乐样式',wallpaper:'壁纸',minimize:'最小化',maximize:'全屏',restore:'还原',close:'关闭',vip:'VIP 会员'},
   en:{login:'Sign in',loginTitle:'Sign in to Luludesk',menu:'Open account menu',account:'Luludesk account menu',user:'User settings',logout:'Sign out',
     restoring:'Restoring...',authorizing:'Signing in...',cancel:'Cancel sign-in',working:'Working...',fallback:'Luludesk user',
-    settings:'Settings',music:'Music',wallpaper:'Wallpaper',minimize:'Minimize',maximize:'Fullscreen',restore:'Restore',close:'Close',vip:'VIP member'},
+    settings:'Settings',update:'New version available. View update',music:'Island music styles',wallpaper:'Wallpaper',minimize:'Minimize',maximize:'Fullscreen',restore:'Restore',close:'Close',vip:'VIP member'},
 };
 labels['zh-TW']=Object.fromEntries(Object.entries(labels['zh-CN']).map(([key,value])=>[
   key,localizeChinese(value,'zh-TW'),
@@ -54,7 +54,7 @@ export function mountTitlebar(host, bridge, unavailable=()=>{}, callbacks={}) {
   function sync() {
     if(disposed)return;
     const t=labels[language];root.lang=language;
-    for(const [selector,key] of [['[data-titlebar-settings]','settings'],
+    for(const [selector,key] of [['[data-release-arrow]','update'],['[data-titlebar-settings]','settings'],
       ['[data-window="minimize"]','minimize'],['[data-window="maximize"]',fullscreen?'restore':'maximize'],['[data-window="close"]','close']]) {
       $(selector).title=t[key];$(selector).setAttribute('aria-label',t[key]);
     }
@@ -84,13 +84,13 @@ export function mountTitlebar(host, bridge, unavailable=()=>{}, callbacks={}) {
       }
   });
   listen(doc,'keydown',event=>{
-if(event.key==='F6' && fullscreen && !root.contains(doc.activeElement)) {
-      const target=[...root.querySelectorAll('.lume-titlebar__button')].find(button=>!button.disabled);
+    if(event.key==='F6' && (fullscreen||immersive) && !root.contains(doc.activeElement)) {
+      const target=root.querySelector('.lume-titlebar__button:not([hidden]):not(:disabled)');
       if(target){event.preventDefault();target.focus({preventScroll:true});visible();}
     }
   });
   listen(doc,'mousemove',event=>{
-    if(!fullscreen)return;
+    if(!fullscreen&&!immersive)return;
     const rect=root.getBoundingClientRect();
     hovered=event.clientX>=rect.left && event.clientX<=rect.right && event.clientY>=rect.top && event.clientY<=rect.bottom;
     visible();

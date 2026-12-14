@@ -34,7 +34,7 @@ test('设置 DOM 的 pending、语言、返回与更新兼容性回归',t=>{
   assert.equal(result.status,0,result.stdout+result.stderr);
   t.diagnostic(result.stdout.trim());
 });
-test('真实浏览器验证标题栏鼠标退出、头像回退及五种尺寸设置页面',{
+test('真实浏览器验证更新入口、隐藏账号页及五种尺寸设置页面',{
   skip:process.env.LUME_UI_BROWSER_TESTS!=='1',
 },()=>{
   const playwright=process.env.LUME_PLAYWRIGHT_DIR ||

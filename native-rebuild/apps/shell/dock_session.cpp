@@ -25,13 +25,18 @@
 #include <wrl/client.h>
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cctype>
 #include <cmath>
 #include <cwctype>
 #include <filesystem>
+#include <future>
 #include <ctime>
 #include <map>
 #include <set>
+#include <stdexcept>
+#include <system_error>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -39,7 +44,8 @@ namespace lume::shell {
 using namespace platform::windows;
 namespace {
 constexpr UINT IconsUpdated = WM_APP + 0x7b1, RecycleDropped = WM_APP + 0x7b5, SummonedDockDismissed = WM_APP + 0x7b6;
-constexpr UINT_PTR SettleTimer = 0x7b2, PollTimer = 0x7b3, PrepareTimer = 0x7b4;
+constexpr UINT_PTR SettleTimer = 0x7b2, PollTimer = 0x7b3, PrepareTimer = 0x7b4, CatalogTimer = 0x7b7;
+constexpr UINT_PTR UsageTimer = 0x7b8;
 constexpr int SummonHotkeyId = 0x7b6;
 // LumeWidgetMenu command codes for the Dock menus.
 enum Command : UINT {
@@ -150,7 +156,8 @@ struct DockSession::Impl {
         return prefs.transparent ? M::None : prefs.frosted ? M::Frosted : M::Liquid;
     }
     unsigned iconPixels = 0;
-    OrganizerIconCache icons;
+    OrganizerIconCache icons{{}, true};
+    std::vector<std::string> launchpadIcons, popupIcons;
     std::shared_ptr<std::atomic_bool> iconNotificationPending=std::make_shared<std::atomic_bool>(false);
     std::vector<std::unique_ptr<DockWindow>> docks;
     std::vector<DisplayMonitor> screens, projected;
@@ -254,7 +261,9 @@ struct DockSession::Impl {
               [this](const dock::Entry& entry) { OpenEntry(entry); },
               [this](const dock::Entry& entry, POINT point) { EntryMenu(entry, point); },
               [this](POINT point) { AddMenu(point); },
-              [this] { UpdateIcons(); },
+              [this] {
+                  if (!launchpad.Visible()) { launchpadIcons.clear(); UpdateIcons(); }
+              },
               [this] { BackCollection(); },
               [this](const std::string& id, const std::string& title) { RenameCollectionEntry(id, title); },
               [this](const std::vector<std::string>& paths, const std::string& id) { return DropIntoCollection(paths, id); },
@@ -275,7 +284,14 @@ struct DockSession::Impl {
                   auto next = prefs;
                   next.launchpadMaximized = maximized;
                   Update(next);
-              }}),
+              },
+              [this](std::vector<std::string> paths) {
+                  if (launchpadIcons == paths) return;
+                  launchpadIcons = std::move(paths);
+                  UpdateIcons();
+              },
+              [this] { return !catalogReady && pendingCatalog.valid(); },
+              [this] { catalogInvalidated = true; }}),
           collectionPopup(i, PopupPorts(), LaunchpadWindow::Presentation::CollectionPopup) {
         std::wstring module(32768, L'\0');
         module.resize(GetModuleFileNameW(nullptr, module.data(), static_cast<DWORD>(module.size())));
@@ -291,6 +307,14 @@ struct DockSession::Impl {
             return collection ? dock::CollectionItems(*collection, pathKey) : std::vector<dock::Entry>{};
         };
         p.icon = [this](const std::string& path) { return icons.Find(OrganizerWide(path)); };
+        p.requestIcons = [this](std::vector<std::string> paths) {
+            if (popupIcons == paths) return;
+            popupIcons = std::move(paths);
+            UpdateIcons();
+        };
+        p.visibility = [this] {
+            if (!collectionPopup.Visible()) { popupIcons.clear(); UpdateIcons(); }
+        };
         p.open = [this](const dock::Entry& entry) {
             if (prefs.animation) {
                 const auto key = dock::CollectionKey(popupId);
@@ -495,49 +519,111 @@ struct DockSession::Impl {
         const auto& path = item.kind == dock::Kind::Luludesk ? lumePath : item.path;
         return path.empty() ? nullptr : icons.Find(OrganizerWide(path));
     }
-    std::vector<std::string> installedPaths;
-    // Shortcuts folded into each kept launchpad shortcut (same target and name).
-    std::map<std::string, std::vector<std::string>> installedTwins;
-    std::vector<std::string> installedRemoved;
+    struct Catalog {
+        std::vector<std::string> paths, removed, added;
+        std::map<std::string, std::vector<std::string>> twins;
+        std::map<std::string, std::string> targets;
+    };
+    Catalog catalog;
+    std::future<Catalog> pendingCatalog;
+    bool catalogReady = false, catalogInvalidated = false;
     ULONGLONG nextCatalogScan = 0;
-    const std::vector<std::string>& InstalledPaths() {
-        const auto now = GetTickCount64();
-        // Which twin represents a program depends on the removed list, so a
-        // change to it must not wait for the next periodic scan.
-        if (now >= nextCatalogScan || installedRemoved != prefs.removed) {
-            installedPaths = dock_sources::DesktopPaths(prefs.removed, &installedTwins);
-            installedRemoved = prefs.removed;
-            nextCatalogScan = GetTickCount64() + 5000;
+    bool CatalogMatches(const Catalog& value) const {
+        return value.removed == prefs.removed && value.added == prefs.added;
+    }
+    void RequestCatalog() {
+        if (!helper || !ready || !prefs.launchpadEnabled || gameIdle) return;
+        if (pendingCatalog.valid()) {
+            SetTimer(helper, CatalogTimer, 50, nullptr);
+            return;
         }
-        return installedPaths;
+        if (!catalogInvalidated && GetTickCount64() < nextCatalogScan && CatalogMatches(catalog)) return;
+        // Enumerating AppsFolder and loading .lnk files can take seconds on
+        // the UI thread. The job owns only snapshots and never posts to a
+        // window that might have been destroyed while Shell was responding.
+        std::packaged_task<Catalog()> scan([removed = prefs.removed, added = prefs.added] {
+            const auto initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+            if (FAILED(initialized)) throw std::runtime_error("launchpad COM initialization failed");
+            struct Apartment { ~Apartment() { CoUninitialize(); } } apartment;
+            Catalog result;
+            result.removed = removed;
+            result.added = added;
+            result.paths = dock_sources::DesktopPaths(removed, &result.twins, &result.targets);
+            for (const auto& path : added) {
+                const auto key = dock_sources::PathKey(path);
+                if (!result.targets.count(key)) result.targets.emplace(key, dock_sources::ShortcutTarget(path));
+            }
+            return result;
+        });
+        try {
+            pendingCatalog = scan.get_future();
+            std::thread(std::move(scan)).detach();
+            catalogInvalidated = false;
+            SetTimer(helper, CatalogTimer, 50, nullptr);
+        } catch (const std::system_error&) {
+            pendingCatalog = {};
+            OutputDebugStringW(L"Luludesk launchpad scan unavailable\n");
+        }
+    }
+    void CheckCatalog() {
+        if (pendingCatalog.valid() && pendingCatalog.wait_for(std::chrono::milliseconds(0)) != std::future_status::ready) return;
+        KillTimer(helper, CatalogTimer);
+        if (!pendingCatalog.valid()) return;
+        bool changed = !catalogReady;
+        try {
+            auto result = pendingCatalog.get();
+            if (!CatalogMatches(result)) { RequestCatalog(); return; }
+            changed = changed || !CatalogMatches(catalog) || catalog.paths != result.paths ||
+                      catalog.twins != result.twins || catalog.targets != result.targets;
+            catalog = std::move(result);
+            catalogReady = true;
+        } catch (...) {
+            OutputDebugStringW(L"Luludesk launchpad scan failed\n");
+            nextCatalogScan = GetTickCount64() + 5000;
+            if (!catalogReady && launchpad.Visible()) launchpad.Invalidate();
+            return;
+        }
+        nextCatalogScan = GetTickCount64() + 5000;
+        if (!ready || !prefs.launchpadEnabled || gameIdle) return;
+        // A desktop notification may have raced the enumeration. Refresh the
+        // snapshot once more without erasing the user's query or hovered tile.
+        if (catalogInvalidated) RequestCatalog();
+        if (!changed) return;
+        if (launchpad.Visible()) launchpad.Refresh();
+        else if (ActiveDock().Visible()) {
+            KillTimer(helper, PrepareTimer);
+            launchpad.Prepare(ActiveDock().ScreenBounds(), prefs.frosted, prefs.edge);
+        }
     }
     // Removing a tile removes the program: its folded twins go on the removed
     // list too, otherwise the next scan would promote a twin and the tile
     // would come straight back.
     dock::Change RemoveWithTwins(dock::Preferences& next, const std::string& path) {
-        const auto change = dock::RemoveFromLaunchpad(next, path, InstalledPaths(), pathKey);
+        const auto change = dock::RemoveFromLaunchpad(next, path, catalog.paths, pathKey);
         if (change != dock::Change::Changed) return change;
-        const auto twins = installedTwins.find(pathKey(path));
-        if (twins == installedTwins.end()) return change;
+        const auto twins = catalog.twins.find(pathKey(path));
+        if (twins == catalog.twins.end()) return change;
         for (const auto& twin : twins->second)
             if (dock::RemoveFromLaunchpad(next, twin, twins->second, pathKey) == dock::Change::Limit) return dock::Change::Limit;
         return change;
     }
     void UpdateIcons() {
-        if (!helper) return;
+        if (!helper || !ready) return;
         std::vector<std::wstring> paths;
         if (!lumePath.empty()) paths.push_back(OrganizerWide(lumePath));
         for (const auto& item : items)
             if (item.kind != dock::Kind::Collection && !item.path.empty()) paths.push_back(OrganizerWide(item.path));
-        // Keep collection previews warm before the rest of a large launchpad.
+        // Queue the actual page (including auto-group previews) before any
+        // offscreen members. A search hit may be well beyond MaxIconPaths.
+        for (const auto& path : popupIcons) paths.push_back(OrganizerWide(path));
+        if (prefs.launchpadEnabled)
+            for (const auto& path : launchpadIcons) paths.push_back(OrganizerWide(path));
         for (const auto& collection : prefs.collections) {
+            if (!OnDock(collection.id)) continue;
             const auto members = dock::CollectionItems(collection, pathKey);
             for (std::size_t i = 0; i < std::min<std::size_t>(4, members.size()); ++i)
                 paths.push_back(OrganizerWide(members[i].path));
         }
-        if (launchpad.Visible()) for (const auto& entry : dock::LaunchpadItems(InstalledPaths(), prefs.added, prefs.order, pathKey, searchKey,
-                                                      {}, prefs.removed))
-                paths.push_back(OrganizerWide(entry.path));
         unsigned dpi = 96;
         for (std::size_t slot = 0; slot < projected.size(); ++slot)
             dpi = std::max(dpi, GetDpiForWindow(docks[slot]->Handle()));
@@ -601,13 +687,9 @@ struct DockSession::Impl {
         if (desired.empty()) return false;
         const bool moved = desired != projected;
         auto running = dock_sources::RunningApps();
-        const auto today = std::time(nullptr);
-        for (const auto& app : running) {
-            const auto it = usage.find(pathKey(app.executable));
-            if (it == usage.end() || today - it->second >= 86400) RecordUse(app.executable);
-        }
-        // The right side represents open apps independently of pinned shortcuts
-        // and collections on the left.
+        const auto nowSeconds = std::time(nullptr);
+        for (const auto& app : running) RecordUse(app.executable, nowSeconds, true);
+        // Supply the manager handle for preview mode. Icon mode reuses its fixed tile.
         const bool managerOpen = managerVisible && managerVisible();
         if (managerOpen && options.managerWindow && !lumePath.empty())
             running.push_back({lumePath, "Luludesk", false, reinterpret_cast<std::uint64_t>(options.managerWindow())});
@@ -713,6 +795,7 @@ struct DockSession::Impl {
         return true;
     }
     void DestroyHelper(bool keepIcons = false) {
+        FlushUsage();
         if (summonHotkeyRegistered && helper) UnregisterHotKey(helper, SummonHotkeyId);
         summonHotkeyRegistered = false;
         EndSummon();
@@ -772,6 +855,14 @@ struct DockSession::Impl {
             for (std::size_t slot = 0; slot < self->projected.size(); ++slot) self->docks[slot]->RequestPaint();
             self->launchpad.Invalidate(); self->collectionPopup.Invalidate(); return 0;
         }
+        if (self && message == WM_TIMER && w == CatalogTimer) {
+            self->CheckCatalog();
+            return 0;
+        }
+        if (self && message == WM_TIMER && w == UsageTimer) {
+            self->FlushUsage();
+            return 0;
+        }
         if (self && message == WM_TIMER && w == PrepareTimer) {
             KillTimer(hwnd, PrepareTimer);
             if (!self->gameIdle && self->ready && self->prefs.launchpadEnabled && self->ActiveDock().Visible()) self->launchpad.Prepare(self->ActiveDock().ScreenBounds(), self->prefs.frosted, self->prefs.edge);
@@ -800,6 +891,7 @@ struct DockSession::Impl {
         ready = true;
         if (!Refresh(true)) return false;
         if (value.launchpadEnabled) {
+            if (!options.verification) RequestCatalog();
             launchpad.SetFrosted(value.frosted);
             if (!launchpad.SetAppearance(value.launchpadScale, value.launchpadIconScale)) return false;
             launchpad.SetMaximized(value.launchpadMaximized);
@@ -881,7 +973,7 @@ struct DockSession::Impl {
         if (!prefs.launchpadEnabled || !ActiveDock().Visible()) return false;
         collectionPopup.Hide();
         if (launchpad.Visible()) { launchpad.Hide(); return true; }
-        if (launchpad.Show(ActiveDock().ScreenBounds(), prefs.frosted, prefs.edge)) { UpdateIcons(); return true; }
+        if (launchpad.Show(ActiveDock().ScreenBounds(), prefs.frosted, prefs.edge)) return true;
         error = "launchpad"; Changed(false);
         return false;
     }
@@ -1018,11 +1110,19 @@ struct DockSession::Impl {
                               item->kind != dock::Kind::SystemTray;
         const bool onDock = item && (item->kind == dock::Kind::Pinned || item->kind == dock::Kind::Luludesk ||
                                      item->kind == dock::Kind::StartMenu);
+        // In icon mode the pin is also the running app's only menu. Keep the
+        // resolved program from the clicked snapshot across the modal loop.
+        std::string closeTarget;
+        if (item && (item->kind == dock::Kind::Running || (item->kind == dock::Kind::Pinned && item->running))) {
+            closeTarget = !item->runningProgram.empty() ? item->runningProgram :
+                          !item->target.empty() ? item->target : item->path;
+            if (IsLumePath(closeTarget)) closeTarget.clear();
+        }
         const UINT command = Menu([&] {
             if (!itemMenu) return LumeWidgetMenu::ShowDock(ActiveDock().Handle(), point, prefs.frosted, prefs.transparent, prefs.showStartMenu);
             return LumeWidgetMenu::ShowDockItem(ActiveDock().Handle(), point, onDock, false, false,
                                                 true, prefs.frosted, prefs.transparent,
-                                                item->kind == dock::Kind::Running && !IsLumePath(item->path),
+                                                !closeTarget.empty(),
                                                 prefs.showStartMenu);
         });
         if (stopped || !ready) return;
@@ -1059,7 +1159,7 @@ struct DockSession::Impl {
             }
             break;
         case CloseWindow:
-            if (item && item->kind == dock::Kind::Running && !IsLumePath(item->path)) dock_sources::CloseProgram(item->path);
+            if (!closeTarget.empty()) dock_sources::CloseProgram(closeTarget);
             SetTimer(helper, SettleTimer, 600, nullptr);
             break;
         case Liquid: next.frosted = false; next.transparent = false; Update(next); break;
@@ -1121,9 +1221,23 @@ struct DockSession::Impl {
     }
     std::vector<std::string> recentLaunches;
     std::map<std::string, std::int64_t> usage;
-    void RecordUse(const std::string& path) {
+    bool usageDirty = false;
+    void RecordUse(const std::string& path, std::int64_t now = std::time(nullptr), bool observed = false) {
+        const auto key = pathKey(path);
+        if (key.empty()) return;
+        const auto it = usage.find(key);
+        if (observed && it != usage.end() && it->second > now - 86400 && it->second <= now) return;
+        usage[key] = now;
+        // Both Write and Rename flush to disk. Keep them off the first paint
+        // and merge all running windows and rapid launches into one snapshot.
+        if (usageDirty || options.preferencesPath.empty()) return;
+        usageDirty = true;
+        if (!helper || !SetTimer(helper, UsageTimer, 1500, nullptr)) FlushUsage();
+    }
+    void FlushUsage() {
+        if (helper) KillTimer(helper, UsageTimer);
+        if (!std::exchange(usageDirty, false)) return;
         const auto now = std::time(nullptr);
-        usage[pathKey(path)] = now;
         for (auto it = usage.begin(); it != usage.end();) {
             if (it->second <= now - 30LL * 86400) it = usage.erase(it);
             else ++it;
@@ -1133,8 +1247,9 @@ struct DockSession::Impl {
     }
     std::vector<dock::Entry> searchableApps;
     std::vector<dock::Entry> BrowseApps() {
-        auto entries = dock::LaunchpadItems(InstalledPaths(), prefs.added, prefs.order,
-                                            pathKey, searchKey, prefs.collections, prefs.removed);
+        RequestCatalog();
+        auto entries = dock::LaunchpadItems(catalog.paths, prefs.added, prefs.order,
+                                            pathKey, searchKey, prefs.collections, prefs.removed, catalog.twins);
         std::map<std::string,std::vector<dock::Entry>> groups;
         std::vector<dock::Entry> root;
         for (const auto& app : entries) {
@@ -1150,8 +1265,12 @@ struct DockSession::Impl {
                 matches({"windows","系统","控制面板","administrative tools","accessories"}) ? "系统软件" :
                 matches({"studio","git","python","工具","terminal","code","cmake"}) ? "开发与工具" :
                 matches({"音乐","music","video","player"}) ? "影音" : "其他应用";
-            auto used = usage.find(pathKey(app.path));
-            if (used == usage.end()) used = usage.find(pathKey(dock_sources::ShortcutTarget(app.path)));
+            const auto path = pathKey(app.path);
+            auto used = usage.find(path);
+            if (used == usage.end()) {
+                const auto target = catalog.targets.find(path);
+                if (target != catalog.targets.end()) used = usage.find(pathKey(target->second));
+            }
             if (used != usage.end() && used->second > std::time(nullptr) - 30LL * 86400) groups["常用"].push_back(app);
             groups[group].push_back(app);
             groups["全部应用"].push_back(app);
@@ -1166,7 +1285,7 @@ struct DockSession::Impl {
         searchableApps.insert(searchableApps.end(),root.begin(),root.end());
         for (auto title : {"常用","最近使用","系统软件","游戏","开发与工具","影音","其他应用","全部应用"}) {
             const auto& members = groups[title];
-            if (members.empty() && std::string_view(title) != "常用") continue;
+            if (members.empty() && (!catalogReady || std::string_view(title) != "常用")) continue;
             auto id = std::string("auto:")+title;
             dock::Entry folder{dock::CollectionKey(id),title,false,true,id};
             for (const auto& app : members) {

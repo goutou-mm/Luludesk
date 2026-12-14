@@ -105,7 +105,8 @@ struct Probe {
     bool menuBusy=false;
     MenuDriver menuAction;
     ManagerPage expectedPage=ManagerPage::Calendar;
-    HWND calendar=nullptr,clock=nullptr;
+    HWND calendar=nullptr,clock=nullptr,retainedManager=nullptr;
+    ULONGLONG resumeStarted=0;
     std::vector<std::wstring> messages;
     std::string calendarPath,clockPath;
     void Record(const char* phase){
@@ -132,7 +133,9 @@ struct Probe {
             Check(sawClock&&sawCalendar,"Ready sends both states before navigation");
             if(!sawNavigation){++ready;at=GetTickCount64();}
             sawNavigation=true;
-            Check(message.find(expectedPage==ManagerPage::Calendar?L"\"page\":\"calendar\"":L"\"page\":\"clock\"")!=std::wstring::npos,"navigation reaches requested component");
+            const auto page=expectedPage==ManagerPage::Home?L"\"page\":\"home\"":
+                expectedPage==ManagerPage::Calendar?L"\"page\":\"calendar\"":L"\"page\":\"clock\"";
+            Check(message.find(page)!=std::wstring::npos,"navigation reaches requested component");
         }
     }
     void Tick(){
@@ -141,6 +144,26 @@ struct Probe {
         if(menuDriver&&menuDriver->timedOut){menuDriver=nullptr;Check(false,"native menu keyboard driver deadline");return;}
         if(menuDriver&&menuDriver->clicked)menuDriver=nullptr;
         if(menuBusy)return;
+        if(mode==8){
+            if(stage==0&&app->ManagerReady()&&IsWindowVisible(app->ManagerHandle())){
+                retainedManager=app->ManagerHandle();
+                stage=1;at=GetTickCount64();
+                PostMessageW(retainedManager,WM_CLOSE,0,0);
+            }else if(stage==1&&GetTickCount64()-at>2300){
+                Check(IsWindow(retainedManager)&&!IsWindowVisible(retainedManager),"tray keeps the suspended manager hidden");
+                expectedPage=ManagerPage::Home;sawClock=sawCalendar=sawNavigation=false;
+                stage=2;resumeStarted=GetTickCount64();
+                app->OnTray(platform::windows::TrayAction::Open);
+                Check(app->ManagerHandle()==retainedManager&&IsWindowVisible(retainedManager),"tray reuses the same visible manager");
+            }else if(stage==2&&sawNavigation&&!IsWindowVisible(retainedManager)){
+                std::cout<<"tray resume through two animation frames and close ms="<<GetTickCount64()-resumeStarted<<std::endl;
+                Check(app->ManagerHandle()==retainedManager&&IsWindow(retainedManager),"resumed WebView handles the close command");
+                Check(app->CalendarRunning(),"tray resume preserves the desktop widget");
+                stage=3;
+                app->OnTray(platform::windows::TrayAction::Exit);
+            }
+            return;
+        }
         if(mode==6||mode==7){
             if(stage==0&&(mode==7||app->ManagerReady())){
                 const auto tray=OwnWindow(L"LumeNativeApplicationTray");
@@ -235,6 +258,10 @@ void Scenario(const std::filesystem::path& root,int mode){
     DesktopApplicationOptions options;options.clockPreferencesPath=clockPath;options.calendarPreferencesPath=calendarPath;options.verification=true;
     options.startHidden=mode==7;
     options.onMessage=[&](const auto& value){probe.Message(value);};
+    if(mode==8)options.readyScript=LR"JS(chrome.webview.addEventListener('message', ({data}) => {
+        if(data.type==='navigate' && data.page==='home')
+            requestAnimationFrame(()=>requestAnimationFrame(()=>chrome.webview.postMessage('v1|window|close')));
+    }))JS";
     if(mode==2||mode==3)options.readyScript=L"chrome.webview.postMessage('v1|calendar|highlightColor')";
     DesktopApplication app(GetModuleHandleW(nullptr),std::move(options));probe.app=&app;
     if(mode!=7)app.Open(ManagerPage::Calendar);
@@ -243,6 +270,7 @@ void Scenario(const std::filesystem::path& root,int mode){
     MSG quit{};Check(!PeekMessageW(&quit,nullptr,WM_QUIT,WM_QUIT,PM_REMOVE),"application consumes its own quit before next independent instance");
     Check(result==0,"actual desktop application run exits cleanly");Check(!app.ClockRunning()&&!app.CalendarRunning()&&!app.ManagerHandle(),"all owned UI cleaned after run");
     if(mode<2)Check(probe.ready==3,"three manager open/close rounds completed");
+    else if(mode==8)Check(probe.stage==3&&probe.ready==2,"warm resume and tray exit completed");
     else if(mode==4)Check(probe.stage==3,"clock native menu editor reached tray exit");
     else Check(probe.stage>=1,"real page protocol opened before close or exit");
     WaitChildren(probe);
@@ -255,6 +283,6 @@ int main(int argc,char** argv){
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     wchar_t exe[32768]{};GetModuleFileNameW(nullptr,exe,32768);const auto root=std::filesystem::path(exe).parent_path()/L"desktop-application-artifacts"/std::to_wstring(GetCurrentProcessId());
     const int first=argc>1?std::atoi(argv[1]):0;
-    for(int mode=first;mode<(argc>1?first+1:8)&&passed;++mode)Scenario(root,mode);
+    for(int mode=first;mode<(argc>1?first+1:9)&&passed;++mode)Scenario(root,mode);
     return passed?0:1;
 }

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mountApplicationSettings} from '../application-settings.js';
 import {mountTitlebar} from '../titlebar.js';
+import {setLanguage} from '../localization.js';
+import {RELEASE_VERSION,RELEASE_VERSION_PARTS} from '../release-version.js';
 const {JSDOM}=createRequire(import.meta.url)(process.argv[2]);
 const dom=new JSDOM('<header></header><main></main>',{url:'https://lume.local/',pretendToBeVisual:true});
 const {document,Event}=dom.window,host=document.querySelector('main'),commands=[],languages=[];
@@ -9,9 +11,20 @@ let sent=true,backs=0;
 const bridge={applicationSettings:(action,fields={})=>{commands.push([action,fields]);return sent;},
   account:(action,fields={})=>{commands.push(['account',action,fields]);return sent;},
   diagnosticReport:(action,note='')=>{commands.push(['diagnostic-report',action,note]);return sent;},send:()=>true};
-const titlebar=mountTitlebar(document.querySelector('header'),bridge,()=>{});
-const controller=mountApplicationSettings(host,{bridge,onBack:()=>backs++,onLanguage:language=>{
-  languages.push(language);titlebar.setLanguage(language);
+const titlebar=mountTitlebar(document.querySelector('header'),bridge,()=>{},{onSettings:section=>controller.show(section)});
+// The module checks for updates before Settings exists. Keep the test offline.
+const key='luludesk-github-release-v2@'+RELEASE_VERSION;
+const tag='v'+(RELEASE_VERSION_PARTS[0]+1)+'.0.0';
+globalThis.document=document;
+globalThis.window=dom.window;
+Object.defineProperty(globalThis,'localStorage',{value:dom.window.localStorage});
+let refresh,requests=0,reply;
+globalThis.setInterval=callback=>{refresh=callback;};
+globalThis.fetch=async()=>{requests++;return {ok:true,json:async()=>reply};};
+localStorage.setItem(key,JSON.stringify({time:Date.now(),tag,message:'old message'}));
+const {renderRelease}=await import('../desktop-tools.js');
+const controller=mountApplicationSettings(host,{bridge,onAbout:renderRelease,onBack:()=>backs++,onLanguage:language=>{
+  languages.push(language);setLanguage(language);titlebar.setLanguage(language);
 }});
 const find=selector=>{const e=host.querySelector(selector);assert.ok(e,selector);return e;};
 const snapshot=(revision,fields={})=>({version:1,type:'app-settings-state',revision,language:'zh-CN',uiTheme:'dark-violet',
@@ -25,9 +38,9 @@ const change=(selector,value)=>{
 try {
   controller.show();
   assert.deepEqual([...host.querySelectorAll('button[data-settings-section] svg')].map(e=>e.dataset.icon),
-    ['sliders','user-gear','message-exclamation','circle-info'],'开机启动并入通用页，保留问题反馈入口');
+    ['sliders','message-exclamation','circle-info'],'开机启动并入通用页，保留问题反馈入口');
   assert.deepEqual([...host.querySelectorAll('button[data-settings-section]')].map(e=>e.dataset.settingsSection),
-    ['general','user','support','about'],'开机启动不再占用独立导航项');
+    ['general','support','about'],'开机启动不再占用独立导航项');
   assert.equal(host.firstElementChild.dataset.settingsSection,'general');
   assert.equal(host.querySelector('[data-setting="balancedMode"],[data-settings-action="chooseWallpaperDirectory"]'),null);
   assert.equal(find('[data-setting="autostart"]').checked,true,'新用户自启默认展示开启');
@@ -76,23 +89,59 @@ try {
   assert.equal(find('[data-settings-heading]').textContent,'通用');
   assert.equal(find('[data-settings-text="language"]').textContent,'語言');
   controller.handleMessage(snapshot(14,{language:'zh-CN',uiTheme:'light-blue'}));
-  controller.handleMessage({version:1,type:'account-state',revision:1,status:'signed-in',busy:false,error:'',
-    profile:{id:'1',displayName:'原昵称',avatarUrl:'',vip:false,vipExpiresAt:''}});
   controller.show('user');
-  const input=find('[data-account-name-input]'),panel=find('[data-settings-panel="user"]');
-  input.value='未保存草稿';input.dispatchEvent(new Event('input',{bubbles:true}));
+  assert.equal(root.dataset.settingsSection,'general','旧用户页入口回到通用设置');
+  assert.equal(host.querySelector('[data-settings-panel="user"]'),null);
+  const panel=find('[data-settings-panel="general"]');
   panel.scrollTop=117;panel.dispatchEvent(new Event('scroll'));
   find('[data-settings-back]').click();
   assert.equal(backs,1);
   host.replaceChildren(document.createElement('div'));
-  controller.show('user');
+  controller.show('general');
   assert.equal(host.firstElementChild,root,'主线程替换页面后复用原节点');
-  assert.equal(find('[data-account-name-input]'),input);
-  assert.equal(input.value,'未保存草稿');
+  assert.equal(find('[data-setting="autostart"]'),toggle);
   assert.equal(panel.scrollTop,117);
-  controller.render();
-  assert.equal(input.value,'未保存草稿');
+  const arrow=document.querySelector('[data-release-arrow]');
+  assert.equal(arrow.hidden,false);
+  assert.equal(requests,0,'有效版本缓存不需要网络');
+  arrow.click();
+  assert.equal(root.dataset.settingsSection,'about');
+  const status=find('[data-release-status]'),check=find('[data-release-check]'),upgrade=find('[data-release-download]');
+  assert.equal(status.textContent,'发现新版本 '+tag);
+  assert.equal(upgrade.hidden,false);
+  upgrade.click();
+  assert.deepEqual(commands.at(-1),['diagnostic-report','open-release',tag]);
+  controller.handleMessage(snapshot(15,{language:'en'}));
+  assert.equal(upgrade.textContent,'Upgrade now');
+  assert.equal(status.textContent,'New version available '+tag);
+  sent=false;upgrade.click();sent=true;
+  assert.match(status.textContent,/could not start the updater/i);
+  reply={tag_name:tag,prerelease:true};
+  check.click();
+  assert.equal(check.disabled,true);
+  assert.equal(upgrade.disabled,true);
+  assert.equal(status.textContent,'Checking for updates…');
+  await new Promise(setImmediate);
+  assert.equal(check.disabled,false);
+  assert.equal(status.getAttribute('role'),'alert');
+  assert.equal(upgrade.hidden,true);
+  assert.equal(arrow.hidden,true);
+  reply={tag_name:'v'+RELEASE_VERSION};
+  check.click();
+  await new Promise(setImmediate);
+  assert.equal(status.textContent,'You are up to date');
+  assert.equal(status.getAttribute('role'),'status');
+  assert.equal(upgrade.hidden,true);
+  for(const cached of [{time:Date.now(),tag:'invalid'},{time:Date.now()+86400000,tag},{time:0,tag}]){
+    localStorage.setItem(key,JSON.stringify(cached));
+    const count=requests;await refresh();
+    assert.equal(requests,count+1,'无效、未来或过期缓存需要重新检查');
+    assert.equal(arrow.hidden,true);
+  }
+  controller.show('general');
+  status.textContent='';
   controller.show('about');
+  assert.equal(status.textContent,'You are up to date','深链接进入关于页时同步状态');
   controller.handleMessage(snapshot(24,{update:{status:'available',version:'2.0',progress:0}}));
   for(const action of ['checkUpdate','downloadUpdate','installUpdate'])
     assert.equal(host.querySelector(`[data-settings-action="${action}"]`),null);
@@ -151,7 +200,7 @@ try {
   assert.equal(find('[data-setting="autostart"]').checked,true,'其他目录旧版命令仍在自启时不能假关闭');
   assert.match(find('[data-settings-message]').textContent,/启动项.*未.*更改|未.*更改.*启动项/);
   recovered.dispose();
-  console.log('设置 DOM：自启归入通用、旧主题兼容、繁体切换、pending/错误回退、账号草稿、更新与反馈回归通过。');
+  console.log('设置 DOM：自启归入通用、旧主题兼容、繁体切换、pending/错误回退、旧账号入口、更新缓存与重试、反馈回归通过。');
 } finally {
   controller.dispose();titlebar.dispose();dom.window.close();
 }

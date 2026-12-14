@@ -292,8 +292,8 @@ void RunningAreaScenario() {
           hidden.front().kind == dock::Kind::Launchpad && hidden.back().kind == dock::Kind::SystemTray,
           "fixed applications, fixed Luludesk, launchpad and control center stay visible");
     Check(disabled.value("visibleItems", std::size_t{0}) == hidden.size() &&
-          initial.value("visibleItems", std::size_t{0}) > hidden.size(),
-          "real Dock item projection removes the manager running entry immediately");
+          initial.value("visibleItems", std::size_t{0}) >= hidden.size(),
+          "hiding running apps leaves exactly the fixed items even when all running programs were pinned");
 
     const auto stored = files.values["running-area.json"];
     files.failWrites = true;

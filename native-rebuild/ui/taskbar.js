@@ -40,6 +40,12 @@ export function taskbarStatus(state) {
   if(state.taskbarStatus==='saving')return '';
   const messages=errors();
   let message=messages[state.taskbarError] || '';
+  if(state.taskbar.stage==='desktop-launch' && state.taskbarError==='core-access-denied')
+    message=t('无法以普通权限启动任务栏服务。请从托盘退出 Luludesk，再以普通权限打开。',
+      'The taskbar service could not start with standard permissions. Quit Luludesk from the tray and reopen it without administrator privileges.');
+  if(state.taskbarError==='core-failure' && state.taskbar.stage==='service-connect' && (state.taskbar.hresult>>>0)===0x800401E3)
+    message=t('暂时无法连接 Windows 任务栏（0x800401E3）。请等桌面加载完成，再关闭并重新开启任务栏透明化。',
+      'Windows taskbar is unavailable (0x800401E3). Once the desktop is ready, turn taskbar transparency off and on again.');
   const hiding=(state.taskbar.enabled && state.taskbar.autoHideTaskbar) || state.taskbar.autoHideDemand;
   const hideApplied=hiding && state.taskbar.hideApplied && state.taskbar.effectiveAutoHide;
   const hideMessage=state.taskbar.fullyHidden?t('任务栏完全隐藏已应用','Complete taskbar hiding is applied'):
@@ -62,6 +68,8 @@ export function taskbarStatus(state) {
   }
   if(hiding && !hideApplied)return t('正在等待任务栏隐藏效果确认','Waiting for taskbar hiding confirmation.');
   if(hideApplied && !state.taskbar.enabled)return hideMessage;
+  if(!state.taskbar.enabled && (state.taskbar.transparentTaskbar || state.taskbar.autoHideTaskbar))
+    return t('任务栏美化已关闭。开启后，下方设置才会生效。','Taskbar appearance is off. Turn it on to apply these settings.');
   if(state.taskbarStatus==='applied')return state.taskbar.enabled?t('任务栏设置已应用','Taskbar settings applied'):t('已关闭功能，原任务栏设置已恢复','Feature disabled. Original taskbar settings restored.');
   return '';
 }
@@ -76,6 +84,7 @@ export function taskbarPage(state,tab='settings') {
   const p=taskbarDisplayedPreferences(state),busy=['saving','loading'].includes(state.taskbarStatus);
   const row=(label,action,value)=>`<div class="setting-row"><label>${label}</label>${toggle(value,label,`taskbar-${action}`,busy)}</div>`;
   const body=tab==='settings'?
+    settingsGroup(row(t('启用任务栏美化','Enable taskbar appearance'),'toggle',p.enabled))+
     settingsGroup(row(t('任务栏透明化','Taskbar transparency'),'transparent',p.transparentTaskbar)+settingsRange('taskbar-transparency',t('背景透明度','Background transparency'),p.transparency??100,0,100,'%',busy||!p.transparentTaskbar,'taskbar','transparency'))+
     settingsGroup(row(t('自动隐藏任务栏','Automatically hide taskbar'),'autoHide',p.autoHideTaskbar)+
       `<div class="setting-row" data-taskbar-hide-behavior ${p.autoHideTaskbar?'':'hidden'}><label>${t('隐藏行为','Hiding behavior')}</label>${settingsSelect('taskbar-hide-behavior',t('隐藏行为','Hiding behavior'),p.hideBehavior,hideBehaviorOptions(),busy || !p.autoHideTaskbar)}</div>`)+

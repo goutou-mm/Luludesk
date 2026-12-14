@@ -123,6 +123,9 @@ std::string FolderKey(const std::string& key) {
 // for a dedicated install folder: shared folders (a drive root, Program
 // Files, Windows) hold unrelated programs.
 bool InstallSubfolder(const std::string& target, const std::string& running) {
+    // A pinned document, folder or unresolved shortcut never owns another
+    // program's windows, even if that program lives below the same directory.
+    if (!EndsWith(target, ".exe")) return false;
     const auto folder = FolderKey(target);
     if (folder.empty() || running.size() <= folder.size() + 1 || running.compare(0, folder.size(), folder) != 0 ||
         (running[folder.size()] != '\\' && running[folder.size()] != '/')) return false;
@@ -347,16 +350,27 @@ std::vector<Entry> CollectionItems(const Collection& collection, const TextKey& 
 std::vector<Entry> LaunchpadItems(const std::vector<std::string>& desktop, const std::vector<std::string>& added,
                                   const std::vector<std::string>& order, const TextKey& pathKey, const TextKey& searchKey,
                                   const std::vector<Collection>& collections,
-                                  const std::vector<std::string>& removed) {
+                                  const std::vector<std::string>& removed,
+                                  const std::map<std::string, std::vector<std::string>>& folded) {
     std::vector<Entry> items;
     if (!pathKey) return items;
     std::map<std::string, std::size_t> seen;
+    // Legacy arrangements can refer to a previously visible twin. Keep the
+    // original file in preferences but project all aliases onto one tile.
+    std::map<std::string, std::string> aliases;
+    for (const auto& [kept, twins] : folded)
+        for (const auto& twin : twins) aliases.emplace(pathKey(twin), kept);
+    const auto canonical = [&](const std::string& path) {
+        const auto key = pathKey(path);
+        const auto found = aliases.find(key);
+        return found == aliases.end() ? key : found->second;
+    };
     std::set<std::string> hidden, dismissed;
     for (const auto& path : removed) dismissed.insert(pathKey(path));
     for (const auto& collection : collections)
-        for (const auto& path : collection.paths) hidden.insert(pathKey(path));
+        for (const auto& path : collection.paths) hidden.insert(canonical(path));
     const auto append = [&](const std::string& path, bool isAdded) {
-        const auto key = pathKey(path);
+        const auto key = canonical(path);
         if (key.empty() || hidden.count(key)) return;
         const auto found = seen.find(key);
         if (found != seen.end()) { items[found->second].added |= isAdded; return; }
@@ -380,7 +394,7 @@ std::vector<Entry> LaunchpadItems(const std::vector<std::string>& desktop, const
     };
     std::map<std::string, std::size_t> rank;
     for (std::size_t i = 0; i < order.size(); ++i) {
-        const std::string key = IsCollectionKey(order[i]) ? order[i] : pathKey(order[i]);
+        const std::string key = IsCollectionKey(order[i]) ? order[i] : canonical(order[i]);
         if (!key.empty()) rank.emplace(key, i);
     }
     std::vector<std::pair<std::size_t, std::string>> keys;
@@ -455,7 +469,6 @@ std::vector<Item> DockItems(const std::vector<std::string>& pinned, const std::v
         if (i < targets.size()) items.back().target = targets[i];
     }
     // Match launchers to their UI process for activation and the running dot.
-    // This match does not remove the app from the separate running section.
     for (auto& item : items) {
         if (item.kind != Kind::Pinned || item.running) continue;
         const auto target = pathKey(item.target.empty() ? item.path : item.target);
@@ -470,12 +483,14 @@ std::vector<Item> DockItems(const std::vector<std::string>& pinned, const std::v
     }
     if (lumeSlot == static_cast<int>(pinned.size())) addLume();
     if (showRunning) {
+        if (lumeVisible && !lumePath.empty()) claimed.insert(pathKey(lumePath));
         std::vector<Item> extra;
         std::set<std::string> shown;
         for (const auto& app : running) {
             const auto key = pathKey(app.executable);
             if (key.empty() || !shown.insert(key).second) continue;
             if (app.asWindows) continue;  // its window thumbnails stand for it
+            if (claimed.count(key) && !(runningPreview && app.frontWindow)) continue;
             extra.push_back({Kind::Running, app.executable, app.name.empty() ? EntryName(app.executable) : app.name, true});
             if (runningPreview) extra.back().window = app.frontWindow;
         }

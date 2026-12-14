@@ -26,6 +26,9 @@ public:
     // validates the page origin, bounds the envelope, and defers delivery.
     void ConfigureApplicationCommands(ApplicationCommandHandler handler);
     void ConfigureVisibility(VisibilityHandler handler);
+    // Only an interactive close may keep a suspended page in the tray.
+    void ConfigureTrayRetention(std::function<bool()> canRetain);
+    bool InTray() const;
     void ConfigureThreadWake(UINT message, std::function<void()> handler);
     // UI thread; callable before Run. Resizes around the current top-left.
     bool SetInterfaceScale(int percent);
@@ -53,6 +56,7 @@ private:
     MusicFontAssetLookup musicFontAssetLookup_;
     ApplicationCommandHandler applicationHandler_;
     VisibilityHandler visibilityHandler_;
+    std::function<bool()> canRetain_;
     UINT wakeMessage_ = 0;
     int interfaceScale_ = 75;
     std::function<void()> wakeHandler_;

@@ -39,6 +39,11 @@ nodeTest('the window bar tucks away in fullscreen and music immersive mode, even
     await page.mouse.move(640,400);
     assert.equal(await page.evaluate(()=>document.activeElement?.dataset.window),'maximize','the click left focus on the button');
     assert.equal(await shown(),false,'fullscreen hides the bar although the button kept focus');
+    await page.evaluate(()=>document.activeElement.blur());
+    await page.keyboard.press('F6');
+    assert.equal(await page.evaluate(()=>document.activeElement.hasAttribute('data-titlebar-settings')),true,'skip the hidden release arrow');
+    assert.equal(await shown(),true,'keyboard users can reach the controls');
+    await page.evaluate(()=>document.activeElement.blur());
     await page.mouse.move(640,10);
     assert.equal(await shown(),true,'reaching the top brings it back');
     await page.mouse.move(640,400);

@@ -125,7 +125,7 @@
   color: #1d1d1f;
 }
 :root[data-ui-theme="light-blue"] :is(.application-settings__path, .application-settings__path-button,
-  .application-settings [data-update-status], .application-settings__diagnostics-actions button,
+  .application-settings [data-release-status], .application-settings__diagnostics-actions button,
   .application-settings__support-help, .application-settings__version, .application-settings__legal-text) {
   color: #6e6e73;
 }
@@ -1050,13 +1050,15 @@
 :root[data-ui-theme="light-blue"] .application-settings__privacy,
 :root[data-ui-theme="light-blue"] .application-settings__copyright,
 :root[data-ui-theme="light-blue"] .application-settings__version,
-:root[data-ui-theme="light-blue"] .application-settings [data-update-status],
+:root[data-ui-theme="light-blue"] .application-settings [data-release-status],
 :root[data-ui-theme="light-blue"] .application-settings__diagnostics-events,
 :root[data-ui-theme="light-blue"] .application-settings__diagnostics-evidence-item,
 :root[data-ui-theme="light-blue"] .application-account__field,
 :root[data-ui-theme="light-blue"] .application-account__section p {
   color: var(--ui-muted);
 }
+:root[data-ui-theme="light-blue"] .application-settings [data-release-status][role="alert"] { color: #b13532; }
+:root[data-ui-theme="light-blue"] .application-settings__update-actions button:focus-visible { outline-color: var(--beauty-accent); }
 :root[data-ui-theme="light-blue"] .application-settings__label,
 :root[data-ui-theme="light-blue"] .application-settings__content > h2,
 :root[data-ui-theme="light-blue"] .application-account__name,

@@ -4,6 +4,8 @@
 #include <array>
 #include <algorithm>
 #include <fstream>
+#include <future>
+#include <atomic>
 
 namespace lume::platform::windows {
 namespace {
@@ -115,12 +117,28 @@ UiIntegrityResult PrepareUiDirectory(const fs::path& ui,const fs::path& backup,c
     const std::vector<UiIntegrityEntry>& entries){
     UiIntegrityResult result;
     if(entries.empty()){result.failedFile=L"UI manifest";return result;}
-    for(const auto& entry:entries){
-        if(!Relative(entry)){result.failedFile=L"UI manifest";return result;}
-        if(!Matches(ui,entry)){
-            if(result.failedFile.empty())result.failedFile=entry.relative;
-            ++result.damaged;
+    for(const auto& entry:entries)if(!Relative(entry)){result.failedFile=L"UI manifest";return result;}
+    // Cold file opens can wait on disk or antivirus. Bound concurrency and
+    // preserve manifest order for diagnostics and the existing recovery path.
+    std::vector<unsigned char> matches(entries.size());
+    std::atomic_size_t cursor{0};
+    const auto verify=[&]{
+        for(auto i=cursor.fetch_add(1);i<entries.size();i=cursor.fetch_add(1))
+            matches[i]=Matches(ui,entries[i]);
+    };
+    std::vector<std::future<void>> workers;
+    if(entries.size()>=64){
+        for(int i=0;i<3;++i){
+            try{workers.push_back(std::async(std::launch::async,verify));}
+            catch(const std::system_error&){break;}
         }
+    }
+    verify();
+    for(auto& worker:workers)worker.get();
+    for(std::size_t i=0;i<entries.size();++i){
+        if(matches[i])continue;
+        if(result.failedFile.empty())result.failedFile=entries[i].relative;
+        ++result.damaged;
     }
     if(!result.damaged){result.directory=ui;return result;}
     // The installer already flushed and verified this independent copy. Prefer

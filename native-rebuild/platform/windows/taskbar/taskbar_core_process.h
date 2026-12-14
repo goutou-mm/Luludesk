@@ -15,6 +15,7 @@ struct TaskbarCoreLaunch {
     // Production cores publish a per-launch, atomically replaced report. An
     // empty path is reserved for isolated lifecycle fixtures.
     std::filesystem::path diagnosticsFile;
+    bool useDesktopPrivileges = false;
 };
 struct TaskbarCoreDiagnostics {
     taskbar::TransparencyStatus transparency;

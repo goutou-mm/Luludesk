@@ -57,7 +57,7 @@ public:
 private:
     bool Save(Record);
     bool Acquire(bool transparency);
-    bool RestoreOwned();
+    bool RestoreOwned(bool resumeTransparency = false);
     bool RestoreHiding();
     bool ApplyHiding(const Preferences&);
     bool ApplyVisibility(bool fullyHidden);

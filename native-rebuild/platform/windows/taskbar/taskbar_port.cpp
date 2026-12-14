@@ -71,6 +71,7 @@ struct WindowsTaskbarPort::Impl {
             const bool arm64 = mode == taskbar::Mode::Windows11Arm64;
             const auto staged = StageTaskbarPayload(paths, arm64, cancellation, launch.executable);
             if (staged != Error::None) return staged;
+            launch.useDesktopPrivileges = true;
             // The verified child atomically replaces a per-host report. Matching
             // child and Explorer identities reject content from earlier runs.
             launch.diagnosticsFile = paths.cacheRoot /

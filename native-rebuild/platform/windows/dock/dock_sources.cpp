@@ -204,10 +204,35 @@ bool IsWindowsSettings(const std::string& path) {
     return !WindowsSettingsImage().empty() && _wcsicmp(OrganizerWide(path).c_str(), WindowsSettingsImage().c_str()) == 0;
 }
 
-static std::string ResolveShortcut(const std::string& path, std::string* launchOptions);
+std::string ShortcutIdentity(std::string_view target, std::string_view name, std::string_view arguments,
+                             std::string_view directory) {
+    const auto targetKey = PathKey(target);
+    const auto nameKey = PathKey(name);
+    if (targetKey.empty() || nameKey.empty()) return {};
+    const auto exe = std::string_view(targetKey).substr(targetKey.find_last_of("\\/") + 1);
+    // These installers record the shortcut's origin in the launch command.
+    // Match complete, known metadata only; profile arguments, scripts, working
+    // directories and similarly named switches of other apps stay distinct.
+    if (((exe == "chrome.exe" || exe == "msedge.exe") &&
+         (arguments == "--source-shortcut-location=desktop" || arguments == "--source-shortcut-location=start-menu" ||
+          arguments == "--source-shortcut-location=taskbar")) ||
+        (exe == "weixin.exe" && (arguments == "--scene=desktop" || arguments == "--scene=startmenu")) ||
+        (exe == "jianyingpro.exe" && (arguments == "--src1" || arguments == "--src3")) ||
+        (exe == "mumunxmain.exe" && arguments == "--from-shortcut")) {
+        arguments = {};
+    } else if (exe == "quark_cloud_drive.exe" &&
+               (arguments == "--launch-from=startmenu --brand-clouddrive" ||
+                arguments == "--launch-from=desktopicon --brand-clouddrive")) {
+        arguments = "--brand-clouddrive";
+    }
+    return targetKey + '\0' + nameKey + '\0' + std::string(arguments) + '\0' + PathKey(directory);
+}
+
+static std::string ResolveShortcut(const std::string& path, std::string* identity);
 
 std::vector<std::string> DesktopPaths(const std::vector<std::string>& dismissed,
-                                      std::map<std::string, std::vector<std::string>>* folded) {
+                                      std::map<std::string, std::vector<std::string>>* folded,
+                                      std::map<std::string, std::string>* targets) {
     std::vector<std::string> paths;
     for (const auto& folder : {KnownFolder(FOLDERID_Desktop), KnownFolder(FOLDERID_PublicDesktop)}) {
         if (folder.empty()) continue;
@@ -221,14 +246,24 @@ std::vector<std::string> DesktopPaths(const std::vector<std::string>& dismissed,
             if (const auto normalized = organizer::NormalizeLocalPath(OrganizerUtf8(path))) paths.push_back(*normalized);
         }
     }
+    const auto startup = KnownFolder(FOLDERID_Startup);
+    const auto commonStartup = KnownFolder(FOLDERID_CommonStartup);
     for (const auto& folder : {KnownFolder(FOLDERID_Programs), KnownFolder(FOLDERID_CommonPrograms)}) {
         if (folder.empty()) continue;
         std::error_code error;
         for (std::filesystem::recursive_directory_iterator it(folder, std::filesystem::directory_options::skip_permission_denied, error), end;
              !error && it != end; it.increment(error)) {
             const auto attrs = GetFileAttributesW(it->path().c_str());
-            if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & FILE_ATTRIBUTE_REPARSE_POINT)) { it.disable_recursion_pending(); continue; }
-            if (!_wcsicmp(it->path().extension().c_str(), L".lnk")) paths.push_back(OrganizerUtf8(it->path().wstring()));
+            // Startup is nested under Programs. Its background launchers are
+            // not interactive Start Menu shortcuts, even when names match.
+            if (attrs == INVALID_FILE_ATTRIBUTES || (attrs & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_HIDDEN)) ||
+                ((attrs & FILE_ATTRIBUTE_DIRECTORY) && (!_wcsicmp(it->path().c_str(), startup.c_str()) ||
+                                                         !_wcsicmp(it->path().c_str(), commonStartup.c_str())))) {
+                it.disable_recursion_pending();
+                continue;
+            }
+            if (!(attrs & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_SYSTEM)) &&
+                !_wcsicmp(it->path().extension().c_str(), L".lnk")) paths.push_back(OrganizerUtf8(it->path().wstring()));
         }
     }
     // Packaged apps often expose only an AppsFolder PIDL. Persist a shell link
@@ -288,21 +323,18 @@ std::vector<std::string> DesktopPaths(const std::vector<std::string>& dismissed,
     std::set<std::string> dismissedKeys;
     for (const auto& path : dismissed) if (const auto key = PathKey(path); !key.empty()) dismissedKeys.insert(key);
     if (folded) folded->clear();
+    if (targets) targets->clear();
     std::vector<std::string> unique;
     unique.reserve(paths.size());
-    std::map<std::string, std::string> seenShortcuts;  // target+name -> PathKey of the kept shortcut
+    std::map<std::string, std::string> seenShortcuts;
     for (const auto& path : paths) {
-        if (!EndsWithLnk(OrganizerWide(path))) { unique.push_back(path); continue; }
-        if (dismissedKeys.count(PathKey(path))) { unique.push_back(path); continue; }
-        std::string launchOptions;
-        const auto target = ResolveShortcut(path, &launchOptions);
-        // ShortcutTarget returns its input when resolution fails; without a
-        // resolved target there is nothing safe to compare against.
-        if (target == path) { unique.push_back(path); continue; }
-        const auto targetKey = PathKey(target);
-        const auto nameKey = PathKey(dock::EntryName(path));
-        if (targetKey.empty() || nameKey.empty()) { unique.push_back(path); continue; }
-        const auto [kept, inserted] = seenShortcuts.emplace(targetKey + '\x01' + nameKey + launchOptions, PathKey(path));
+        const auto pathKey = PathKey(path);
+        if (dismissedKeys.count(pathKey)) { unique.push_back(path); continue; }
+        std::string identity;
+        const auto target = ResolveShortcut(path, &identity);
+        if (targets) targets->emplace(pathKey, target);
+        if (identity.empty()) { unique.push_back(path); continue; }
+        const auto [kept, inserted] = seenShortcuts.emplace(std::move(identity), pathKey);
         if (!inserted) {
             if (folded) (*folded)[kept->second].push_back(path);
             continue;
@@ -316,7 +348,7 @@ std::string ShortcutTarget(const std::string& path) {
     return ResolveShortcut(path, nullptr);
 }
 
-static std::string ResolveShortcut(const std::string& path, std::string* launchOptions) {
+static std::string ResolveShortcut(const std::string& path, std::string* identity) {
     const auto wide = OrganizerWide(path);
     if (!EndsWithLnk(wide)) return path;
     IShellLinkW* link = nullptr;
@@ -325,6 +357,7 @@ static std::string ResolveShortcut(const std::string& path, std::string* launchO
         IPersistFile* file = nullptr;
         if (SUCCEEDED(link->QueryInterface(IID_PPV_ARGS(&file)))) {
             wchar_t target[MAX_PATH * 4]{};
+            std::string packagedId;
             const bool loaded = SUCCEEDED(file->Load(wide.c_str(), STGM_READ));
             if (loaded && SUCCEEDED(link->GetPath(target, ARRAYSIZE(target), nullptr, 0)) && target[0]) {
                 if (const auto normalized = organizer::NormalizeLocalPath(OrganizerUtf8(target))) result = *normalized;
@@ -332,21 +365,23 @@ static std::string ResolveShortcut(const std::string& path, std::string* launchO
                 PIDLIST_ABSOLUTE id = nullptr;
                 if (SUCCEEDED(link->GetIDList(&id)) && id) {
                     PWSTR parsing = nullptr;
-                    if (SUCCEEDED(SHGetNameFromIDList(id, SIGDN_DESKTOPABSOLUTEPARSING, &parsing)) && parsing)
+                    if (SUCCEEDED(SHGetNameFromIDList(id, SIGDN_DESKTOPABSOLUTEPARSING, &parsing)) && parsing) {
                         if (const auto* location = DockShellLocation(parsing)) result = OrganizerUtf8(location);
+                        // AppsFolder links expose an AppUserModelID, not an executable.
+                        // Use it for comparison only; launch and pin the real link.
+                        else if (identity && wcschr(parsing, L'!')) packagedId = OrganizerUtf8(parsing);
+                    }
                     CoTaskMemFree(parsing);
                 }
                 CoTaskMemFree(id);
             }
-            if (launchOptions && result != path) {
+            if (identity && (result != path || !packagedId.empty())) {
                 // A launcher can use the same executable for several profiles.
                 std::wstring args(32768, 0), directory(32768, 0);
-                if (FAILED(link->GetArguments(args.data(), static_cast<int>(args.size()))) ||
-                    FAILED(link->GetWorkingDirectory(directory.data(), static_cast<int>(directory.size())))) {
-                    result = path;
-                } else {
-                    *launchOptions = std::string(1, '\0') + OrganizerUtf8(args.c_str()) +
-                                     '\0' + PathKey(OrganizerUtf8(directory.c_str()));
+                if (SUCCEEDED(link->GetArguments(args.data(), static_cast<int>(args.size()))) &&
+                    SUCCEEDED(link->GetWorkingDirectory(directory.data(), static_cast<int>(directory.size())))) {
+                    *identity = ShortcutIdentity(packagedId.empty() ? result : packagedId, dock::EntryName(path),
+                                                 OrganizerUtf8(args.c_str()), OrganizerUtf8(directory.c_str()));
                 }
             }
             file->Release();

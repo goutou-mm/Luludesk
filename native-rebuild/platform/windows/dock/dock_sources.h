@@ -13,14 +13,19 @@ bool IsWindowsSettings(const std::string& path);
 // Files and folders on the user and public desktops, excluding hidden and
 // system entries such as desktop.ini. Paths are normalized UTF-8.
 //
-// Shortcuts with matching targets, names, arguments and working directories are folded
+// Shortcuts with matching targets, names, launch options and working directories are folded
 // into the first one found. `dismissed` (the launchpad's removed list) is kept
 // in the result but never chosen as the visible representative, so removing
 // one of two pre-1.0.8 duplicate tiles does not hide the program entirely.
 // When `folded` is given it receives, per PathKey of a kept shortcut, the
 // paths folded into it, so removing that tile can remove its twins too.
+// Optional targets are indexed by PathKey(path) and reuse the same shell lookup.
 std::vector<std::string> DesktopPaths(const std::vector<std::string>& dismissed = {},
-                                      std::map<std::string, std::vector<std::string>>* folded = nullptr);
+                                      std::map<std::string, std::vector<std::string>>* folded = nullptr,
+                                      std::map<std::string, std::string>* targets = nullptr);
+// Comparison only. Never rewrite a shortcut or change the command it launches.
+std::string ShortcutIdentity(std::string_view target, std::string_view name, std::string_view arguments,
+                             std::string_view directory);
 // The program a shortcut starts, or the path itself for anything else.
 std::string ShortcutTarget(const std::string& path);
 // Programs with a taskbar-style window (visible, unowned, not a tool window,

@@ -1,52 +1,70 @@
 import {isNewerThanCurrent,parseReleaseTag,RELEASE_VERSION} from './release-version.js';
+import {t} from './localization.js';
 // The baseline version comes from release-version.js. Never inline it here:
 // a stale literal makes this panel announce a "new version" that the updater
 // then rejects as already installed.
 // The cache key carries the running version so an upgrade invalidates any
 // answer cached by the previous build instead of showing it for up to a day.
 const day=86400000, key='luludesk-github-release-v2@'+RELEASE_VERSION;
-let latest='',message='',checking=false;
+let latest='',checking=false,failed=false;
 function newer(tag){
   return isNewerThanCurrent(tag);
 }
-function render(){
+function validTag(tag){
+  return typeof tag==='string' && parseReleaseTag(tag)?.every(Number.isSafeInteger);
+}
+function cachedTag(){
+  try{
+    const cached=JSON.parse(localStorage.getItem(key)||'null');
+    const age=Number.isFinite(cached?.time)?Date.now()-cached.time:Infinity;
+    if(age>=0 && age<day && validTag(cached.tag))return cached.tag;
+  }catch{}
+  return '';
+}
+export function renderRelease(){
   const available=newer(latest);
-  for(const el of document.querySelectorAll('[data-release-arrow],[data-release-download]'))el.hidden=!available;
+  const arrow=document.querySelector('[data-release-arrow]');
+  if(arrow)arrow.hidden=!available;
   const download=document.querySelector('[data-release-download]');
-  if(download)download.dataset.releaseDownload=available?latest:'';
+  if(download){
+    download.hidden=!available;
+    download.disabled=checking;
+    download.dataset.releaseDownload=available?latest:'';
+  }
   const status=document.querySelector('[data-release-status]');
-  if(status)status.textContent=message || (available?'发现新版本 '+latest:'');
+  if(status){
+    const message=checking?t('正在检查更新…','Checking for updates…'):
+      failed?t('检查失败，请重试。','Could not check for updates. Please try again.'):
+      available?t('发现新版本 ','New version available ')+latest:
+      t('已是最新版本','You are up to date');
+    status.setAttribute('role',failed?'alert':'status');
+    if(status.textContent!==message)status.textContent=message;
+  }
   const button=document.querySelector('[data-release-check]');
   if(button)button.disabled=checking;
 }
 async function check(manual=false){
   if(checking)return;
-  try{
-    const cached=JSON.parse(localStorage.getItem(key)||'null');
-    if(cached && !manual && Date.now()-cached.time<day){
-      latest=cached.tag;
-      // Recompute the verdict against the running build instead of replaying
-      // the message stored by whatever build wrote the cache.
-      message=newer(latest)?'发现新版本 '+latest:'已是最新版本';
-      render();return;
-    }
-  }catch{}
-  checking=true;message='正在检查更新…';render();
+  failed=false;
+  const cached=manual?'':cachedTag();
+  if(cached){
+    latest=cached;
+    renderRelease();return;
+  }
+  checking=true;renderRelease();
   try{
     const response=await fetch('https://api.github.com/repos/goutou-mm/Luludesk/releases/latest',{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw Error();
     const release=await response.json();
-    if(!parseReleaseTag(release.tag_name))throw Error();
+    if(release.draft || release.prerelease || !validTag(release.tag_name))throw Error();
     latest=release.tag_name;
-    message=newer(latest)?'发现新版本 '+latest:'已是最新版本';
     try{localStorage.setItem(key,JSON.stringify({time:Date.now(),tag:latest}));}catch{}
-  }catch{message='检查失败，请重试。';}
-  finally{checking=false;render();}
+  }catch{latest='';failed=true;}
+  finally{checking=false;renderRelease();}
 }
 document.addEventListener('click',event=>{
   if(event.target.closest('[data-release-check]'))void check(true);
-  else if(event.target.closest('[data-titlebar-settings],[data-release-arrow],[data-settings-section]'))queueMicrotask(render);
 });
-window.addEventListener('DOMContentLoaded',render);
+window.addEventListener('DOMContentLoaded',renderRelease);
 void check();
 setInterval(()=>check(),day);

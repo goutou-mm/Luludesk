@@ -599,10 +599,14 @@ bool ProcessLifecycleRegression() {
         }, recoveryTimings, api);
         expect(core.Start() == Error::CoreFailure && Wait([&] { return !core.Alive(); }, 1500),
                "reset-recovery fixture leaves a fresh failed report and an exited child");
+        std::error_code removed; std::filesystem::remove(statusFile, removed);
+        expect(core.Transparency().stage == "synthetic-old-failure" &&
+               core.Transparency().hresult == static_cast<std::int32_t>(0x800401E3u),
+               "the original connection failure survives a missing heartbeat");
         healthy = true; core.ResetFailure();
+        expect(core.Transparency().stage != "synthetic-old-failure", "explicit retry clears old failure evidence");
         expect(core.Stop(true) == Error::None && launches == 2 && !core.HasProcess(),
                "explicit reset permits healthy recovery without rereading the old child's failure");
-        std::error_code removed; std::filesystem::remove(statusFile, removed);
     }
     {
         std::atomic_bool attemptCancelled{false};
@@ -751,6 +755,7 @@ bool DiagnosticReportRegression() {
         limits.xamlWaitMs = 0;
         TaskbarCoreProcess process(cancel, [&](bool, TaskbarCoreLaunch& launch) {
             launch.executable = FixtureExecutable(); launch.arguments = L"--taskbar-status-fixture";
+            launch.useDesktopPrivileges = true;
             launch.diagnosticsFile = file; return Error::None;
         }, limits);
         Check(process.Start() == Error::None && process.Ready(), "real subprocess status handshake confirms service readiness");
@@ -785,8 +790,12 @@ int main(int count, char** args) {
             L"Luludesk Taskbar Core - Error", MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
         return 0;
     }
-    if (count == 4 && !std::strcmp(args[1], "--taskbar-status-fixture") && !std::strcmp(args[2], "--lume-status-file"))
+    if (count == 4 && !std::strcmp(args[1], "--taskbar-status-fixture") && !std::strcmp(args[2], "--lume-status-file")) {
+        TOKEN_ELEVATION_TYPE type{}; DWORD bytes = 0;
+        Check(GetTokenInformation(GetCurrentProcessToken(), TokenElevationType, &type, sizeof(type), &bytes) &&
+              type != TokenElevationTypeFull, "desktop fixture must not run with the host's full UAC token");
         return RunCoreFixture(false, std::filesystem::u8path(args[3]));
+    }
     if ((count == 2 || (count == 4 && !std::strcmp(args[2], "--lume-status-file"))) &&
         !std::strcmp(args[1], "--taskbar-synthetic-exit")) { Sleep(900); return 0; }
     if (count == 2 && !std::strcmp(args[1], "--taskbar-kernel-fixture")) { Sleep(15000); return 0; }

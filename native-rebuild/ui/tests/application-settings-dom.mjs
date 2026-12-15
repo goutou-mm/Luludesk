@@ -116,6 +116,20 @@ try {
   assert.equal(status.textContent,'New version available '+tag);
   sent=false;upgrade.click();sent=true;
   assert.match(status.textContent,/could not start the updater/i);
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async url=>{
+    if(url.endsWith('/latest'))throw new TypeError('offline');
+    assert.match(url,/releases\?per_page=10$/);
+    return {ok:true,json:async()=>[{tag_name:'v99.0.0',prerelease:true},{tag_name:tag}]};
+  };
+  check.click();await new Promise(setImmediate);
+  assert.equal(status.textContent,'New version available '+tag);
+  let limits=0;
+  globalThis.fetch=async()=>{limits++;return {ok:false,status:429};};
+  check.click();await new Promise(setImmediate);
+  assert.equal(limits,1);
+  assert.match(status.textContent,/request limit/);
+  globalThis.fetch=originalFetch;
   reply={tag_name:tag,prerelease:true};
   check.click();
   assert.equal(check.disabled,true);

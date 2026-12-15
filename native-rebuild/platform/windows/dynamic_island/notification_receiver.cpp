@@ -84,6 +84,11 @@ bool IsQQExecutablePath(std::wstring_view path) {
     const auto slash = path.find_last_of(L"\\/");
     return Lower(path.substr(slash == std::wstring_view::npos ? 0 : slash + 1)) == L"qq.exe";
 }
+bool IsWeChatMainWindow(std::wstring_view type, std::wstring_view title) {
+    if (type == L"WeChatMainWndForPC") return true;
+    return type.size() >= 13 && type.substr(0, 2) == L"Qt" && type.substr(type.size() - 11) == L"QWindowIcon" &&
+        (title == L"\u5fae\u4fe1" || title == L"WeChat" || title == L"Weixin");
+}
 bool IsWeChatExecutablePath(std::wstring_view path) {
     if (path.empty() || path.size() > 32767) return false;
     const auto slash = path.find_last_of(L"\\/");
@@ -611,12 +616,27 @@ bool IslandNotificationReceiver::OpenApp(std::string_view source) {
     struct Search { std::string_view source; HWND window = nullptr; } search{source};
     EnumWindows([](HWND window, LPARAM data) -> BOOL {
         auto& context = *reinterpret_cast<Search*>(data);
-        if (!IsWindowVisible(window) || GetWindow(window, GW_OWNER) || !ApplicationWindow(window, context.source)) return TRUE;
+        if (GetWindow(window, GW_OWNER)) return TRUE;
+        if (context.source == "wechat") {
+            wchar_t type[128]{}, title[128]{};
+            GetClassNameW(window, type, 128);
+            GetWindowTextW(window, title, 128);
+            if (!IsWeChatMainWindow(type, title) || !ApplicationWindow(window, context.source)) return TRUE;
+        } else if (!IsWindowVisible(window) || !ApplicationWindow(window, context.source)) return TRUE;
         context.window = window; return FALSE;
     }, reinterpret_cast<LPARAM>(&search));
-    if (!search.window || !ApplicationWindow(search.window, source)) return false;
-    ShowWindowAsync(search.window, SW_RESTORE);
-    return SetForegroundWindow(search.window) != FALSE;
+    const auto target = search.window;
+    if (!target || !ApplicationWindow(target, source)) return false;
+    if (IsIconic(target) || !IsWindowVisible(target)) {
+        ShowWindowAsync(target, IsIconic(target) ? SW_RESTORE : SW_SHOW);
+        // Let the other GUI thread handle the show request before requesting focus.
+        DWORD_PTR result{};
+        SendMessageTimeoutW(target, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 150, &result);
+    }
+    if (SetForegroundWindow(target) || GetForegroundWindow() == target) return true;
+    FLASHWINFO flash{sizeof(FLASHWINFO), target, FLASHW_TRAY, 3, 0};
+    FlashWindowEx(&flash);
+    return false;
 }
 void IslandNotificationReceiver::FocusChanged(std::string_view source) {
     std::lock_guard lock(impl_->mutex);

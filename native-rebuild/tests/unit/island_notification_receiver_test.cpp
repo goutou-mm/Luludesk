@@ -152,6 +152,11 @@ int main(int argc, char** argv) {
         Check(!seen.Accept(0, 1000));  // Evicted keys cannot be replayed by snapshots.
         Check(seen.Accept(9000, 9999));
     }
+    Check(IsWeChatMainWindow(L"Qt51514QWindowIcon", L"\u5fae\u4fe1"));
+    Check(IsWeChatMainWindow(L"Qt615QWindowIcon", L"WeChat"));
+    Check(IsWeChatMainWindow(L"WeChatMainWndForPC", L""));
+    Check(!IsWeChatMainWindow(L"Qt51514QWindowIcon", L""));
+    Check(!IsWeChatMainWindow(L"Qt51514WxTrayIconMessageWindowClass", L"\u5fae\u4fe1"));
     Check(IsWeChatExecutablePath(L"C:\\Program Files\\Tencent\\WeChat\\WeChat.exe"));
     Check(IsWeChatExecutablePath(L"D:\\Apps\\Weixin\\WEIXIN.EXE"));
     for (const auto* path : {L"", L"C:\\WeChat.exe\\Other.exe", L"C:\\NotWeChat.exe", L"C:\\WeChat.exe.bak"})

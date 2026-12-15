@@ -31,6 +31,7 @@ struct ReceivedIslandNotification {
 std::string MessagingWindowSource(HWND window);
 bool IsQQNotificationSource(std::wstring_view appUserModelId);
 bool IsQQExecutablePath(std::wstring_view path);
+bool IsWeChatMainWindow(std::wstring_view type, std::wstring_view title);
 bool IsWeChatExecutablePath(std::wstring_view path);
 enum class QQNotificationAccess { Unspecified, Allowed, Denied, Unavailable };
 enum class QQNotificationChannel { Disabled, System, Attention, AccessRequired, Denied, Unavailable };

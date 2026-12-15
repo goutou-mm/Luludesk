@@ -6,7 +6,7 @@ import {t} from './localization.js';
 // The cache key carries the running version so an upgrade invalidates any
 // answer cached by the previous build instead of showing it for up to a day.
 const day=86400000, key='luludesk-github-release-v2@'+RELEASE_VERSION;
-let latest='',checking=false,failed=false;
+let latest='',checking=false,failed='';
 function newer(tag){
   return isNewerThanCurrent(tag);
 }
@@ -34,7 +34,7 @@ export function renderRelease(){
   const status=document.querySelector('[data-release-status]');
   if(status){
     const message=checking?t('正在检查更新…','Checking for updates…'):
-      failed?t('检查失败，请重试。','Could not check for updates. Please try again.'):
+      failed?failed:
       available?t('发现新版本 ','New version available ')+latest:
       t('已是最新版本','You are up to date');
     status.setAttribute('role',failed?'alert':'status');
@@ -43,9 +43,26 @@ export function renderRelease(){
   const button=document.querySelector('[data-release-check]');
   if(button)button.disabled=checking;
 }
+const releases='https://api.github.com/repos/goutou-mm/Luludesk/releases';
+async function requestTag(list){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),8000);
+  try{
+    const response=await fetch(releases+(list?'?per_page=10':'/latest'),{
+      credentials:'omit',cache:'no-store',signal:controller.signal});
+    if(!response.ok)throw Error(String(response.status));
+    const data=await response.json();
+    const release=list && Array.isArray(data)
+      ? data.find(item=>item && !item.draft && !item.prerelease && validTag(item.tag_name))
+      : data;
+    if(!release || release.draft || release.prerelease || !validTag(release.tag_name))throw Error('invalid');
+    return release.tag_name;
+  }finally{clearTimeout(timer);}
+}
+function limited(error){return ['403','429'].includes(error.message);}
 async function check(manual=false){
   if(checking)return;
-  failed=false;
+  failed='';
   const cached=manual?'':cachedTag();
   if(cached){
     latest=cached;
@@ -53,13 +70,19 @@ async function check(manual=false){
   }
   checking=true;renderRelease();
   try{
-    const response=await fetch('https://api.github.com/repos/goutou-mm/Luludesk/releases/latest',{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)});
-    if(!response.ok)throw Error();
-    const release=await response.json();
-    if(release.draft || release.prerelease || !validTag(release.tag_name))throw Error();
-    latest=release.tag_name;
+    try{latest=await requestTag(false);}
+    catch(error){
+      if(limited(error))throw error;
+      latest=await requestTag(true);
+    }
     try{localStorage.setItem(key,JSON.stringify({time:Date.now(),tag:latest}));}catch{}
-  }catch{latest='';failed=true;}
+  }catch(error){
+    latest='';
+    failed=limited(error)?t('GitHub 暂时限制了请求，请稍后重试。','GitHub request limit reached. Try again later.'):
+      error.name==='AbortError'?t('连接 GitHub 超时，请检查网络后重试。','GitHub timed out. Check your connection and retry.'):
+      error.message==='invalid'||error.name==='SyntaxError'?t('未获取到有效的正式版信息。','No valid stable release found.'):
+      t('无法连接 GitHub，请检查网络或代理设置。','Cannot reach GitHub. Check your network or proxy.');
+  }
   finally{checking=false;renderRelease();}
 }
 document.addEventListener('click',event=>{

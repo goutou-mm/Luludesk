@@ -1,5 +1,7 @@
 #include "platform/windows/control_center/audio_service.h"
+#include "platform/windows/control_center/equalizer_setup.h"
 #include "platform/windows/control_center/audio_gain.h"
+#include "platform/windows/control_center/capture_apo_rt.h"
 #include "platform/windows/text_util.h"
 #include "platform/windows/control_center/control_center_window.h"
 #include "platform/windows/control_center/panel_worker.h"
@@ -106,6 +108,106 @@ void CheckFirstFrames(ControlCenterWindow& center,ULONGLONG opening,unsigned& fr
 int main(int argc,char** argv){
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const std::string argument=argc>1?argv[1]:"";
+    if(argument=="--eq-setup"){
+        const auto dir=std::filesystem::temp_directory_path()/("lume-eq-test-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));
+        Check(std::filesystem::create_directory(dir),"test folder");
+        LocalSettingsFileStore files;
+        cc::EqualizerApo eq;
+        eq.guid="{11111111-2222-3333-4444-555555555555}";
+        eq.mainFile=(dir/"config.txt").u8string();
+        auto name="luludesk-mic-"+eq.guid+".txt";
+        eq.sideFile=(dir/name).u8string();eq.include="Include: "+name;
+        const std::string original="# custom\r\nPreamp: -5 dB\r\n";
+        Check(files.Write(eq.mainFile,original),"fixture");
+        Check(!cc::EqualizerSetup::verified(dir/"config.txt",true),"reject unrelated installer");
+        Check(eq.setup(files,false),"attach to original");
+        Check(!eq.setup(files,false),"reject duplicate");
+        eq.expected=eq.profile(eq.guid,0);
+        Check(eq.matches(files)&&eq.set(files,6,true),"update linked device");
+        Check(!eq.setup(files,true),"reject active undo");
+        Check(eq.set(files,0,false),"neutral");
+        Check(files.Write(eq.mainFile,original+eq.added()+"# edit"),"simulate external edit");
+        Check(!eq.setup(files,true),"preserve edits");
+        Check(files.Write(eq.mainFile,original+eq.added())&&eq.setup(files,true),"restore");
+        std::string result;
+        Check(files.ReadBounded(eq.mainFile,1024,result)&&result==original,"byte exact rollback");
+        std::filesystem::remove(dir/"config.txt");
+        Check(std::filesystem::remove(dir),"remove test folder");
+        if(argc==4){
+            Check(cc::EqualizerSetup::verified(argv[2],true),"official installer");
+            Check(cc::EqualizerSetup::verified(argv[3],false),"official selector");
+        }
+        std::cout<<"Equalizer APO setup, verification, conflict and rollback passed"<<std::endl;return 0;
+    }
+    if(argument=="--audio-shortcuts"||argument=="--equalizer-live"){
+        const auto dir=std::filesystem::temp_directory_path()/("lume-shortcuts-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));
+        Check(std::filesystem::create_directory(dir),"isolated settings");
+        cc::AudioService service;
+        auto request=[&](std::string key="",Json value="",std::string action="open"){
+            Json cmd={{"version",1},{"scope","audio"},{"action",key.empty()?action:"config"},{"key",key},{"value",value}};
+            Check(service.Command(lume::text::Wide(cmd.dump())),"send audio command");
+            for(int i=0;i<400;++i){
+                Sleep(10);
+                auto payload=service.Drain().first;
+                if(payload.empty())continue;
+                auto m=Json::parse(lume::text::Utf8(payload));
+                if(m["type"]=="audio-state")return m;
+            }
+            return Json{};
+        };
+        service.Start([]{},dir.u8string());
+        auto initial=request();
+        Check(initial["type"]=="audio-state","open");
+        if(argument=="--equalizer-live"){
+            Check(initial["equalizerApo"]==true&&initial["routing"]==false,"require linked, idle Equalizer APO");
+            Check(request("gain",3)["prefs"]["gain"]==3,"preset");
+            auto enabled=request("",nullptr,"start");
+            bool valid=enabled["routing"]==true&&enabled["error"]=="";
+            for(int level:{3,12,0}){
+                auto state=request("gain",level);
+                valid=valid&&state["error"]==""&&state["prefs"]["gain"]==level;
+                std::cout<<"Equalizer APO "<<level<<" dB"<<std::endl;
+                Sleep(5200);
+            }
+            auto stopped=request("",nullptr,"stop");
+            service.Stop();
+            std::filesystem::remove(dir/"audio-controls.json");
+            std::filesystem::remove(dir);
+            Check(valid&&stopped["routing"]==false&&stopped["error"]=="","live configuration cycle");
+            std::cout<<"Equalizer APO stop passed"<<std::endl;return 0;
+        }
+        Check(request("muteKey","7:134")["prefs"]["muteKey"]=="7:134","register F23 combo");
+        auto conflict=request("boostKey","7:134");
+        Check(conflict["error"]!=""&&conflict["prefs"]["boostKey"]=="","reject collision");
+        Check(request("muteKey","0:123")["prefs"]["muteKey"]=="7:134","restore after reserved key");
+        service.Stop();
+        service.Start([]{},dir.u8string());
+        Check(request()["prefs"]["muteKey"]=="7:134","restore saved shortcut");
+        Check(request("muteKey","")["prefs"]["muteKey"]=="","unbind");
+        service.Stop();
+        std::filesystem::remove(dir/"audio-controls.json");
+        std::filesystem::remove(dir);
+        std::cout<<"Global registration, collision, rollback, restart and clear passed\n";return 0;
+    }
+    if(argument=="--capture-apo"){
+        Apartment apartment;
+        auto host=winrt::make_self<lume::audio::CaptureRT>(2);
+        auto rt=host.as<IAudioProcessingObjectRT>();
+        float x[]={.02f,-.02f,.5f,-.5f},y[4]{};
+        APO_CONNECTION_PROPERTY a{},b{};
+        a.pBuffer=reinterpret_cast<UINT_PTR>(x);b.pBuffer=reinterpret_cast<UINT_PTR>(y);
+        a.u32ValidFrameCount=2;a.u32BufferFlags=BUFFER_VALID;
+        auto* in=&a;auto* out=&b;
+        rt->APOProcess(1,&in,1,&out);
+        Check(y[2]==x[2]&&b.u32ValidFrameCount==2,"bypass");
+        host->Configure(20,false,true);
+        rt->APOProcess(1,&in,1,&in);
+        Check(std::abs(x[0]-.2f)<.00001f&&std::abs(x[1]+.2f)<.00001f&&x[2]<=1&&x[3]>=-1,"in-place gain");
+        a.u32BufferFlags=BUFFER_SILENT;
+        rt->APOProcess(1,&in,1,&out);
+        Check(b.u32BufferFlags==BUFFER_SILENT&&b.u32ValidFrameCount==2,"silence");
+        std::cout<<"Capture RT bypass, stereo gain, limiter and silence passed\n";return 0;
+    }
     if(argument=="--audio-readonly"||argument=="--audio-cable-live"){
         float envelope=0;
         if(audio_gain::process(.001f,30.f,true,envelope)!=0.f)return 71;

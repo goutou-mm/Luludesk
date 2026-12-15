@@ -578,7 +578,7 @@ export function createBridge(webview = globalThis.window?.chrome?.webview) {
     },
     // Every component's own liquid glass settings.
     audio(action,fields={}) {
-      return postScoped('audio',action,fields,(a,f)=>['open','hide','micMute','mute','switch','start','stop','volume','mic','hardware','left','right','app','config'].includes(a)&&Object.keys(f).every(k=>k==='key'||k==='value'));
+      return postScoped('audio',action,fields,(a,f)=>['open','hide','micMute','mute','switch','start','stop','volume','mic','hardware','left','right','app','config','eq-install','eq-site','eq-selector','eq-link','eq-undo'].includes(a)&&Object.keys(f).every(k=>k==='key'||k==='value'));
     },
     glassSettings(action,fields={}) {
       return postScoped('glass-settings',action,fields,validGlassSettingsCommand);

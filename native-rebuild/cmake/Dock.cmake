@@ -1,3 +1,15 @@
+add_library(lume-capture-apo SHARED EXCLUDE_FROM_ALL platform/windows/control_center/capture_apo.cpp)
+target_compile_definitions(lume-capture-apo PRIVATE NOMINMAX UNICODE _UNICODE)
+target_link_libraries(lume-capture-apo PRIVATE AudioBaseProcessingObjectV140 audiomediatypecrt uuid ole32 runtimeobject)
+# SDK audio objects request ATL by default but use no ATL symbols in this target.
+target_link_options(lume-capture-apo PRIVATE /NODEFAULTLIB:atls.lib)
+add_executable(lume-apo-host-test EXCLUDE_FROM_ALL tests/unit/capture_apo_test.cpp)
+target_compile_definitions(lume-apo-host-test PRIVATE NOMINMAX UNICODE _UNICODE)
+target_include_directories(lume-apo-host-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(lume-apo-host-test PRIVATE audiomediatypecrt uuid ole32 runtimeobject propsys)
+target_link_options(lume-apo-host-test PRIVATE /NODEFAULTLIB:atls.lib)
+add_dependencies(lume-apo-host-test lume-capture-apo)
+
 add_library(lume-dock-runtime STATIC
   platform/windows/dock/dock_sources.cpp
   platform/windows/dock/dock_desktop_layer.cpp
@@ -23,6 +35,6 @@ add_library(lume-control-center STATIC
 target_include_directories(lume-control-center PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(lume-control-center PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
 target_link_libraries(lume-control-center PRIVATE lume-core lume-window-surface lume-widget-ui lume-widget-material lume-native-calendar
-  lume-platform-windows user32 ole32 oleaut32 shell32 dwmapi wlanapi dxva2 wbemuuid iphlpapi runtimeobject uuid)
+  lume-platform-windows user32 ole32 oleaut32 shell32 dwmapi wlanapi dxva2 wbemuuid iphlpapi runtimeobject uuid bcrypt winhttp)
 lume_enable_native_warnings(lume-control-center)
 target_link_libraries(lume-dock-session PRIVATE lume-control-center)

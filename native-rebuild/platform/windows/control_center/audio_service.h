@@ -12,7 +12,7 @@ class AudioService {
 public:
     AudioService();
     ~AudioService();
-    void Start(std::function<void()> wake);
+    void Start(std::function<void()> wake, std::string settingsRoot={});
     void Stop();
     void Hide();
     bool Active() const;

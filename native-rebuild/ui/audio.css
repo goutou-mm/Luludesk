@@ -4,6 +4,8 @@
 [data-audio-panel] select,[data-audio-panel] button{font:inherit;color:inherit;background:rgba(128,138,160,.15);border:1px solid rgba(140,150,170,.28);border-radius:10px;padding:9px 14px;max-width:58%;text-overflow:ellipsis;cursor:pointer}
 [data-audio-panel] option{background:Canvas;color:CanvasText}
 [data-audio-panel] button[data-sound=switch],[data-audio-panel] button[data-sound=start]{background:#4969d6;color:white}
+[data-audio-panel] button:is([data-sound=eq-confirm],[data-sound=eq-install],[data-sound=eq-selector],[data-sound=eq-link]){background:#4969d6;color:white;flex:none}
+[data-audio-panel] button[data-sound=eq-site]{background:transparent;border:0;text-decoration:underline;text-underline-offset:3px}
 [data-audio-panel] button:enabled:hover{filter:brightness(1.18)}
 [data-audio-panel] :disabled{opacity:.48;cursor:default}
 [data-audio-panel] input{accent-color:#607eee}

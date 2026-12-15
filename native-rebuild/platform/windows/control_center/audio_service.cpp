@@ -1,5 +1,8 @@
 #include "audio_service.h"
 #include "audio_gain.h"
+#include "capture_contract.h"
+#include "equalizer_apo.h"
+#include "equalizer_setup.h"
 #include "system_controls.h"
 #include "platform/windows/local_settings_file_store.h"
 #include "platform/windows/text_util.h"
@@ -24,6 +27,20 @@ using J=nlohmann::json;
 using winrt::com_ptr;
 using text::Utf8;
 using text::Wide;
+// Only the matching device extension may advertise version 1 in its read-only store.
+com_ptr<IPropertyStore> nativeGainStore(IMMDevice* mic){
+    com_ptr<IPropertyStore> result,defaults;
+    com_ptr<IAudioSystemEffectsPropertyStore> fx;
+    CLSID context=captureId;
+    PROPVARIANT param{};param.vt=VT_CLSID;param.puuid=&context;
+    if(!mic||FAILED(mic->Activate(__uuidof(IAudioSystemEffectsPropertyStore),CLSCTX_ALL,&param,fx.put_void()))||
+       !fx||FAILED(fx->OpenDefaultPropertyStore(STGM_READ,defaults.put()))||!defaults)return {};
+    PROPVARIANT version{};
+    bool supported=SUCCEEDED(defaults->GetValue(captureVersion,&version))&&version.vt==VT_UI4&&version.ulVal==1;
+    PropVariantClear(&version);
+    if(supported)fx->OpenUserPropertyStore(STGM_READWRITE,result.put());
+    return result;
+}
 template<class T> com_ptr<T> activate(IMMDevice* d){
     com_ptr<T> result;
     if(d)d->Activate(__uuidof(T),CLSCTX_ALL,nullptr,result.put_void());
@@ -54,6 +71,21 @@ std::string label(IMMDevice* d){
 }
 // Follow only the selected microphone's unbranched signal path. Ignore
 // attenuators and ordinary master controls, even on localized drivers.
+J captureDevices(){
+    J rows=J::array();
+    com_ptr<IMMDeviceEnumerator> dev;
+    com_ptr<IMMDeviceCollection> list;
+    UINT total=0;
+    if(FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,IID_PPV_ARGS(dev.put())))||
+       FAILED(dev->EnumAudioEndpoints(eCapture,DEVICE_STATE_ACTIVE,list.put()))||FAILED(list->GetCount(&total)))return rows;
+    for(UINT i=0;i<total&&i<64;++i){
+        com_ptr<IMMDevice> d;
+        if(FAILED(list->Item(i,d.put())))continue;
+        auto id=identity(d.get()),name=label(d.get());
+        if(!id.empty()&&name.find("CABLE Output")==std::string::npos)rows.push_back({{"id",id},{"name",name}});
+    }
+    return rows;
+}
 struct HardwareGain {
     com_ptr<IAudioVolumeLevel> control;
     float maximum=0,step=0,db=0;
@@ -172,10 +204,21 @@ struct AudioService::Worker {
     std::function<void()> wake;
     LocalSettingsFileStore files;
     std::string path;
-    J prefs={{"phones",""},{"speakers",""},{"switchKey",""},{"muteKey",""},{"fallback",false},{"reconnect",false},{"gain",0},{"gate",false}};
+    J prefs={{"phones",""},{"speakers",""},{"switchKey",""},{"muteKey",""},{"phonesKey",""},{"speakersKey",""},{"boostKey",""},{"upKey",""},{"downKey",""},{"fallback",false},{"reconnect",false},{"gain",0},{"gate",false}};
     bool visible=false,wasOnline=false,initialized=false,previousPhones=false;
     std::string error,notice;
     std::unique_ptr<Route> route;
+    com_ptr<IPropertyStore> nativeStore;
+    bool nativeOn=false;
+    EqualizerApo equalizer;
+    EqualizerSetup setup;
+    Worker(){prefs["input"]="";}
+    bool eqReady=false,eqOwned=false;
+    bool boosting()const{return nativeOn||route!=nullptr||equalizer.active;}
+    bool setNative(bool enabled){
+        if(!nativeStore||FAILED(WriteCaptureSettings(nativeStore.get(),prefs["gain"].get<int>(),prefs["gate"].get<bool>(),enabled)))return false;
+        nativeOn=enabled;return true;
+    }
     com_ptr<IAudioMeterInformation> meter;
     ~Worker(){
         stop=true;SetEvent(signal);
@@ -189,24 +232,98 @@ struct AudioService::Worker {
         }
         wake();
     }
+    static constexpr const char* keys[]={"switchKey","muteKey","phonesKey","speakersKey","boostKey","upKey","downKey"};
+    static constexpr const char* actions[]={"switch","micMute","phones","speakers","boost","up","down"};
+    static constexpr int count=7;
     bool Bind(int id,const std::string& key){
-        return key.empty()||(key.size()==1&&key[0]>='A'&&key[0]<='Z'&&
-            RegisterHotKey(nullptr,id,MOD_CONTROL|MOD_ALT|MOD_NOREPEAT,static_cast<UINT>(key[0])));
+        if(key.empty())return true;
+        unsigned mods=0,vk=0;
+        if(key.size()==1&&key[0]>='A'&&key[0]<='Z'){
+            mods=MOD_CONTROL|MOD_ALT;vk=key[0];
+        }else{
+            if(key.size()<3||key.size()>5||key[0]<'0'||key[0]>'7'||key[1]!=':')return false;
+            mods=key[0]-'0';
+            for(size_t i=2;i<key.size();++i){
+                if(key[i]<'0'||key[i]>'9')return false;
+                vk=vk*10+key[i]-'0';
+            }
+            bool fn=vk>=VK_F1&&vk<=VK_F24&&vk!=VK_F12;
+            if(!fn&&(!mods||!(vk==VK_SPACE||(vk>='0'&&vk<='9')||(vk>='A'&&vk<='Z')||
+                (vk>=VK_NUMPAD0&&vk<=VK_DIVIDE)||(vk>=VK_LEFT&&vk<=VK_DOWN))))return false;
+        }
+        return RegisterHotKey(nullptr,id,mods|MOD_NOREPEAT,vk)!=FALSE;
     }
-    void Live(){active=route||prefs["switchKey"]!=""||prefs["muteKey"]!=""||prefs["fallback"]==true||prefs["reconnect"]==true;}
+    void Live(){
+        bool enabled=boosting()||prefs["fallback"]==true||prefs["reconnect"]==true;
+        for(auto k:keys)enabled=enabled||prefs[k]!="";
+        active=enabled;
+    }
     J profiles=J::object();
     std::string sourceId;
-    void Handle(J cmd){
+    void Handle(J cmd,bool hotkey=false){
         std::string op=cmd.value("action","");
-        if(op=="hide"){visible=false;meter=nullptr;return;}
+        if(op=="hide"){visible=false;meter=nullptr;setup.job.reset();return;}
         if(op=="open")visible=true;
-        if(op=="start"&&!visible)return;
+        if(!hotkey&&(op=="boost"||op=="up"||op=="down"))return;
+        if(op=="boost")op=boosting()?"stop":"start";
+        if(op=="start"&&!visible&&!hotkey)return;
         if(op!="tick")error.clear();
         auto state=AudioSnapshot();
         auto has=[&](const std::string& id){return !id.empty()&&std::any_of(state.outputs.begin(),state.outputs.end(),[&](const auto& item){return Utf8(item.id)==id;});};
-        auto mic=endpoint(eCapture);
+        const auto inputs=captureDevices();
+        auto onlineInput=[&](const J& id){return std::any_of(inputs.begin(),inputs.end(),[&](const auto& d){return d.at("id")==id;});};
+        if(op=="config"&&cmd.value("key","")=="input"){
+            auto id=cmd.value("value",J(nullptr));
+            if(boosting()||!id.is_string()||(id!=""&&!onlineInput(id))){
+                error="请先停止增幅，并选择在线麦克风";op="tick";
+            }else{
+                auto old=prefs["input"];prefs["input"]=id;
+                auto saved=prefs;saved["profiles"]=profiles;
+                if(!files.Write(path,saved.dump())){prefs["input"]=old;error="无法保存输入设备";}
+                op="refresh";
+            }
+        }
+        auto mic=prefs["input"]==""?endpoint(eCapture):onlineInput(prefs["input"])?endpoint(eCapture,prefs["input"].get<std::string>()):com_ptr<IMMDevice>{};
         const auto source=mic?identity(mic.get()):std::string{};
+        auto selector=EqualizerSetup::selector();
+        bool installed=selector.is_absolute()&&GetFileAttributesW(selector.c_str())!=INVALID_FILE_ATTRIBUTES;
+        if(setup.job&&!setup.busy()){
+            auto done=std::move(setup.job);
+            if(done->status!=1)error="下载或校验失败，可重试或从官网下载";
+            else if(visible&&!installed&&source==done->source&&!boosting()){
+                done->launched=EqualizerSetup::launch(done->file,true);
+                if(!done->launched)error="安装未启动，请检查管理员授权";
+                else notice="安装程序已启动，完成后请选择捕获设备";
+            }
+        }
+        if(op.rfind("eq-",0)==0){
+            if(!visible||boosting()||source!=sourceId||cmd.value("key","")!=source){
+                error="设备状态已变化，请重新确认";
+            }else if(op=="eq-install"&&!installed){
+                if(!onlineInput(source)||!setup.begin(source))error="无法开始下载";
+            }else if(op=="eq-selector"&&installed){
+                if(!EqualizerSetup::launch(selector,false))error="请从开始菜单打开 Equalizer APO Device Selector，选择捕获设备";
+            }else if(op=="eq-link"||op=="eq-undo"){
+                if(!equalizer.setup(files,op=="eq-undo"))error="配置文件已修改、不可写或存在冲突，已保留原文件。请检查 Equalizer APO 配置目录";
+            }else if(op=="eq-site"){
+                ShellExecuteW(nullptr,L"open",L"https://sourceforge.net/projects/equalizerapo/files/1.4.2/",nullptr,nullptr,SW_SHOWNORMAL);
+            }
+            op="refresh";
+        }
+        if(source==sourceId&&visible&&!boosting()&&(op=="open"||op=="refresh"||op=="tick")){
+            eqReady=equalizer.detect(files,source);
+            if(equalizer.active)prefs["gain"]=equalizer.applied;
+        }
         if(source!=sourceId){
+            if(eqOwned&&!equalizer.set(files,0,false))notice="旧麦克风配置已改变，未覆盖";
+            eqOwned=false;
+            eqReady=equalizer.detect(files,source);
+            if(nativeOn){
+                if(!setNative(false))notice="旧设备已断开，无法确认增幅是否关闭";
+                else notice="麦克风已更换，增幅已停止";
+                nativeOn=false;
+            }
+            nativeStore=eqReady?nullptr:nativeGainStore(mic.get());
             sourceId=source;
             prefs["gain"]=0;prefs["gate"]=false;
             if(profiles.contains(source)){
@@ -215,6 +332,7 @@ struct AudioService::Worker {
                     prefs["gain"]=profile["gain"];
                 if(profile.contains("gate")&&profile["gate"].is_boolean())prefs["gate"]=profile["gate"];
             }
+            if(equalizer.active)prefs["gain"]=equalizer.applied;
             if(op=="start"||cmd.value("key","")=="gain"||cmd.value("key","")=="gate"){
                 error="麦克风已更换，请确认设置";op="tick";
             }
@@ -228,6 +346,14 @@ struct AudioService::Worker {
         if(route&&(!available||identity(mic.get())!=route->source||!has(route->sink))){
             route.reset();error=notice="设备已变更，麦克风增幅已停止";
         }
+        if(op=="up"||op=="down"){
+            if(source.empty()){error="未检测到麦克风";op="tick";}
+            else{
+                cmd["key"]="gain";
+                cmd["value"]=std::clamp(prefs["gain"].get<int>()+(op=="up"?1:-1),0,30);
+                op="config";
+            }
+        }
         const auto key=cmd.value("key","");
         const auto value=cmd.value("value",J(nullptr));
         const int level=value.is_number_integer()&&value>=0&&value<=100?value.get<int>():-1;
@@ -236,9 +362,11 @@ struct AudioService::Worker {
             if(!prefs.contains(key)||(value.type()!=prefs[key].type()&&key!="gain"))return;
             if(key=="gain"&&(level<0||level>30))return;
             const auto old=prefs[key];
-            const int hot=key=="switchKey"?1:key=="muteKey"?2:0;
+            int hot=0;
+            for(int i=0;i<count;++i)if(key==keys[i])hot=i+1;
             if(hot){
                 if(hot==1&&value!=""&&(!has(prefs["phones"])||!has(prefs["speakers"]))){error="请先选择两个在线设备";ok=false;}
+                if((hot==3||hot==4)&&value!=""&&!has(prefs[hot==3?"phones":"speakers"])){error="请先选择在线设备";ok=false;}
                 if(ok)UnregisterHotKey(nullptr,hot);
                 if(ok&&!Bind(hot,value)){Bind(hot,old);ok=false;error="快捷键已被占用";}
             }else if(key=="phones"||key=="speakers"){
@@ -255,7 +383,12 @@ struct AudioService::Worker {
                     if(hot){UnregisterHotKey(nullptr,hot);Bind(hot,old);}
                 }else{
                     profiles=std::move(saved["profiles"]);
-                    if(key=="gain"&&route)notice="麦克风增幅 +"+std::to_string(level)+" dB";
+                    if(equalizer.active&&key=="gain"&&!equalizer.set(files,level,true)){
+                        prefs["gain"]=equalizer.applied;
+                        error=notice="Equalizer APO 配置发生变化或不可写，未应用新增益";
+                    }else if(nativeOn&&(key=="gain"||key=="gate")&&!setNative(true))
+                        error=notice="预设已保存，但系统增强设置未更新";
+                    else if(key=="gain"&&(boosting()||hotkey))notice=std::string(boosting()?"麦克风增幅 +":"预设增幅 +")+std::to_string(level)+" dB";
                 }
             }
         }
@@ -288,12 +421,25 @@ struct AudioService::Worker {
             ok=mv&&SUCCEEDED(mv->GetMute(&muted))&&SUCCEEDED(mv->SetMute(!muted,nullptr));
             if(ok)notice=muted?"麦克风已开启":"麦克风已静音";
         }
-        if(op=="start"&&!route){
+        if(op=="start"&&eqReady){
+            if(equalizer.set(files,prefs["gain"].get<int>(),true)){
+                eqOwned=true;notice="原麦克风增幅已开启";
+            }else error="无法更新 Equalizer APO 配置，请检查文件权限及外部修改";
+        }else if(op=="start"&&nativeStore){
+            if(setNative(true))notice="已提交系统麦克风增强设置";
+            else error="无法写入系统音效设置";
+        }else if(op=="start"&&!route){
             auto r=std::make_unique<Route>();
             if(available&&r->Start(mic.get(),*cableIt)){route=std::move(r);notice="麦克风增幅已开启";}
             else error="无法启动，请检查虚拟音频线和麦克风权限";
         }
-        if(op=="stop"){route.reset();notice="麦克风增幅已停止";}
+        if(op=="stop"){
+            if(equalizer.active){
+                if(equalizer.set(files,0,false)){eqOwned=false;notice="原麦克风增幅已关闭";}
+                else error="配置已改变，无法自动恢复，请检查 Equalizer APO";
+            }else if(nativeOn&&!setNative(false))error="无法关闭系统麦克风增强";
+            else{route.reset();notice="麦克风增幅已停止";}
+        }
         if(level>=0){
             float scalar=static_cast<float>(level)/100.f;
             if(op=="mic")ok=mv&&SUCCEEDED(mv->SetMasterVolumeLevelScalar(scalar,nullptr));
@@ -315,11 +461,13 @@ struct AudioService::Worker {
         auto apps=mixer(out.get(),op=="app"?key:"",level,changed);
         if(op=="app"&&!changed)error="应用音频会话已结束";
         Send({{"version",1},{"type","audio-state"},{"prefs",prefs},{"outputs",devices},{"output",Utf8(state.output)},
+              {"inputs",inputs},{"inputId",source},{"eqInstalled",installed},{"eqBusy",setup.busy()},
+              {"eqBound",!equalizer.mainFile.empty()},{"eqUndo",eqReady&&equalizer.include!="Include: luludesk-mic.txt"},
               {"volume",state.volume},{"muted",state.muted},{"micName",label(mic.get())},{"mic",hasMic?percent(volume):-1},
               {"micMute",muted!=FALSE},{"left",stereo?percent(left):-1},{"right",percent(right)},{"apps",apps},
               {"hardware",hardware.control?std::lround(hardware.db):-1L},
               {"hardwareMax",hardware.control?std::lround(std::min(30.f,hardware.maximum)):0L},
-              {"available",available},{"routing",!!route},{"error",error}});
+              {"available",eqReady||available||!!nativeStore},{"equalizerApo",eqReady},{"nativeGain",!!nativeStore},{"routing",boosting()},{"error",error}});
     }
     void Run(){
         if(FAILED(CoInitializeEx(nullptr,COINIT_MULTITHREADED)))return;
@@ -332,26 +480,28 @@ struct AudioService::Worker {
               ((k=="gain"&&saved[k].is_number_integer()&&saved[k]>=0&&saved[k]<=30)||
                (k!="gain"&&saved[k].type()==v.type())))v=saved[k];
         }
-        for(int i=1;i<=2;++i){
-            auto& key=prefs[i==1?"switchKey":"muteKey"];
+        for(int i=1;i<=count;++i){
+            auto& key=prefs[keys[i-1]];
             if(!Bind(i,key)){key="";notice="音频快捷键冲突，请重新设置";}
         }
         Live();Send({});
         ULONGLONG next=0,peak=0;
         while(!stop){
-            const bool watch=route||prefs["fallback"]==true||prefs["reconnect"]==true||prefs["phones"]!="";
+            const bool watch=boosting()||prefs["fallback"]==true||prefs["reconnect"]==true||prefs["phones"]!="";
             MsgWaitForMultipleObjects(1,&signal,FALSE,route?5:visible?90:watch?1000:INFINITE,QS_ALLINPUT);
             if(stop)break;
             std::deque<J> batch;
             {std::lock_guard guard(lock);batch.swap(commands);}
             MSG m{};
-            while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE))if(m.message==WM_HOTKEY)batch.push_back({{"action",m.wParam==1?"switch":"micMute"}});
             const auto now=GetTickCount64();
             if(route&&!route->Pump(prefs["gain"],prefs["gate"])){
                 route.reset();notice=error="音频流中断，增幅已停止";batch.push_back({{"action","tick"}});
             }
             if((visible||watch)&&now>=next&&batch.empty())batch.push_back({{"action","tick"}});
             for(auto& command:batch){Handle(command);next=now+1000;}
+            while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE))
+                if(m.message==WM_HOTKEY&&m.wParam>=1&&m.wParam<=count)
+                    Handle({{"action",actions[m.wParam-1]}},true);
             if(visible&&meter&&now>=peak){
                 float v=0;peak=now+90;
                 if(SUCCEEDED(meter->GetPeakValue(&v))){
@@ -360,15 +510,17 @@ struct AudioService::Worker {
                 }
             }
         }
-        route.reset();meter=nullptr;
-        UnregisterHotKey(nullptr,1);UnregisterHotKey(nullptr,2);
+        if(eqOwned)equalizer.set(files,0,false);
+        if(nativeOn)setNative(false);
+        nativeStore=nullptr;route.reset();meter=nullptr;
+        for(int i=1;i<=count;++i)UnregisterHotKey(nullptr,i);
         CoUninitialize();
     }
 };
 AudioService::AudioService()=default;
 AudioService::~AudioService()=default;
-void AudioService::Start(std::function<void()> wake){
-    const auto root=GetUserDataRootPath();
+void AudioService::Start(std::function<void()> wake,std::string root){
+    if(root.empty())root=GetUserDataRootPath();
     if(root.empty())return;
     worker=std::make_unique<Worker>();
     worker->wake=std::move(wake);

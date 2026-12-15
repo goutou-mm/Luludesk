@@ -37,6 +37,30 @@ const status=()=>find('.status').textContent;
 try {
   await import('../app.js?system-settings-dom');
   await finishStartup(commands);
+  click('[data-open="audio"]');
+  assert.equal(commands.at(-1).scope,'audio');
+  const audio={version:1,type:'audio-state',outputs:[{id:'usb',name:'USB <audio>'},{id:'hdmi',name:'HDMI'}],
+    prefs:{phones:'usb',speakers:'hdmi',switchKey:'S',muteKey:'M',gain:3,gate:false,fallback:false,reconnect:false},
+    output:'usb',volume:50,muted:false,micName:'USB Mic',mic:90,micMute:false,apps:[{id:'unique',name:'Player',value:40}],
+    available:false,routing:false,left:60,right:50,error:''};
+  receive(audio);
+  assert.equal(find('[data-key="phones"]').value,'usb');
+  click('[data-sound="switch"]');
+  assert.equal(commands.at(-1).action,'switch');
+  click('[data-tab="mic"]');
+  assert.equal(find('[data-sound="start"]').disabled,true);
+  receive({...audio,available:true});
+  assert.equal(find('[data-sound="start"]').disabled,false);
+  receive({version:1,type:'audio-meter',peak:42});
+  assert.equal(find('meter').value,42);
+  click('[data-sound="micMute"]');
+  assert.equal(commands.at(-1).action,'micMute');
+  click('[data-tab="apps"]');
+  const appLevel=find('[data-sound="app"]');
+  appLevel.value='52';appLevel.dispatchEvent(new window.Event('change',{bubbles:true}));
+  assert.deepEqual(commands.at(-1),{version:1,scope:'audio',action:'app',key:'unique',value:52});
+  click('[data-action="back"]');
+  assert.equal(commands.at(-1).action,'hide');
   taskbar();minimize();
   // The desktop modules now appear on the initial page.
   const taskbarToggle=find('.Card [data-action="taskbar-toggle"]');

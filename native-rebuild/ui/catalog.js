@@ -33,6 +33,12 @@ export const modules = [
     toggle: true,
   },
   {
+    id: "audio",
+    title: "音频控制",
+    description: "切换耳机与扬声器，调节麦克风和应用音量",
+    toggle: false,
+  },
+  {
     id: "radial",
     title: "轮盘菜单",
     description: "快速使用截图等桌面工具",
@@ -97,6 +103,7 @@ export const widgets = [
 ];
 
 const englishItems = {
+  audio:['Audio controls','Headphones, speakers and microphone'],
   todayTodo:["Today’s tasks","Manage today’s tasks on your desktop: complete, edit or delete them."],
   taskbar: ["Taskbar appearance", "Transparent taskbar"],
   icons: ["Icon hiding", "Double-click the desktop to hide icons"],

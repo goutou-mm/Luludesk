@@ -94,6 +94,7 @@ const views = [
   "desktopBeauty",
   "widgets",
   "globalAppearance",
+  "audio",
   "clock",
   "calendar",
   "performance",

@@ -7,6 +7,7 @@
 #include "platform/windows/music_desktop_controls.h"
 #include "platform/windows/calendar/todo_sheet_window.h"
 #include "platform/windows/control_center/control_center_window.h"
+#include "platform/windows/control_center/audio_service.h"
 #include "core/todo/todo_time.h"
 #include "apps/shell/performance_session.h"
 #include "apps/shell/pomodoro_session.h"
@@ -494,6 +495,7 @@ struct DesktopApplication::State {
         window.ConfigureThreadWake(lume::window_ids::ShellWakeMessage,[this]{DrainPendingWork();});
         window.ConfigureApplicationCommands([this](std::wstring_view message){
             if(exiting)return;
+            if(audio.Command(message))return;
             if(const auto report=ParseDiagnosticReportCommand(message)) {
                 if(report->action=="open-logs")OpenLogFolder();
                 else if(report->action=="open-release"){
@@ -608,6 +610,7 @@ struct DesktopApplication::State {
         dynamicIsland.SetMaterialSelectionHandler(selectMaterial);
         radial.SetMaterialSelectionHandler(selectMaterial);
         window.ConfigureVisibility([this](bool visible){
+            if(!visible)audio.Hide();
             dynamicIsland.SetToolsVisible(visible&&ready&&!exiting);
             if(!visible)materialPermission.Cancel();
             if(!visible)dynamicIsland.ReleasePreview();
@@ -1076,6 +1079,10 @@ struct DesktopApplication::State {
         return idle;
     }
     void DrainPendingWork(){
+        auto update=audio.Drain();
+        if(!exiting&&!update.first.empty()&&ManagerPresented())window.Post(update.first);
+        if(!exiting&&!update.second.empty()&&!dynamicIsland.AudioNotice(update.second)&&diagnosticTray)
+            diagnosticTray->ShowNotice(L"Luludesk",update.second);
         if (!exiting && appliedGameIdle!=desiredGameIdle) {
             appliedGameIdle=desiredGameIdle;
             dock.SetGameIdle(appliedGameIdle);
@@ -1243,8 +1250,9 @@ struct DesktopApplication::State {
             {},
             diagnostics::FeatureEnabled?std::function<void()>([this]{ObserveNativeEffects();}):std::function<void()>{});
         diagnosticTray=trayAvailable?&tray:nullptr;
+        if(!options.verification)audio.Start([this]{Wake();});
         window.ConfigureTrayRetention([this]{
-            return !exiting && diagnosticTray && (options.startHidden || lifecycle.HasWork());
+            return !exiting && diagnosticTray && (options.startHidden || lifecycle.HasWork() || audio.Active());
         });
         // The tray window lives on this UI thread: it answers the hang probe.
         if(trayAvailable&&!options.verification)lume::platform::windows::diag::StartHangWatch(tray.Window());
@@ -1256,6 +1264,7 @@ struct DesktopApplication::State {
                 opening=false;visible=true;ready=false;dock.Refresh();
                 window.SetInterfaceScale(applicationSettings.Preferences().interfaceScale);
                 result=window.Run(instance,[this](ui::PageCommand command){Dispatch(command);return std::wstring{};},options.verification,options.readyScript);
+                audio.Hide();
                 ui::MusicPageCommand closeMusic;
                 closeMusic.action=ui::MusicAction::Close;
                 music.HandlePage(closeMusic);
@@ -1271,7 +1280,7 @@ struct DesktopApplication::State {
             // Opening and drag summaries share the bounded diagnostic frame log.
             if(const auto directory=lume::platform::windows::diag::Directory();!directory.empty())
                 lume::platform::windows::ui_stall::SetLogPath((directory/L"launchpad-frames.log").wstring());
-            while((!exiting||awaitingQuit)&&!opening&&(options.startHidden||lifecycle.HasWork())&&trayAvailable){
+            while((!exiting||awaitingQuit)&&!opening&&(options.startHidden||lifecycle.HasWork()||audio.Active())&&trayAvailable){
                 MSG message{};const int got=GetMessageW(&message,nullptr,0,0);
                 if(got<=0){exiting=true;awaitingQuit=false;break;}
                 if(message.message==lume::window_ids::ShellWakeMessage){DrainPendingWork();continue;}
@@ -1282,13 +1291,14 @@ struct DesktopApplication::State {
         window_layer::balancedPolicy={};
         todos->SetChanged({});
         if(!lifecycle.Shutdown())result=1;
-        diagnosticTray=nullptr;thread=0;CoUninitialize();return result;
+        audio.Stop();diagnosticTray=nullptr;thread=0;CoUninitialize();return result;
     }
     HINSTANCE instance;
     DesktopApplicationOptions options;
     // Before every session: their windows attach with these settings.
     GlassSettingsSession glassSettings{options.glassSettingsPath};
     LocalSettingsFileStore files;
+    control_center::AudioService audio;
     diagnostics::Collector diagnostics;
     DiagnosticOperations diagnosticOperations{diagnostics};
     settings::JsonSettingsCodec codec;

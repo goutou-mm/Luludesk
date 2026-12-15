@@ -43,6 +43,7 @@ bool SetHotspot(bool on);
 bool SetVolume(int percent);
 bool SetMute(bool muted);
 bool SetOutput(const std::wstring& id);
+State AudioSnapshot();
 bool SetBrightness(const std::wstring& display, int percent);
 // Opens the taskbar's notification-icon overflow and moves it so its bottom
 // edge sits at `anchor` (screen point, horizontally centred). Runs on any thread.

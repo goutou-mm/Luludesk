@@ -65,7 +65,7 @@ $packageRoot = Join-Path $repoRoot ('build-artifacts\native-rebuild\package-orig
 $stage = Join-Path $packageRoot 'stage'
 $outputRoot = Join-Path $packageRoot 'output'
 $extractRoot = Join-Path $packageRoot 'extracted'
-$outputName = 'LuludeskSetup-1.1.0.exe'
+$outputName = 'LuludeskSetup-1.2.0.exe'
 $output = Join-Path $OutputDirectory $outputName
 # LUME_ISCC / LUME_INNOUNP select other installs of Inno Setup 6 and innounp.
 $iscc = if ($env:LUME_ISCC) { $env:LUME_ISCC } else { Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe' }
@@ -476,6 +476,23 @@ $isccArguments = @("/DSourceDir=$stage", "/DOutputDir=$outputRoot", "/DOutputBas
 # A build to try out is compressed in parallel blocks: a little larger, much
 # sooner. The other modes keep the single solid stream.
 if ($VerificationMode -eq 'Quick') { $isccArguments += '/DLumeParallelCompression=1' }
+if ($PublicBeta) {
+    # Keep the original standard VB-CABLE package intact. Extract only from a pinned archive.
+    $cableArchive = Join-Path $repoRoot 'build-artifacts\vb46.zip'
+    $cableDir = Join-Path $packageRoot 'vb-cable'
+    if (!(Test-Path -LiteralPath $cableArchive)) {
+        Invoke-WebRequest -UseBasicParsing -Uri 'https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip' -OutFile $cableArchive
+    }
+    if ((Get-FileHash -LiteralPath $cableArchive -Algorithm SHA256).Hash -ne 'BC44E8974191A5A2427D6C979E2DAB08DBB09925F3F435DFA2F0BA3E45B6EB90') {
+        throw 'Unexpected VB-CABLE package hash. Verify the official archive before packaging.'
+    }
+    Expand-Archive -LiteralPath $cableArchive -DestinationPath $cableDir
+    $driverSignature = Get-AuthenticodeSignature -LiteralPath (Join-Path $cableDir 'VBCABLE_Setup_x64.exe')
+    if ($driverSignature.Status -ne 'Valid' -or $driverSignature.SignerCertificate.Subject -notlike 'CN=BUREL VINCENT*') {
+        throw 'VB-CABLE installer signature verification failed.'
+    }
+    $isccArguments += "/DCableDir=$cableDir"
+}
 if ($codeSigningEnabled) {
     $callbackEvidence = Join-Path $packageRoot 'signing-compiler-callbacks'
     $signedUninstallerDirectory = Join-Path $packageRoot 'signed-uninstallers'
@@ -768,13 +785,13 @@ Complete-PackagePhase 'acceptance-probes'
 $previousHash = $null
 if (Test-Path -LiteralPath $output -PathType Leaf) {
     $previousHash = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash
-    $previous = Join-Path $packageRoot 'previous-LuludeskSetup-1.1.0.exe'
+    $previous = Join-Path $packageRoot 'previous-LuludeskSetup-1.2.0.exe'
     Copy-Item -LiteralPath $output -Destination $previous
     if ((Get-FileHash -LiteralPath $previous -Algorithm SHA256).Hash -ne $previousHash) { throw 'Previous installer backup verification failed' }
 }
 foreach ($suffix in @('.sha256.txt', '.验收说明.txt')) {
     if (Test-Path -LiteralPath ($output + $suffix) -PathType Leaf) {
-        Copy-Item -LiteralPath ($output + $suffix) -Destination (Join-Path $packageRoot ('previous-LuludeskSetup-1.1.0.exe' + $suffix))
+        Copy-Item -LiteralPath ($output + $suffix) -Destination (Join-Path $packageRoot ('previous-LuludeskSetup-1.2.0.exe' + $suffix))
     }
 }
 # Prepare and verify on the destination volume, then replace the installer in

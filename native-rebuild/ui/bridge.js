@@ -1,5 +1,6 @@
 import {islandStyleWidgets} from './island-styles.js';
 import {validIslandToolsCommand,validIslandToolsState} from './island-tools-protocol.js';
+import {validAudio} from './audio.js';
 import {validGlassSettingsCommand,validGlassSettingsState} from './glass-settings-protocol.js';
 import {validTodoBoardCommand,validTodoBoardState} from "./todo-board.js";
 import {
@@ -351,6 +352,7 @@ function validResourceSnapshot(m) {
     Array.isArray(m.processes) && m.processes.length <= 4096 && m.processes.every(validResourceProcess);
 }
 export function validHostMessage(m) {
+  if(m?.type==='audio-state'||m?.type==='audio-meter')return validAudio(m);
   if(m?.type==='island-tools-state')return validIslandToolsState(m);
   if(m?.type==='glass-settings-state')return validGlassSettingsState(m);
   if(m?.type==='island-notifications-state')return validIslandNotificationState(m);
@@ -575,6 +577,9 @@ export function createBridge(webview = globalThis.window?.chrome?.webview) {
       return postScoped('island-tools',action,fields,validIslandToolsCommand);
     },
     // Every component's own liquid glass settings.
+    audio(action,fields={}) {
+      return postScoped('audio',action,fields,(a,f)=>['open','hide','micMute','mute','switch','start','stop','volume','mic','hardware','left','right','app','config'].includes(a)&&Object.keys(f).every(k=>k==='key'||k==='value'));
+    },
     glassSettings(action,fields={}) {
       return postScoped('glass-settings',action,fields,validGlassSettingsCommand);
     },

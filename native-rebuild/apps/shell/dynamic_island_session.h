@@ -75,6 +75,7 @@ public:
     std::optional<std::wstring> HandleNotifications(std::wstring_view);
     std::wstring NotificationsState() const;
     void PollNotifications();
+    bool AudioNotice(const std::wstring& text);
     std::optional<std::wstring> HandleTools(std::wstring_view);
     // The management host gates history updates on its visible, ready lifetime.
     void SetToolsVisible(bool);

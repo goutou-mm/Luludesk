@@ -502,6 +502,7 @@ bool SetMute(bool muted) {
     const auto endpoint = Endpoint();
     return endpoint && SUCCEEDED(endpoint->SetMute(muted, nullptr));
 }
+State AudioSnapshot() { State state; ReadAudio(state); return state; }
 bool SetOutput(const std::wstring& id) {
     State known;
     ReadAudio(known);
@@ -509,9 +510,23 @@ bool SetOutput(const std::wstring& id) {
     com_ptr<IPolicyConfig> policy;
     if (FAILED(CoCreateInstance(PolicyConfigClient, nullptr, CLSCTX_ALL, __uuidof(IPolicyConfig), policy.put_void())) || !policy)
         return false;
-    bool ok = true;
-    for (const auto role : {eConsole, eMultimedia, eCommunications}) ok = SUCCEEDED(policy->SetDefaultEndpoint(id.c_str(), role)) && ok;
-    return ok;
+    const auto devices=Devices();
+    if(!devices)return false;
+    const auto current=[&](ERole role){
+        com_ptr<IMMDevice> device;
+        return SUCCEEDED(devices->GetDefaultAudioEndpoint(eRender,role,device.put()))?DeviceId(device.get()):std::wstring{};
+    };
+    std::wstring previous[3];
+    for(int i=0;i<3;++i)previous[i]=current(static_cast<ERole>(i));
+    for(int i=0;i<3;++i){
+        const auto role=static_cast<ERole>(i);
+        if(FAILED(policy->SetDefaultEndpoint(id.c_str(),role)) || current(role)!=id){
+            for(int j=0;j<3;++j)if(!previous[j].empty()&&current(static_cast<ERole>(j))==id)
+                policy->SetDefaultEndpoint(previous[j].c_str(),static_cast<ERole>(j));
+            return false;
+        }
+    }
+    return true;
 }
 bool SetBrightness(const std::wstring& display, int percent) {
     percent = std::clamp(percent, 0, 100);

@@ -1,8 +1,13 @@
+#include "platform/windows/control_center/audio_service.h"
+#include "platform/windows/control_center/audio_gain.h"
+#include "platform/windows/text_util.h"
 #include "platform/windows/control_center/control_center_window.h"
 #include "platform/windows/control_center/panel_worker.h"
 #include "platform/windows/lume_window_ids.h"
 #include "platform/windows/material/material_api.h"
 #include <dwmapi.h>
+#include <mmsystem.h>
+#pragma comment(lib,"winmm.lib")
 #include <windowsx.h>
 #include <tlhelp32.h>
 #include <objbase.h>
@@ -101,6 +106,76 @@ void CheckFirstFrames(ControlCenterWindow& center,ULONGLONG opening,unsigned& fr
 int main(int argc,char** argv){
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const std::string argument=argc>1?argv[1]:"";
+    if(argument=="--audio-readonly"||argument=="--audio-cable-live"){
+        float envelope=0;
+        if(audio_gain::process(.001f,30.f,true,envelope)!=0.f)return 71;
+        if(std::abs(audio_gain::process(.02f,audio_gain::scale(20),false,envelope)-.2f)>.00001f)return 72;
+        for(int i=0;i<48000;++i){
+            float x=std::sin(i*.0576f);
+            float y=audio_gain::process(x,audio_gain::scale(30),false,envelope);
+            if(!std::isfinite(y)||std::abs(y)>1.f||x*y<0)return 73;
+        }
+        cc::AudioService service;
+        std::atomic_bool ready{false};
+        service.Start([&]{ready=true;});
+        Check(service.Command(LR"({"version":1,"scope":"audio","action":"open"})"),"accepted snapshot");
+        Json snapshot;
+        const auto deadline=GetTickCount64()+8000;
+        while(GetTickCount64()<deadline){
+            if(ready.exchange(false)){
+                auto msg=service.Drain().first;
+                if(!msg.empty()){
+                    snapshot=Json::parse(lume::text::Utf8(msg));
+                    if(snapshot["type"]=="audio-state")break;
+                }
+            }
+            Sleep(10);
+        }
+        Check(snapshot["type"]=="audio-state"&&snapshot["outputs"].is_array()&&snapshot["routing"]==false,"read endpoint state without capture");
+        std::cout<<"outputs="<<snapshot["outputs"].size()<<" mic="<<snapshot["mic"]<<" hardwareMax="<<snapshot["hardwareMax"]<<" cable="<<snapshot["available"]<<" sessions="<<snapshot["apps"].size()<<std::endl;
+        if(argument=="--audio-cable-live"){
+            Check(snapshot["available"]==true,"physical source and cable required");
+            UINT device=0;
+            for(;device<waveInGetNumDevs();++device){
+                WAVEINCAPSW caps{};
+                if(waveInGetDevCapsW(device,&caps,sizeof(caps))==0&&
+                   wcsstr(caps.szPname,L"CABLE Output (VB-Audio"))break;
+            }
+            Check(device<waveInGetNumDevs(),"VB-CABLE recording endpoint");
+            HWAVEIN reader=nullptr;
+            WAVEFORMATEX format{WAVE_FORMAT_PCM,2,48000,192000,4,16,0};
+            Check(waveInOpen(&reader,device,&format,0,0,CALLBACK_NULL)==0,"open virtual input");
+            std::vector<short> samples(48000*2*4);
+            WAVEHDR header{};
+            header.lpData=reinterpret_cast<char*>(samples.data());
+            header.dwBufferLength=static_cast<DWORD>(samples.size()*sizeof(short));
+            Check(waveInPrepareHeader(reader,&header,sizeof(header))==0&&
+                  waveInAddBuffer(reader,&header,sizeof(header))==0&&waveInStart(reader)==0,"read cable");
+            service.Command(LR"({"version":1,"scope":"audio","action":"start"})");
+            bool routing=false;
+            for(int i=0;i<425;++i){
+                Sleep(10);
+                auto msg=service.Drain().first;
+                if(msg.empty())continue;
+                auto update=Json::parse(lume::text::Utf8(msg));
+                if(update["type"]=="audio-state"){
+                    routing=update["routing"]==true;
+                    if(!routing)std::cerr<<update["error"]<<std::endl;
+                }
+            }
+            service.Command(LR"({"version":1,"scope":"audio","action":"stop"})");
+            service.Stop();
+            waveInReset(reader);
+            waveInUnprepareHeader(reader,&header,sizeof(header));
+            waveInClose(reader);
+            int peak=0;
+            for(auto sample:samples)peak=std::max(peak,std::abs(static_cast<int>(sample)));
+            std::cout<<"routing="<<routing<<" frames="<<header.dwBytesRecorded/4<<" peak="<<peak<<std::endl;
+            Check(routing&&header.dwBytesRecorded==header.dwBufferLength&&peak>0,"non-silent virtual input");
+            return 0;
+        }
+        service.Hide();service.Stop();return 0;
+    }
     const bool interaction=argument=="--interaction"||argument=="--interaction-liquid"||argument=="--interaction-frosted";
     const bool firstFrame=argument=="--first-frame-liquid"||argument=="--first-frame-frosted";
     const bool fallback=argument=="--material-fallback";

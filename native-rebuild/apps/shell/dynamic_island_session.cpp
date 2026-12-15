@@ -1075,6 +1075,12 @@ void DynamicIslandSession::Update(dynamic_island::Media media){
 }
 void DynamicIslandSession::SetEnglish(bool english){impl_->english=english;if(!impl_->stopped)impl_->Paint();}
 void DynamicIslandSession::Shutdown(){impl_->Shutdown();}
+bool DynamicIslandSession::AudioNotice(const std::wstring& text){
+    if(impl_->stopped||!impl_->prefs.enabled)return false;
+    platform::windows::IslandNotification n{};
+    n.id="audio-status";n.title=L"Luludesk";n.body=text;n.coalesceKey=n.id;n.durationMs=2200;
+    bool shown=false;impl_->EachWindow([&](auto& target){shown=target.ShowNotification(n)||shown;});return shown;
+}
 bool DynamicIslandSession::ShowNotice(const std::string& id,const std::wstring& title,const std::wstring& time){
     if(impl_->stopped||!impl_->prefs.enabled)return false;
     bool shown=false;impl_->EachWindow([&](auto& target){shown=target.ShowNotice(id,title,time)||shown;});return shown;

@@ -1,3 +1,4 @@
+import {mountAudio} from './audio.js';
 import {glassComponents} from './glass-settings-protocol.js';
 import {settingsFrame,settingsGroup} from './settings-frame.js';
 import { createBridge } from "./bridge.js";
@@ -103,6 +104,7 @@ const visibilityCleanup=createVisibilityCleanup(
   () => {},
   generation=>bridge.lifecycle("cleanup",generation),
 );
+const sound=mountAudio(content,bridge);
 const glass=mountGlassSettings(content,{send:(action,fields)=>bridge.glassSettings(action,fields),
   isLiquid:component=>state[component]?.material==='liquid-glass',
   isFrosted:component=>state[component]?.material==='frosted-glass'});
@@ -360,6 +362,7 @@ function receiveNotes(message) {
   syncNotesControls();
 }
 function render() {
+  if(state.view!=='audio')sound.hide();
   interactionMotion.capture();
   radialShortcut.cancel();
   dockSummonShortcut.cancel();
@@ -368,6 +371,9 @@ function render() {
   app.classList.toggle("fullscreen", state.fullscreen);
   titlebar.update(state.fullscreen);
   switch (state.view) {
+    case "audio":
+      content.innerHTML=sound.page(tab);
+      break;
     case "applicationSettings":
       applicationSettings.show(applicationSettingsSection);
       break;
@@ -470,7 +476,8 @@ content.addEventListener("click", (event) => {
     showNotice(t(`已发送 ${sent}/${scopes.length} 项组件材质设置`,`Sent ${sent}/${scopes.length} component material changes`));
   } else if (button.dataset.open) {
     const id = button.dataset.open;
-    if(id==="globalAppearance")dispatch({type:"navigate",view:id});
+    if(id==="audio"){tab="settings";dispatch({type:"navigate",view:id});}
+    else if(id==="globalAppearance")dispatch({type:"navigate",view:id});
     else if(id==="music")openMusicDesktopSettings();
     else if(id==="notes"){if(!bridge.notes("openWindow"))showNotice(t("便签暂不可用","Notes are unavailable"));}
     else if (["widgets", "clock", "calendar", "performance", "pomodoro", "countdown", "moments", "spectrum", "almanac", "todayTodo", "weather","organizer","icons","taskbar","minimize","radial","dock","dynamicIsland"].includes(id)) {
@@ -595,6 +602,8 @@ content.addEventListener(
 );
 document.addEventListener("visibilitychange", updateVisibility);
 const unsubscribe = bridge.subscribe((message) => {
+  if(message.type==='audio-state'||message.type==='audio-meter'){sound.receive(message);return;}
+  if(message.type==='visibility'&&message.visible&&state.view==='audio')bridge.audio('open');
   interactionMotion.capture();
   if(message.type==='island-tools-state') {
     state={...state,islandTools:message,islandToolsStatus:message.error?'error':'ready'};

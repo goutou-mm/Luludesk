@@ -5,7 +5,7 @@
 #error OutputDir must be supplied by package-original-pages.ps1
 #endif
 #ifndef OutputBaseFilename
-#define OutputBaseFilename "LuludeskSetup-1.1.0"
+#define OutputBaseFilename "LuludeskSetup-1.2.0"
 #endif
 #ifndef IconFile
 #error IconFile must be supplied by package-original-pages.ps1
@@ -38,7 +38,7 @@ SignToolRetryCount=1
 #endif
 AppId={{BFD915C7-F3F6-48C0-945A-AE1927687A30}
 AppName=Luludesk
-AppVersion=1.1.0
+AppVersion=1.2.0
 AppPublisher=Luludesk
 AppPublisherURL=https://github.com/goutou-mm/Luludesk
 AppSupportURL=https://github.com/goutou-mm/Luludesk
@@ -76,11 +76,11 @@ CloseApplications=no
 RestartApplications=no
 LanguageDetectionMethod=uilanguage
 ShowLanguageDialog=yes
-VersionInfoVersion=1.1.0
+VersionInfoVersion=1.2.0
 VersionInfoCompany=Luludesk
 VersionInfoDescription=Luludesk Setup
 VersionInfoProductName=Luludesk
-VersionInfoProductVersion=1.1.0
+VersionInfoProductVersion=1.2.0
 
 [Languages]
 Name: "chinesesimp"; MessagesFile: "{#SourcePath}\installer-languages\ChineseSimplified.isl"
@@ -91,6 +91,9 @@ Name: "chinesesimp"; MessagesFile: "{#SourcePath}\installer-languages\ChineseSim
 Name: "{app}\Data"; Permissions: users-modify; Flags: uninsneveruninstall
 
 [Files]
+#ifdef CableDir
+Source: "{#CableDir}\*"; DestDir: "{tmp}\VB-CABLE"; Tasks: vbcable; Check: OfferCable; Flags: recursesubdirs deleteafterinstall
+#endif
 Source: "{#ShutdownHelperFile}"; DestDir: "{tmp}"; DestName: "LuludeskSetupShutdown.exe"; Flags: dontcopy
 Source: "{#WebView2RuntimeInstallerFile}"; DestDir: "{tmp}"; DestName: "MicrosoftEdgeWebView2Setup.exe"; Flags: dontcopy
 Source: "{#SourceDir}\LuludeskSetupShutdown.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -147,6 +150,9 @@ Source: "{#SourceDir}\ui-integrity.stamp"; DestDir: "{app}"; Flags: ignoreversio
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加快捷方式："
+#ifdef CableDir
+Name: "vbcable"; Description: "安装 VB-Audio 的 VB-CABLE，用于麦克风软件增幅（需重启）"; GroupDescription: "可选音频驱动 · www.vb-cable.com · VB-CABLE 是捐赠软件，欢迎捐赠支持"; Check: OfferCable; Flags: unchecked dontinheritcheck
+#endif
 
 [UninstallDelete]
 ; Hook DLLs moved aside during an update while another process still had them loaded.
@@ -157,10 +163,20 @@ Name: "{group}\Luludesk"; Filename: "{app}\LuludeskShell.exe"; WorkingDir: "{app
 Name: "{autodesktop}\Luludesk"; Filename: "{app}\LuludeskShell.exe"; WorkingDir: "{app}"; IconFilename: "{app}\LuludeskShell.exe"; Tasks: desktopicon
 
 [Run]
+#ifdef CableDir
+Filename: "{tmp}\VB-CABLE\VBCABLE_Setup_x64.exe"; WorkingDir: "{tmp}\VB-CABLE"; Tasks: vbcable; Check: OfferCable; Flags: waituntilterminated skipifsilent; StatusMsg: "请在 VB-CABLE 窗口中确认安装驱动，完成后请重启电脑。"
+#endif
 Filename: "{app}\LuludeskShell.exe"; Description: "运行 Luludesk"; Flags: postinstall nowait skipifsilent; Check: IsVerifiedLumeStart
 Filename: "{app}\LuludeskShell.exe"; Flags: nowait skipifnotsilent runasoriginaluser; Check: IsVerifiedLumeUpdate
 
 [Code]
+function OfferCable: Boolean;
+begin
+  Result := IsWin64 and not WizardSilent and
+    (ExpandConstant('{param:LULUDESKUPDATE|0}') <> '1') and
+    not RegKeyExists(HKLM, 'SYSTEM\CurrentControlSet\Services\VBAudioVACMME');
+end;
+
 function IsLumeUpdate: Boolean;
 begin
   Result := ExpandConstant('{param:LULUDESKUPDATE|0}') = '1';

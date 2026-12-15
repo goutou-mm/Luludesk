@@ -2520,8 +2520,7 @@ struct IslandWindow::Impl {
         if(hwnd)GetWindowRect(hwnd,&area);
         if(IsRectEmpty(&area)&&ReadMonitor(monitorInfo))area=monitorInfo.rcMonitor;
         const auto context=window_layer::ReadContext();
-        return context.allDisplays || std::any_of(context.fullscreen.begin(),context.fullscreen.end(),
-            [&](const RECT& monitor){return window_layer::Intersects(area,monitor);});
+        return window_layer::Protected(area,context,transientLayer || display.hideFullscreen);
     }
     void CheckForeground() {
         const bool hasNotifications = (notice && notice->transient) ||
@@ -2542,8 +2541,6 @@ struct IslandWindow::Impl {
     // --- Lifecycle -----------------------------------------------------------
 
     bool Start(const widget::Preferences& next, IslandDisplay options) {
-        options.topmost = true;
-        options.hideFullscreen = true;
         prefs = next;
         if (hwnd && display.topmost!=options.topmost) Stop();
         const bool popupChanged = display.autoPopupEnabled != options.autoPopupEnabled;

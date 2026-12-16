@@ -2,6 +2,8 @@
 #include "platform/windows/diagnostics/runtime_log.h"
 #include <windows.h>
 #include <appmodel.h>
+#include <shellapi.h>
+#include <shlobj.h>
 #include <winrt/base.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -246,7 +248,7 @@ struct IslandNotificationReceiver::Impl : std::enable_shared_from_this<Impl> {
         }
         return operation.Status() == winrt::Windows::Foundation::AsyncStatus::Completed;
     }
-    static ReceivedIslandNotification Notice(UserNotification const& notification, std::uint32_t id, std::int64_t created, bool preview) {
+    static ReceivedIslandNotification Notice(winrt::Windows::UI::Notifications::UserNotification const& notification, std::uint32_t id, std::int64_t created, bool preview) {
         ReceivedIslandNotification notice{"qq", "qq:" + std::to_string(id) + ":" + std::to_string(created), {}, {}};
         if (preview) {
           try {
@@ -606,6 +608,31 @@ std::vector<ReceivedIslandNotification> IslandNotificationReceiver::Drain() {
     impl_->wakePosted = false;
     return result;
 }
+// Let Qt restore its own tray state. Only use the installed start-menu
+// target matching the running process, never arguments supplied by a notice.
+static bool RestoreWeixin(HWND window) {
+    const auto path = Executable(window);
+    if (path.size() < 11 || Lower(path.substr(path.size()-11)) != L"\\weixin.exe" || IsUserAnAdmin()) return false;
+    winrt::com_ptr<IShellLinkW> link;
+    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(link.put())))) return false;
+    auto file = link.try_as<IPersistFile>();
+    if (!file) return false;
+    for (int folder : {CSIDL_COMMON_PROGRAMS, CSIDL_PROGRAMS}) {
+        wchar_t root[MAX_PATH]{}, target[MAX_PATH]{};
+        if (FAILED(SHGetFolderPathW(nullptr, folder, nullptr, 0, root))) continue;
+        auto shortcut = std::wstring(root) + L"\\微信\\微信.lnk";
+        if (FAILED(file->Load(shortcut.c_str(), STGM_READ)) ||
+            FAILED(link->GetPath(target, MAX_PATH, nullptr, SLGP_RAWPATH)) || _wcsicmp(target,path.c_str())) continue;
+        SHELLEXECUTEINFOW run{};
+        run.cbSize = sizeof(run);
+        run.fMask = SEE_MASK_FLAG_NO_UI | SEE_MASK_ASYNCOK;
+        run.lpFile = path.c_str();
+        run.lpParameters = L"--scene=startmenu";
+        run.nShow = SW_SHOWNORMAL;
+        return ShellExecuteExW(&run) != FALSE;
+    }
+    return false;
+}
 bool IslandNotificationReceiver::OpenApp(std::string_view source) {
     if (source != "qq" && source != "wechat") return false;
     {
@@ -625,14 +652,18 @@ bool IslandNotificationReceiver::OpenApp(std::string_view source) {
         } else if (!IsWindowVisible(window) || !ApplicationWindow(window, context.source)) return TRUE;
         context.window = window; return FALSE;
     }, reinterpret_cast<LPARAM>(&search));
-    const auto target = search.window;
-    if (!target || !ApplicationWindow(target, source)) return false;
-    if (IsIconic(target) || !IsWindowVisible(target)) {
-        ShowWindowAsync(target, IsIconic(target) ? SW_RESTORE : SW_SHOW);
-        // Let the other GUI thread handle the show request before requesting focus.
-        DWORD_PTR result{};
-        SendMessageTimeoutW(target, WM_NULL, 0, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 150, &result);
+    auto target = search.window;
+    if (!target || !ApplicationWindow(target, source) || IsHungAppWindow(target)) return false;
+    if (source == "wechat") {
+        if (!IsWindowEnabled(target)) {
+            auto popup = GetLastActivePopup(target);
+            if (popup == target || !IsWindowEnabled(popup) || !IsWindowVisible(popup) ||
+                !ApplicationWindow(popup, source) || IsHungAppWindow(popup)) return false;
+            target = popup;
+        } else if (!IsWindowVisible(target) && RestoreWeixin(target)) return true;
     }
+    if (IsIconic(target) || !IsWindowVisible(target))
+        return ShowWindowAsync(target, IsIconic(target) ? SW_RESTORE : SW_SHOW) != FALSE;
     if (SetForegroundWindow(target) || GetForegroundWindow() == target) return true;
     FLASHWINFO flash{sizeof(FLASHWINFO), target, FLASHW_TRAY, 3, 0};
     FlashWindowEx(&flash);

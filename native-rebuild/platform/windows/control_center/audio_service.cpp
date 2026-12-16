@@ -365,8 +365,7 @@ struct AudioService::Worker {
             int hot=0;
             for(int i=0;i<count;++i)if(key==keys[i])hot=i+1;
             if(hot){
-                if(hot==1&&value!=""&&(!has(prefs["phones"])||!has(prefs["speakers"]))){error="请先选择两个在线设备";ok=false;}
-                if((hot==3||hot==4)&&value!=""&&!has(prefs[hot==3?"phones":"speakers"])){error="请先选择在线设备";ok=false;}
+                // Devices may be disconnected while recording a shortcut.
                 if(ok)UnregisterHotKey(nullptr,hot);
                 if(ok&&!Bind(hot,value)){Bind(hot,old);ok=false;error="快捷键已被占用";}
             }else if(key=="phones"||key=="speakers"){
@@ -396,7 +395,10 @@ struct AudioService::Worker {
         bool online=has(phones);
         const auto current=Utf8(state.output);
         std::string target;
-        if(op=="switch")target=current==phones?speakers:phones;
+        if(op=="switch"){
+            if(phones.empty()||speakers.empty())error="请先选择耳机和扬声器";
+            else target=current==phones?speakers:phones;
+        }
         if(op=="phones")target=phones;
         if(op=="speakers")target=speakers;
         if(op=="tick"&&initialized&&online!=wasOnline){
@@ -405,11 +407,11 @@ struct AudioService::Worker {
             if(target.empty())notice=online?"耳机已连接":"耳机已断开";
         }
         if(!target.empty()||op=="switch"||op=="phones"||op=="speakers"){
-            ok=has(target)&&SetOutput(Wide(target));
+            ok=!target.empty()&&has(target)&&SetOutput(Wide(target));
             state=AudioSnapshot();out=endpoint(eRender);ov=activate<IAudioEndpointVolume>(out.get());
             ok=ok&&Utf8(state.output)==target;
             if(ok)notice=std::string(target==phones?"耳机模式 · ":"扬声器模式 · ")+std::to_string(state.volume)+"%";
-            else error="切换失败，请检查设备是否在线";
+            else if(error.empty())error="切换失败，请检查设备是否已选择并在线";
         }
         if(!state.outputs.empty()){initialized=true;wasOnline=online;previousPhones=online&&Utf8(state.output)==phones;}
         if(op=="hardware"){

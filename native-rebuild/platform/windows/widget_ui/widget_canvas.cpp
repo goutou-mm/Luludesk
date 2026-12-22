@@ -42,6 +42,7 @@ struct WidgetCanvas::State {
     Com<IWICBitmap> bitmap;
     Com<ID2D1RenderTarget> target;
     Com<ID2D1SolidColorBrush> brush;
+    Com<ID2D1LinearGradientBrush> meter;
     Com<ID2D1StrokeStyle> dashedStroke;
     Com<IDWriteRenderingParams> serifRendering;
     using Key=std::tuple<float,WidgetTextWeight,WidgetTextAlign,bool,bool>;
@@ -127,13 +128,13 @@ bool WidgetCanvas::Begin(float width,float height,unsigned dpi){
     if(!s.factories){s.factories=AcquireFactories();if(!s.factories)return false;}
     const auto w=static_cast<unsigned>(pixelWidth),h=static_cast<unsigned>(pixelHeight);
     if(!s.target.value||s.width!=w||s.height!=h||s.dpi!=dpi){
-        s.images.clear();s.preparedImages.clear();s.frameImages.clear();s.brush.Reset();s.target.Reset();s.bitmap.Reset();
+        s.images.clear();s.preparedImages.clear();s.frameImages.clear();s.brush.Reset();s.meter.Reset();s.target.Reset();s.bitmap.Reset();
         auto properties=D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE,
             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_PREMULTIPLIED),static_cast<float>(dpi),static_cast<float>(dpi));
         if(FAILED(s.factories->imaging->CreateBitmap(w,h,GUID_WICPixelFormat32bppPBGRA,WICBitmapCacheOnLoad,s.bitmap.Put()))||
            FAILED(s.factories->draw->CreateWicBitmapRenderTarget(s.bitmap.value,properties,s.target.Put()))||
            FAILED(s.target->CreateSolidColorBrush(D2D1::ColorF(1,1,1,1),s.brush.Put()))){
-            s.brush.Reset();s.target.Reset();s.bitmap.Reset();return false;
+            s.brush.Reset();s.meter.Reset();s.target.Reset();s.bitmap.Reset();return false;
         }
         s.width=w;s.height=h;s.dpi=dpi;++s.generation;
     }
@@ -148,7 +149,7 @@ bool WidgetCanvas::Finish(WidgetBitmap& out){
     auto& s=*state_;if(!s.drawing)return false;
     while(s.clips)PopClip();
     s.drawing=false;
-    if(FAILED(s.target->EndDraw())){s.images.clear();s.preparedImages.clear();s.frameImages.clear();s.target.Reset();s.brush.Reset();return false;}
+    if(FAILED(s.target->EndDraw())){s.images.clear();s.preparedImages.clear();s.frameImages.clear();s.meter.Reset();s.target.Reset();s.brush.Reset();return false;}
     s.preparedImages.erase(std::remove_if(s.preparedImages.begin(),s.preparedImages.end(),
         [](const auto& image){return !image.used;}),s.preparedImages.end());
     s.frameImages.erase(std::remove_if(s.frameImages.begin(),s.frameImages.end(),
@@ -264,6 +265,25 @@ void WidgetCanvas::PopClip(){
 void WidgetCanvas::Rounded(WidgetRect r,float radius,std::uint32_t rgb,float alpha){
     auto& s=*state_;if(!s.drawing||r.width<=0||r.height<=0)return;
     s.Color(rgb,alpha);s.target->FillRoundedRectangle(D2D1::RoundedRect(Rect(r),radius,radius),s.brush.value);
+}
+void WidgetCanvas::GradientMeter(WidgetRect r,float fraction,float alpha){
+    auto& s=*state_;
+    if(!s.drawing||r.width<=0||r.height<=0||fraction<=0)return;
+    if(!s.meter.value){
+        const D2D1_GRADIENT_STOP stops[]{
+            {0,D2D1::ColorF(0x30dfb4)},{.32f,D2D1::ColorF(0x32bafa)},
+            {.63f,D2D1::ColorF(0x8876ff)},{.84f,D2D1::ColorF(0xf373ac)},{1,D2D1::ColorF(0xff9957)}};
+        Com<ID2D1GradientStopCollection> gradient;
+        if(FAILED(s.target->CreateGradientStopCollection(stops,5,gradient.Put()))||
+           FAILED(s.target->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(
+             D2D1::Point2F(0,0),D2D1::Point2F(1,0)),gradient.value,s.meter.Put())))return;
+    }
+    s.meter->SetStartPoint(D2D1::Point2F(r.x,r.y));
+    s.meter->SetEndPoint(D2D1::Point2F(r.x+r.width,r.y));
+    s.meter->SetOpacity(std::clamp(alpha,0.f,1.f));
+    r.width*=std::min(1.f,fraction);
+    const float radius=std::min(r.width,r.height)*.5f;
+    s.target->FillRoundedRectangle(D2D1::RoundedRect(Rect(r),radius,radius),s.meter.value);
 }
 void WidgetCanvas::DashedRounded(WidgetRect r,float radius,std::uint32_t rgb,float alpha,float thickness){
     auto& s=*state_;if(!s.drawing||r.width<=0||r.height<=0||thickness<=0)return;

@@ -22,9 +22,16 @@ struct NotificationReceiverState {
     std::string qq = "disabled", wechat = "disabled";
     bool qqRealtime = false;
 };
+struct WeChatOrigin {
+    HWND window = nullptr;
+    DWORD process = 0, thread = 0;
+    ULONGLONG tick = 0;
+    bool Current() const;
+};
 struct ReceivedIslandNotification {
     std::string source, id;
     std::wstring title, body;
+    WeChatOrigin origin{};
 };
 // Exact identities only. Matching a display name, a substring, or a window
 // title could mistake another program for a messaging application.
@@ -70,7 +77,7 @@ public:
     std::vector<ReceivedIslandNotification> Drain();
     // Restores an existing, verified application window. Does not execute
     // notification-provided commands or attempt to select a conversation.
-    bool OpenApp(std::string_view source);
+    bool OpenApp(std::string_view source, WeChatOrigin origin = {});
     void FocusChanged(std::string_view source);
     void Shutdown();
 private:

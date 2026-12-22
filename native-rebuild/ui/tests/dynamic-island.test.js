@@ -127,7 +127,7 @@ test('island shows expanded widgets and style choices without a live or compact 
   assert.match(home,/data-island-expanded-picker/);
   // The five released widgets share the picker; focus remains hidden.
   assert.match(home,/data-island-expanded-toggle="6"/);
-  assert.equal((home.match(/data-island-expanded-toggle="\d+"/g)||[]).length,6);
+  assert.equal((home.match(/data-island-expanded-toggle="\d+"/g)||[]).length,7);
   assert.match(home,/data-island-expanded-toggle="0"/);
   assert.match(home,/data-island-expanded-toggle="1"/);
   assert.match(home,/data-island-expanded-toggle="4"/);

@@ -73,6 +73,11 @@ int FixtureMain() {
     const auto window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, type.lpszClassName, L"",
                                        WS_OVERLAPPEDWINDOW, 0, 0, 10, 10, nullptr, nullptr, type.hInstance, nullptr);
     if (!window) return 3;
+    type.lpszClassName=L"Qt51514QWindowIcon";
+    if(!RegisterClassW(&type))return 4;
+    const auto chat=CreateWindowExW(0,type.lpszClassName,L"Test chat",WS_OVERLAPPEDWINDOW,
+        -5000,-5000,120,100,nullptr,nullptr,type.hInstance,nullptr);
+    ShowWindow(chat,SW_SHOWNOACTIVATE);
     MSG message{};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) { TranslateMessage(&message); DispatchMessageW(&message); }
     return 0;
@@ -209,6 +214,12 @@ int main(int argc, char** argv) {
         // The application source is an isolated, hidden test child. No real
         // chat content, Windows permission prompt or user application is used.
         AttentionFixture fixture; fixture.Start(L"WeChat.exe");
+        HWND chat=nullptr;
+        Eventually([&]{chat=FindWindowForProcess(fixture.process.dwProcessId,L"Qt51514QWindowIcon");return chat&&IsWindowVisible(chat);});
+        WeChatOrigin origin{chat,fixture.process.dwProcessId,GetWindowThreadProcessId(chat,nullptr),GetTickCount64()};
+        Check(origin.Current());
+        origin.process++;Check(!origin.Current());origin.process--;
+        origin.tick-=120001;Check(!origin.Current());
         WakeProbe probe;
         receiver.SetWakeTarget(probe.window, ReceiverWakeMessage, 17);
         receiver.Configure({true, false, true, false});
@@ -230,12 +241,13 @@ int main(int argc, char** argv) {
         Eventually([&] { return receiver.Snapshot().wechat == "listening"; });
         hook = FindWindowForProcess(GetCurrentProcessId(), L"LumeIslandNotificationReceiver");
         Check(hook != nullptr);
-        SendAttention(hook, fixture.window);
+        SendAttention(hook, chat);
         PumpMessages(); Check(probe.count == 1);
         receiver.SetWakeTarget(probe.window, ReceiverWakeMessage, 29);
         Eventually([&] { return probe.count == 2; });
         Check(probe.cookie == 29 && probe.valid);
-        Check(receiver.Drain().size() == 1);
+        const auto routed=receiver.Drain();
+        Check(routed.size()==1 && routed[0].origin.window==chat && routed[0].origin.Current());
 
         receiver.Configure({});
         receiver.SetWakeTarget(probe.window, ReceiverWakeMessage, 31);

@@ -1,3 +1,5 @@
+#include "platform/windows/pointer_lift.h"
+#include "platform/windows/island_volume.h"
 #include "platform/windows/dynamic_island/island_window.h"
 #include "platform/windows/dynamic_island/compact_widgets.h"
 #include "platform/windows/dynamic_island/island_performance_card.h"
@@ -339,6 +341,7 @@ struct IslandWindow::Impl {
     NotificationIconCache notificationIcons;
     mutable std::string notificationDisplayStatus;
     std::function<bool()> notificationAllowed;
+    PointerLift lift;
     bool transientLayer = false;
     int pageDirection = 1;          // +1 slides in from the right, -1 from the left.
     std::vector<WidgetRect> reminderRows;
@@ -416,7 +419,7 @@ struct IslandWindow::Impl {
     float WidgetWidth(dynamic_island::ExpandedWidget value) const {
         using W=dynamic_island::ExpandedWidget;
         switch(value){case W::Music:return 232;case W::CalendarWeather:return display.calendarStyle==IslandCalendarStyle::ChineseAlmanac?IslandAlmanacWidth:300;
-        case W::Focus:return 130;case W::System:return 276;case W::Todos:return 232;case W::Clock:return 200;
+        case W::Volume:return 248;case W::Focus:return 130;case W::System:return 276;case W::Todos:return 232;case W::Clock:return 200;
         case W::Countdown:return display.countdownStyle==IslandCountdownStyle::Standard?248.f:320.f;}
         return 180;
     }
@@ -1920,6 +1923,17 @@ struct IslandWindow::Impl {
             nextX+=cardWidth+WorkspaceGap;
             const WidgetRect card{x,y,cardWidth,cardHeight};
             workspaceWidgets.push_back({card,kind});
+            if(kind==W::Volume){
+                if(!volumeTimer){volumeTimer=SetTimer(hwnd,0x6571,100,nullptr);island_volume::Post(island_volume::Read);}
+                const int level=island_volume::level.load();
+                const bool silent=island_volume::muted.load();
+                lastVolume=level;lastSilent=silent;
+                c.Text(silent?(view.english?L"Unmute":L"取消静音"):(view.english?L"Volume":L"音量"),{x+12,y+18,106,30},15,0xffffff,alpha,WidgetTextWeight::Semibold);
+                c.Text(level<0?L"—":std::to_wstring(level)+L"%",{x+151,y+16,86,32},21,0xffffff,alpha,WidgetTextWeight::Bold,WidgetTextAlign::Center);
+                VolumeBar(x+12,y+55,224,level,silent,alpha);
+                c.Text(view.english?L"Drag or scroll  ·  Click label to mute":L"拖动或滚动调节 · 点击标题静音",{x,y+100,248,20},11,0xffffff,.6f*alpha,WidgetTextWeight::Normal,WidgetTextAlign::Center);
+                continue;
+            }
             if(kind==W::Countdown){CountdownCard(card,alpha);continue;}
             if(kind==W::CalendarWeather){CalendarCard(card,alpha);continue;}
             if(kind==W::Clock){ClockCard(card,alpha);continue;}
@@ -1999,10 +2013,28 @@ struct IslandWindow::Impl {
                 1.25f, wide ? colors[bar] : 0x83e6c5, .92f * alpha);
         }
     }
+    void VolumeBar(float x,float y,float span,int level,bool silent,float alpha){
+        auto& c=*canvas;
+        const WidgetRect track{x,y,span,34};
+        c.Rounded(track,17,0xffffff,.115f*alpha);
+        c.GradientMeter(track,static_cast<float>(level)/100.f,(silent?.35f:1.f)*alpha);
+        if(level>0){
+            const float tip=x+span*level/100.f;
+            if(tip-x>24)c.Rounded({tip-13,y+11,3,12},1.5f,0xffffff,(silent?.35f:.84f)*alpha);
+        }
+    }
     void NoticeView(float w, float h, float alpha) {
         if (!notice || alpha <= .01f) return;
         auto& c = *canvas;
         const float cy = h / 2;
+        if(notice->id=="audio-volume"&&w>145){
+            const int level=island_volume::level.load();
+            const bool silent=island_volume::muted.load();
+            VolumeBar(20,cy-17,w-104,level,silent,alpha);
+            c.Text(silent?(view.english?L"Mute":L"静音"):std::to_wstring(level)+L"%",
+                {w-80,cy-16,66,32},16,0xffffff,alpha,WidgetTextWeight::Bold,WidgetTextAlign::Center);
+            return;
+        }
         if (notice->transient && notice->voiceCaption) {
             if (!notice->icon || !c.ImageBitmap(notice->icon, {18, cy - 22, 44, 44}, alpha))
                 c.AnnularSector(40, cy, 0, 22, 0, 360, 0x83e6c5, alpha);
@@ -2147,7 +2179,12 @@ struct IslandWindow::Impl {
         return notificationDisplayStatus=="ready";
     }
     void SyncNoticeLayer() {
-        const bool next = copyFeedback || (notice && notice->transient);
+        // A transient notification owns its lifetime, including immediate dismissal on activation.
+        if(lift.active && (suppressed || (notice && notice->transient))){
+            if(hwnd)KillTimer(hwnd,PointerLift::Timer);
+            lift.active=false;
+        }
+        const bool next = lift.active || copyFeedback || (notice && notice->transient);
         if (transientLayer == next) return;
         transientLayer = next;
         if (!hwnd) return;
@@ -2354,6 +2391,28 @@ struct IslandWindow::Impl {
         pageFade.target = 1;
         Animate();
     }
+    UINT_PTR volumeTimer=0;
+    int lastVolume=-1;
+    bool lastSilent=false,volumeDragging=false;
+    WidgetRect volumeBounds{};
+    bool VolumeAt(LPARAM l,bool click){
+        if(!expanded||page!=IslandPage::Music||!Workspace()||notice)return false;
+        const float px=96.f/CanvasDpi(),x=GET_X_LPARAM(l)*px,y=GET_Y_LPARAM(l)*px;
+        for(const auto& hit:workspaceWidgets){
+            if(hit.widget!=dynamic_island::ExpandedWidget::Volume||!Inside(hit.rect,x,y))continue;
+            if(!click)return true;
+            const float scale=hit.rect.width/248;
+            if(y<hit.rect.y+50*scale&&x<hit.rect.x+118*scale){island_volume::Post(island_volume::Toggle);return true;}
+            if(y<hit.rect.y+51*scale||y>hit.rect.y+94*scale)return false;
+            volumeBounds=hit.rect;SetCapture(hwnd);volumeDragging=true;DragVolume(l);return true;
+        }
+        return false;
+    }
+    void DragVolume(LPARAM l){
+        const float u=(GET_X_LPARAM(l)*96.f/CanvasDpi()-volumeBounds.x)/volumeBounds.width;
+        const int value=std::clamp(static_cast<int>(std::lround((248*u-12)/2.24f)),0,100);
+        if(value!=lastVolume){island_volume::Post(island_volume::Set,value);lastVolume=value;}
+    }
     void Wheel(int delta,bool horizontal=false,LPARAM position=0) {
         if(!delta)return;
         if (notificationDetail) {
@@ -2362,10 +2421,17 @@ struct IslandWindow::Impl {
             if (!animating) Place();
             return;
         }
+        if(!horizontal&&notice&&notice->id=="audio-volume"&&island_volume::hover){
+            island_volume::Post(island_volume::GlobalStep,delta);return;
+        }
         if (notice && notice->transient && !notice->activate) { OpenNotificationDetail(); return; }
         POINT local{GET_X_LPARAM(position),GET_Y_LPARAM(position)};
         ScreenToClient(hwnd,&local);
         const float scale=96.f/static_cast<float>(CanvasDpi());
+        if(!horizontal&&(VolumeAt(MAKELPARAM(local.x,local.y),false)||
+           (island_volume::hover&&!ToolPage()&&!notice&&(!expanded||page==IslandPage::Music)))){
+            island_volume::Post(expanded?island_volume::Step:island_volume::GlobalStep,delta);return;
+        }
         const bool overToolContents=Inside({14,35,width.x-28,height.x-65},local.x*scale,local.y*scale);
         if(expanded&&ToolPage()&&!horizontal&&(overToolContents||toolInteraction.Dragging())){
             const bool files=page==IslandPage::Files;
@@ -2560,6 +2626,7 @@ struct IslandWindow::Impl {
         wc.hCursor = LoadCursorW(nullptr, IDC_HAND);
         wc.lpszClassName = ClassName;
         if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
+        lift={};transientLayer=false;
         expanded = hoverExpanded = hovered = visible = false;
         InvalidateDisplayTiming();
         const DWORD style = WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | (display.topmost ? WS_EX_TOPMOST : 0);
@@ -2663,6 +2730,7 @@ struct IslandWindow::Impl {
         notificationDisplayStatus.clear();
         bitmap = {};
         canvasWidth=480;canvasHeight=260;
+        lift={};transientLayer=false;
         expanded = hoverExpanded = hovered = visible = false;
         pressed = hoverHit = -1;
     }
@@ -2753,7 +2821,7 @@ struct IslandWindow::Impl {
             for(const auto& hit:toolHits)if(Inside(hit.rect,x,y))return hit.action;
             return 299;
         }
-        if(editWidget&&editHintVisible&&hoveredWidget&&Inside(EditHintRect(),x,y))
+        if(editWidget&&editHintVisible&&hoveredWidget&&Inside(EditHintRect(),x,y)&&!OverVolumeCard(x,y))
             return WorkspaceEditAction(*hoveredWidget);
         if(Workspace()){
             for(const auto& hit:workspaceHits){const auto& r=hit.rect;
@@ -2774,12 +2842,20 @@ struct IslandWindow::Impl {
         }
         return localY < 104 ? 0 : -1;
     }
+    bool OverVolumeCard(float x,float y) const {
+        if(!Workspace())return false;
+        for(const auto& hit:workspaceWidgets)
+            if(hit.widget==dynamic_island::ExpandedWidget::Volume&&Inside(hit.rect,x,y))return true;
+        return false;
+    }
     std::optional<dynamic_island::ExpandedWidget> WidgetAt(LPARAM l) const {
         if(!editWidget||!expanded||Expansion()<.9f||notificationDetail||page!=IslandPage::Music)return {};
         const float scale=96.f/static_cast<float>(CanvasDpi());
         const float x=static_cast<float>(GET_X_LPARAM(l))*scale,y=static_cast<float>(GET_Y_LPARAM(l))*scale;
         if(y<WorkspaceTop)return {};
         if(x<0||x>=width.x||y<0||y>=height.x||dynamic_island::MorphShapeDistance(x,y,width.x,height.x,Radius(),shape.x)>0)return {};
+        // The volume card handles input directly and has no style editor.
+        if(OverVolumeCard(x,y))return {};
         if(editHintVisible&&hoveredWidget&&Inside(EditHintRect(),x,y))return hoveredWidget;
         if(!Workspace())return dynamic_island::ExpandedWidget::Music;
         for(const auto& hit:workspaceWidgets){const auto& r=hit.rect;
@@ -3119,7 +3195,7 @@ struct IslandWindow::Impl {
             KillTimer(hwnd, HoverTimer);
             hoverHit = -1;hoveredWidget.reset();ClearEditHint();
             // Collapse after leaving: quickly when opened by hover, otherwise after a pause.
-            if (expanded) SetTimer(hwnd, CollapseTimer, hoverExpanded ? 450 : 3500, nullptr);
+            if (expanded && !lift.active) SetTimer(hwnd, CollapseTimer, hoverExpanded ? 450 : 3500, nullptr);
             Activity(LeaveDelay, false);
         }
         Animate();
@@ -3133,6 +3209,22 @@ struct IslandWindow::Impl {
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
         }
         if (!self) return DefWindowProcW(hwnd, message, w, l);
+        if(message==WM_TIMER&&w==PointerLift::Timer){
+            if(self->lift.Expired(hwnd,GetCapture()==hwnd||self->menuOpen||self->draggingFile||self->fileDragOver||self->toolInteraction.Dragging())){
+                self->Hover(false);
+                KillTimer(hwnd,CollapseTimer);
+                if(!self->notificationDetail)self->Expand(false);
+                self->activeUntil=0;
+                self->SyncNoticeLayer();self->SyncIdleTimer();self->Animate();
+            }
+            return 0;
+        }
+        if(self->visible&&!self->suppressed&&(!self->notice||!self->notice->transient)){
+            if(self->lift.Input(hwnd,message,hwnd,l)){
+                self->SyncNoticeLayer();
+                KillTimer(hwnd,CollapseTimer);
+            }else if(message==WM_MOUSEMOVE&&!self->lift.active&&self->lift.known)return 0;
+        }
         static const UINT agentStatus=RegisterWindowMessageW(L"Luludesk.AgentStatus.v1");
         if(agentStatus&&message==agentStatus){
             if(w<1||w>3||l<=0||l>0xffffff)return 0;
@@ -3220,6 +3312,15 @@ struct IslandWindow::Impl {
             return 0;
         }
         case WM_TIMER:
+            if(w==0x6571){
+                if(!self->visible||!self->expanded||self->page!=IslandPage::Music||
+                   !dynamic_island::HasExpandedWidget(self->display.expandedWidgets,dynamic_island::ExpandedWidget::Volume)){
+                    KillTimer(hwnd,w);self->volumeTimer=0;return 0;
+                }
+                if(!self->volumeDragging)island_volume::Post(island_volume::Read);
+                if(self->volumeDragging||self->lastVolume!=island_volume::level||self->lastSilent!=island_volume::muted)self->Place();
+                return 0;
+            }
             switch (w) {
             case CopyFeedbackTimer:
                 if(self->pressed==299&&GetCapture()==hwnd)return 0;
@@ -3321,11 +3422,13 @@ struct IslandWindow::Impl {
             }
             break;
         case WM_LBUTTONDOWN:
+            if(self->VolumeAt(l,true))return 0;
             self->pressed = self->Hit(l);
             self->pressPoint={GET_X_LPARAM(l),GET_Y_LPARAM(l)};
             if (self->pressed >= 0) SetCapture(hwnd);
             return 0;
         case WM_MOUSEMOVE: {
+            if(self->volumeDragging){self->DragVolume(l);return 0;}
             if((w&MK_LBUTTON)&&GetCapture()==hwnd&&
                ((self->pressed>=ClipboardItemFirst&&self->pressed<ClipboardItemFirst+static_cast<int>(IslandClipboardMaxLimit))||
                 (self->pressed>=3100&&self->pressed<3132))&&
@@ -3364,6 +3467,7 @@ struct IslandWindow::Impl {
         }
         case WM_MOUSELEAVE: self->Hover(false); return 0;
         case WM_LBUTTONUP: {
+            if(self->volumeDragging){self->volumeDragging=false;ReleaseCapture();return 0;}
             if(self->toolInteraction.Dragging()){
                 self->toolPointer=self->ToolPoint(l);self->PreviewToolDrag();
                 const auto point=self->ToolPoint(l);
@@ -3378,6 +3482,7 @@ struct IslandWindow::Impl {
             return 0;
         }
         case WM_CAPTURECHANGED: {
+            self->volumeDragging=false;
             const bool dragging=self->toolInteraction.Dragging();self->CancelToolDrag();self->pressed=-1;
             if(dragging&&self->visible&&!self->animating)self->Place();return 0;
         }

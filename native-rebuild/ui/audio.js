@@ -102,7 +102,12 @@ export function mountAudio(root,bridge){
       shortcut('switchKey',t('切换快捷键','Toggle shortcut'))+
       shortcut('phonesKey',t('切换到耳机','Switch to headphones'))+shortcut('speakersKey',t('切换到扬声器','Switch to speakers'))+hint+
       check('fallback',t('耳机断开时切至扬声器','Use speakers when disconnected'))+
-      check('reconnect',t('耳机连接时自动切换','Use headphones on reconnect')),t('快速切换','Quick switch'));
+      check('reconnect',t('耳机连接时自动切换','Use headphones on reconnect')),t('快速切换','Quick switch'))+
+      settingsGroup(shortcut('volumeUp',t('提高音量','Volume up'))+shortcut('volumeDown',t('降低音量','Volume down'))+
+        shortcut('volumeMute',t('扬声器静音','Toggle output mute'))+
+        select('wheelMods',t('全局滚轮调音','Global volume wheel'),['Alt','Ctrl','Ctrl + Alt','Shift','Alt + Shift','Ctrl + Shift','Ctrl + Alt + Shift'].map((name,i)=>({id:String(i+1),name:name+' + '+t('滚轮','Wheel')})),t('关闭','Off'))+
+        select('volumeStep',t('每次调节','Volume step'),['1','2','5','10'].map(id=>({id,name:id+'%'})))+
+        check('volumeHover',t('悬停灵动岛时滚轮调音','Scroll over island to adjust volume'))+hint,t('系统音量','System volume'));
   }
   const draw=()=>{
     const el=panel();

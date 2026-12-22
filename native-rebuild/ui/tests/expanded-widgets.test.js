@@ -43,7 +43,7 @@ test('all bounded layouts are canonical and preserve existing layout codes',()=>
   assert.equal(encodeExpandedLayout([6]),4424);assert.deepEqual(decodeExpandedLayout(4424),[6]);
   assert.equal(encodeExpandedLayout([6,5,4,3,2]),11032);assert.deepEqual(decodeExpandedLayout(11032),[6,5,4,3,2]);
   for(const value of [-1,6,7,12,1296,1297,1303,1344,3696,4417,1.2,'1',null])assert.equal(decodeExpandedLayout(value),null);
-  for(const ids of [[0,0],[5,5],[0,1,2,3,4,5],[7],[-1],['1']])assert.equal(encodeExpandedLayout(ids),null);
+  for(const ids of [[0,0],[5,5],[0,1,2,3,4,5],[8],[-1],['1']])assert.equal(encodeExpandedLayout(ids),null);
 });
 test('the real bridge accepts only validated layouts and waits for a host acknowledgement',()=>{
   const sent=[],bridge=createBridge({postMessage:value=>sent.push(value)});
@@ -67,7 +67,7 @@ test('the real bridge accepts only validated layouts and waits for a host acknow
 });
 test('island home exposes expanded widgets and style navigation without compact or live preview controls',()=>{
   const html=islandPage(initialState(),'home');
-  assert.equal(expandedWidgets.length,7);
+  assert.equal(expandedWidgets.length,8);
   assert.doesNotMatch(html,/data-island-compact|data-island-preview|data-island-native-preview/);
   assert.match(html,/data-island-expanded-panel>/);
   assert.match(html,/data-island-styles/);
@@ -78,13 +78,13 @@ test('island home exposes expanded widgets and style navigation without compact 
   assert.match(html,/data-island-expanded-toggle="5"/);
   assert.match(html,/data-island-expanded-toggle="3"/);
   assert.match(html,/data-island-expanded-toggle="6"/);
-  assert.equal((html.match(/data-island-expanded-toggle="\d+"/g)||[]).length,6);
+  assert.equal((html.match(/data-island-expanded-toggle="\d+"/g)||[]).length,7);
   assert.doesNotMatch(html,/最多同时启用 5 个组件|按住已启用的胶囊拖动排序|Use the switches to enable/);
   const base=initialState();
   const layout=ids=>ids.reduce((code,id)=>code*6+id+1,0);
   const page=code=>islandPage({...base,dynamicIsland:{...base.dynamicIsland,expandedLayout:code}},'home');
   const mixed=page(layout([2,1,0,4]));
-  assert.equal((mixed.match(/data-island-expanded-toggle="\d+"/g)||[]).length,6,'the new countdown choice does not change a stored selection');
+  assert.equal((mixed.match(/data-island-expanded-toggle="\d+"/g)||[]).length,7,'the new countdown choice does not change a stored selection');
   assert.match(mixed,/data-island-expanded-toggle="4" aria-checked="true"/);
   assert.match(mixed,/data-island-expanded-toggle="1" aria-checked="true"/);
   assert.match(mixed,/data-island-expanded-toggle="0" aria-checked="true"/);
@@ -108,4 +108,8 @@ test('island home exposes expanded widgets and style navigation without compact 
     assert.match(tabs,new RegExp(`data-tab="${key}"`));
   for(const key of ['music','quick-launch','clock'])
     assert.doesNotMatch(tabs,new RegExp(`data-tab="${key}"`),'hidden module tabs stay out of navigation');
+});
+
+test('volume layouts preserve order',()=>{
+  for(const ids of [[7],[7,0,3],[1,6,7,4,3],[0,3,4,6,7]])assert.deepEqual(decodeExpandedLayout(encodeExpandedLayout(ids)),ids);
 });

@@ -167,6 +167,8 @@ void CheckExpansionModes(){
         session.HandlePage(PageCommand::IslandHoverOn);move();Pump(380,hwnd);
         Check(State(session)["expanded"]==true,"hover mode expands without a media session");
         SendMessageW(hwnd,WM_MOUSELEAVE,0,0);Pump(520);
+        Check(State(session)["expanded"]==true,"pointer lift persists after leaving");
+        Pump(1650);
         Check(State(session)["expanded"]==false,"a panel opened by hover collapses after the pointer leaves");
         const auto widget=static_cast<PageCommand>(static_cast<int>(PageCommand::IslandLeftWidgetFirst)+static_cast<int>(dynamic_island::CompactWidget::DayProgress));
         session.HandlePage(widget);move();Pump(380,hwnd);
@@ -334,6 +336,8 @@ void CheckExpandedWidgets(){
             }else if(code<dynamic_island::ExpandedLayoutCountdownFiveOffset){
                 ++countdownValid;
                 Check(dynamic_island::HasExpandedWidget(values,W::Countdown),"new layouts in the base-8 range contain countdown");
+            }else if(code>=dynamic_island::VolumeOffset){
+                Check(dynamic_island::HasExpandedWidget(values,W::Volume),"volume layouts include volume");
             }else{
                 ++countdownFiveValid;
                 Check(values.size()==5&&dynamic_island::HasExpandedWidget(values,W::Countdown),
@@ -342,7 +346,7 @@ void CheckExpandedWidgets(){
         }
         else Check(values==std::vector<W>{W::Music},"bad layout leaves the previous selection untouched");
     }
-    Check(valid==3620&&legacyValid==206&&clockValid==311&&fiveValid==720&&countdownValid==583&&countdownFiveValid==1800,
+    Check(valid==8801&&legacyValid==206&&clockValid==311&&fiveValid==720&&countdownValid==583&&countdownFiveValid==1800,
           "old layouts remain unchanged and all countdown layout encodings are canonical");
     std::vector<W> original;
     Check(dynamic_island::DecodeExpandedLayout(53,original)&&original==std::vector<W>{W::Music,W::CalendarWeather,W::Todos},
@@ -352,13 +356,13 @@ void CheckExpandedWidgets(){
           "clock-only and mixed clock layouts have the shared versioned encoding");
     Check(dynamic_island::EncodeExpandedLayout({W::Countdown})==4424&&
           dynamic_island::EncodeExpandedLayout({W::Countdown,W::Music})==4474&&
-          dynamic_island::EncodeExpandedLayout({W::Countdown,W::Clock,W::Todos,W::System,W::Focus})==dynamic_island::ExpandedLayoutMaximum,
+          dynamic_island::EncodeExpandedLayout({W::Countdown,W::Clock,W::Todos,W::System,W::Focus})==11032,
           "countdown layouts use a new range while retaining the five-widget limit");
     Check(ui::ParsePageCommand(L"v1|dynamicIsland|countdownDate|2932896")==PageCommand::IslandCountdownDateLast&&
           ui::ParsePageCommand(L"v1|dynamicIsland|countdownDate|2932897")==PageCommand::Invalid,
           "countdown target dates are bounded by the supported calendar range");
     for(const auto& invalid:std::vector<std::vector<W>>{{W::Clock,W::Clock},{W::Music,W::CalendarWeather,W::Focus,W::System,W::Todos,W::Clock},
-          {static_cast<W>(7)},{static_cast<W>(-1)}})
+          {static_cast<W>(8)},{static_cast<W>(-1)}})
         Check(dynamic_island::EncodeExpandedLayout(invalid)>dynamic_island::ExpandedLayoutMaximum,"invalid widget selections cannot produce a valid code");
     for(const auto* value:{L"01",L"1296",L"1297",L"1303",L"1344",L"4417",L"-1",L"1.0",L"6|extra"})
         Check(ui::ParsePageCommand(std::wstring(L"v1|dynamicIsland|expandedLayout|")+value)==PageCommand::Invalid,"noncanonical layouts are rejected");
@@ -1216,7 +1220,9 @@ void CheckNotificationSurface(){
           !layer::Overlay(layer::windows.at(window.Handle())), "clearing notifications restores the configured desktop band");
     Click(window.Handle(), 60, 15); window.Settle();
     Check(window.Expanded() && window.Page() == IslandPage::Music, "notifications never add entries to todo reminder history");
-    window.Expand(false); window.Settle();
+    Check(GetWindowLongPtrW(window.Handle(),GWL_EXSTYLE)&WS_EX_TOPMOST,"click lifts the desktop island");
+    Pump(2150);window.Settle();
+    Check(!window.Expanded()&&!(GetWindowLongPtrW(window.Handle(),GWL_EXSTYLE)&WS_EX_TOPMOST),"idle island restores desktop layer");
     Check(window.ShowNotification(first), "notification can resume after clearing");
     auto duplicate = first; duplicate.id = "message:deduplicated";
     Check(window.ShowNotification(duplicate), "a second distinct notification queues");
@@ -2207,6 +2213,7 @@ void Scenario(){
         SendMessageW(window.Handle(),WM_MOUSEHWHEEL,MAKEWPARAM(0,static_cast<WORD>(WHEEL_DELTA)),0);window.Settle();
         Check(window.Page()==IslandPage::Music,"sideways scrolling wraps from reminders to the components page");
         window.Expand(false);window.Settle();
+        Pump(2150);window.Settle(); // The last wheel gesture temporarily raises the island.
         display.topmost=false;Check(window.SetDisplay(display),"desktop layer option applies");
         Check(!(GetWindowLongPtrW(window.Handle(),GWL_EXSTYLE)&WS_EX_TOPMOST),"a reminder-capable island remains below applications");
         {

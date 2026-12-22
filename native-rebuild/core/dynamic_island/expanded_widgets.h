@@ -5,8 +5,8 @@
 #include <vector>
 
 namespace lume::dynamic_island {
-enum class ExpandedWidget { Music, CalendarWeather, Focus, System, Todos, Clock, Countdown };
-inline constexpr std::array<std::string_view,7> ExpandedWidgetIds{"music","calendar-weather","focus","system","todos","clock","countdown"};
+enum class ExpandedWidget { Music, CalendarWeather, Focus, System, Todos, Clock, Countdown, Volume };
+inline constexpr std::array<std::string_view,8> ExpandedWidgetIds{"music","calendar-weather","focus","system","todos","clock","countdown","volume"};
 inline constexpr unsigned ExpandedLayoutLegacyMaximum=1295; // Four base-6 digits; saved values never change.
 inline constexpr unsigned ExpandedLayoutClockOffset=ExpandedLayoutLegacyMaximum+1;
 inline constexpr unsigned ExpandedLayoutClockMaximum=ExpandedLayoutClockOffset+2400; // Four base-7 digits for layouts containing Clock.
@@ -14,9 +14,23 @@ inline constexpr unsigned ExpandedLayoutFiveOffset=ExpandedLayoutClockMaximum+1;
 inline constexpr unsigned ExpandedLayoutCountdownOffset=ExpandedLayoutFiveOffset+720;
 inline constexpr unsigned ExpandedLayoutCountdownMaximum=ExpandedLayoutCountdownOffset+4095; // Four base-8 digits, including Countdown.
 inline constexpr unsigned ExpandedLayoutCountdownFiveOffset=ExpandedLayoutCountdownMaximum+1;
-inline constexpr unsigned ExpandedLayoutMaximum=ExpandedLayoutCountdownFiveOffset+2519; // 7P5 ordered, distinct five-widget layouts.
+inline constexpr unsigned VolumeOffset=ExpandedLayoutCountdownFiveOffset+2520;
+inline constexpr unsigned ExpandedLayoutMaximum=VolumeOffset+20479; // 7P5 ordered, distinct five-widget layouts.
 inline bool DecodeExpandedLayout(unsigned code,std::vector<ExpandedWidget>& output) {
     if(code>ExpandedLayoutMaximum)return false;
+    if(code>=VolumeOffset){
+        unsigned n=code-VolumeOffset,pos=n%5,seen=0;
+        std::vector<ExpandedWidget> result;
+        for(n/=5;n;n/=8){
+            unsigned digit=n%8;
+            if(!digit||(seen&(1u<<digit)))return false;
+            seen|=1u<<digit;
+            result.insert(result.begin(),static_cast<ExpandedWidget>(digit-1));
+        }
+        if(pos>result.size())return false;
+        result.insert(result.begin()+pos,ExpandedWidget::Volume);
+        output=std::move(result);return true;
+    }
     if(code>=ExpandedLayoutCountdownFiveOffset){
         unsigned rank=code-ExpandedLayoutCountdownFiveOffset;
         std::array<unsigned,5> digits{};
@@ -70,6 +84,15 @@ inline unsigned EncodeExpandedLayout(const std::vector<ExpandedWidget>& values) 
         const auto id=static_cast<unsigned>(value);
         if(id>=ExpandedWidgetIds.size()||(seen&(1u<<id)))return ExpandedLayoutMaximum+1;
         seen|=1u<<id;
+    }
+    if(seen&128u){
+        unsigned n=0,pos=0,i=0;
+        for(auto v:values){
+            if(v==ExpandedWidget::Volume)pos=i;
+            else n=n*8+static_cast<unsigned>(v)+1;
+            ++i;
+        }
+        return VolumeOffset+n*5+pos;
     }
     if(values.size()==5){
         const bool countdown=(seen&(1u<<static_cast<unsigned>(ExpandedWidget::Countdown)))!=0;

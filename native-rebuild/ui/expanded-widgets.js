@@ -3,7 +3,7 @@ import {syncSettingsControlBusy} from './settings-frame.js';
 
 // Preserve existing base-6 and Clock base-7 layouts. Five-widget layouts use
 // a compact permutation rank shared with core/dynamic_island/expanded_widgets.h.
-const clockLayoutOffset=1296,fiveLayoutOffset=3697,countdownLayoutOffset=4417,countdownFiveOffset=8513,expandedLayoutMaximum=11032,maximumExpandedWidgets=5;
+const clockLayoutOffset=1296,fiveLayoutOffset=3697,countdownLayoutOffset=4417,countdownFiveOffset=8513,volumeOffset=11033,expandedLayoutMaximum=31512,maximumExpandedWidgets=5;
 export const expandedWidgets=[
   ['music','音乐','Music','♫','歌曲、封面与播放控制','Track, artwork and playback controls'],
   ['calendar-weather','日历','Calendar','▦','月历、农历节气与今日天气','Month calendar, holidays and today’s weather'],
@@ -12,13 +12,14 @@ export const expandedWidgets=[
   ['todos','待办事项','To-dos','✓','查看和完成今天的待办','View and complete today’s to-dos'],
   ['clock','时间','Clock','◷','当前日期、星期与24小时制时间','Current local date, weekday and 24-hour time'],
   ['countdown','倒数日','Countdown','◷','距离目标日期还有多少天','Days remaining until a target date'],
+  ['volume','音量','Volume','♪','调节当前播放设备音量','Adjust output volume'],
 ];
 export function expandedWidgetIcon(id){
   const item=expandedWidgets[id];
   return item?islandCategoryIcon(item[0]):'';
 }
 export function islandCategoryIcon(name){
-  const extension=name==='focus'||name==='countdown'?'svg':'png';
+  const extension=name==='volume'||name==='focus'||name==='countdown'?'svg':'png';
   return `<img class="island-expanded-icon" src="assets/icons/island-expanded/${name}.${extension}" width="24" height="24" alt="" aria-hidden="true" draggable="false">`;
 }
 export function expandedSelectionSummary(code){
@@ -27,6 +28,14 @@ export function expandedSelectionSummary(code){
 }
 export function decodeExpandedLayout(code){
   if(!Number.isInteger(code)||code<0||code>expandedLayoutMaximum)return null;
+  if(code>=volumeOffset){
+    const ids=[],pos=(code-volumeOffset)%5;
+    for(let n=Math.floor((code-volumeOffset)/5);n;n=Math.floor(n/8)){
+      const id=n%8-1;if(id<0||ids.includes(id))return null;ids.unshift(id);
+    }
+    if(pos>ids.length)return null;
+    ids.splice(pos,0,7);return ids;
+  }
   if(code>=countdownFiveOffset){
     let rank=code-countdownFiveOffset;const digits=Array(5),available=[0,1,2,3,4,5,6];
     for(let index=4;index>=0;--index){const radix=7-index;digits[index]=rank%radix;rank=Math.floor(rank/radix);}
@@ -57,6 +66,7 @@ export function decodeExpandedLayout(code){
 export const validExpandedLayout=code=>decodeExpandedLayout(code)!==null;
 export function encodeExpandedLayout(ids){
   if(!Array.isArray(ids)||ids.length>maximumExpandedWidgets||new Set(ids).size!==ids.length||ids.some(id=>!Number.isInteger(id)||id<0||id>=expandedWidgets.length))return null;
+  if(ids.includes(7))return volumeOffset+ids.filter(id=>id!==7).reduce((n,id)=>8*n+id+1,0)*5+ids.indexOf(7);
   if(ids.length===maximumExpandedWidgets){
     const countdown=ids.includes(6),available=countdown?[0,1,2,3,4,5,6]:[0,1,2,3,4,5];let rank=0;
     ids.forEach((id,index)=>{const digit=available.indexOf(id);rank=rank*((countdown?7:6)-index)+digit;available.splice(digit,1);});

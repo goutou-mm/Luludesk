@@ -125,6 +125,19 @@ bool QQNotificationDeduplicator::Accept(std::uint32_t id, std::int64_t creationT
     seen_.insert(key); order_.emplace_back(key, creationTime); return true;
 }
 
+bool WeChatOrigin::Current() const {
+    DWORD pid=0;
+    if (!window || !thread || GetTickCount64()-tick>120000 ||
+        GetWindowThreadProcessId(window,&pid)!=thread || pid!=process ||
+        !IsWindowVisible(window) || !IsWindowEnabled(window) || IsHungAppWindow(window) ||
+        (GetWindowLongPtrW(window,GWL_EXSTYLE)&(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE)) ||
+        !ApplicationWindow(window,"wechat")) return false;
+    wchar_t type[128]{}, title[256]{};
+    if (!GetClassNameW(window,type,128) || !GetWindowTextW(window,title,256)) return false;
+    const std::wstring_view name(type);
+    return name==L"ChatWnd" || (name.size()>=13 && name.substr(0,2)==L"Qt" &&
+        name.substr(name.size()-11)==L"QWindowIcon" && !IsWeChatMainWindow(name,title));
+}
 struct IslandNotificationReceiver::Impl : std::enable_shared_from_this<Impl> {
     mutable std::mutex mutex;
     std::condition_variable wake;
@@ -147,6 +160,7 @@ struct IslandNotificationReceiver::Impl : std::enable_shared_from_this<Impl> {
     bool done = false;
     bool qqAttention = false, qqDenied = false, qqAccessAllowed = false;
     UINT shellMessage = 0;
+    HWND lastOrigin=nullptr;
     ULONGLONG lastWechat = 0, lastQQ = 0;
     std::deque<std::string> failures;
 
@@ -199,11 +213,19 @@ struct IslandNotificationReceiver::Impl : std::enable_shared_from_this<Impl> {
         const auto now = GetTickCount64();
         std::lock_guard lock(mutex);
         if (stopped || !options.enabled || (qq ? !options.qq || !qqAttention : !options.wechat)) return;
+        WeChatOrigin origin{};
+        if(!qq){
+            origin.window=window;origin.tick=now;
+            origin.thread=GetWindowThreadProcessId(window,&origin.process);
+            if(!origin.Current())origin={};
+            if(lastOrigin!=origin.window)lastWechat=0;
+            lastOrigin=origin.window;
+        }
         auto& last = qq ? lastQQ : lastWechat;
         if (last && now - last < 30000) return;
         last = now;
         const auto source = qq ? "qq" : "wechat";
-        Queue({source, std::string(source) + ":attention:" + std::to_string(now), {}, {}});
+        Queue({source, std::string(source) + ":attention:" + std::to_string(now)+":"+std::to_string(reinterpret_cast<UINT_PTR>(origin.window)), {}, {},origin});
     }
     static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
         auto* self = reinterpret_cast<Impl*>(GetWindowLongPtrW(window, GWLP_USERDATA));
@@ -633,12 +655,18 @@ static bool RestoreWeixin(HWND window) {
     }
     return false;
 }
-bool IslandNotificationReceiver::OpenApp(std::string_view source) {
+bool IslandNotificationReceiver::OpenApp(std::string_view source, WeChatOrigin origin) {
     if (source != "qq" && source != "wechat") return false;
     {
         std::lock_guard lock(impl_->mutex);
         if (impl_->stopped || !impl_->options.enabled ||
             (source == "qq" ? !impl_->options.qq : !impl_->options.wechat)) return false;
+    }
+    if(source=="wechat" && origin.Current()){
+        if(IsIconic(origin.window))return ShowWindowAsync(origin.window,SW_RESTORE)!=FALSE;
+        if(SetForegroundWindow(origin.window)||GetForegroundWindow()==origin.window)return true;
+        FLASHWINFO hint{sizeof(FLASHWINFO),origin.window,FLASHW_TRAY,3,0};
+        FlashWindowEx(&hint);return false;
     }
     struct Search { std::string_view source; HWND window = nullptr; } search{source};
     EnumWindows([](HWND window, LPARAM data) -> BOOL {

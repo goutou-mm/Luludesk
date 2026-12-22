@@ -245,6 +245,9 @@ int main() {
     SendMessageW(dock.Handle(), WM_RBUTTONUP, 0, DockAt(dock, 3, 40));
     Check(context == DockWindow::None, "right click on padding opens the background menu");
     SendMessageW(dock.Handle(), WM_MOUSELEAVE, 0, 0);Pump(600);
+    Check(GetWindowLongPtrW(dock.Handle(),GWL_EXSTYLE)&WS_EX_TOPMOST,"pointer raises dock without activation");
+    Pump(1650);
+    Check(!(GetWindowLongPtrW(dock.Handle(),GWL_EXSTYLE)&WS_EX_TOPMOST),"idle dock returns to desktop");
     DockAppearance appearance;
     appearance.transparent = true;
     appearance.positionMode = lume::dock::PositionLeft;
@@ -407,12 +410,19 @@ int main() {
         std::vector<std::string> recycled;std::string discarded;std::size_t placed=99;
         DockWindowPorts binPorts;
         binPorts.place=[&](std::size_t i,std::size_t,std::size_t){placed=i;};
-        binPorts.drop=[](const std::vector<std::string>&,std::size_t){return true;};
+        std::vector<std::string> pinnedPaths;
+        binPorts.drop=[&](const std::vector<std::string>& paths,std::size_t){pinnedPaths=paths;return true;};
         binPorts.acceptsDrop=[&](const Item& item){return item.path==binPath;};
         binPorts.dropOnto=[&](const std::vector<std::string>& paths,const Item&){recycled=paths;return true;};
         binPorts.discard=[&](const Item& item){discarded=item.path;};
         DockWindow bin(GetModuleHandleW(nullptr), binPorts);
         Check(bin.Show(binItems, false), "recycle bin dock shows");Pump(600);
+        const auto app = bin.IconBounds(2);
+        const POINT appPoint{(app.left+app.right)/2,(app.top+app.bottom)/2};
+        const std::vector<std::string> desktopApps{"C:/Users/Test/Desktop/App.lnk","C:/Users/Test/Desktop/Tool.exe"};
+        Check(bin.DragHover(appPoint) && bin.DragSlot()!=DockWindow::None, "desktop apps open a pin slot");
+        Check(bin.DropPathsAt(desktopApps,appPoint) && pinnedPaths==desktopApps && recycled.empty() &&
+              bin.DragSlot()==DockWindow::None, "desktop shortcut and executable are pinned in order");
         RECT icon = bin.IconBounds(3);
         const POINT binCentre{(icon.left + icon.right) / 2, (icon.top + icon.bottom) / 2};
         Check(bin.DragHover(binCentre) && bin.DragSlot() == DockWindow::None && bin.CollectionTarget() == binPath,

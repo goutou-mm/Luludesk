@@ -1,4 +1,6 @@
+#include "platform/windows/pointer_lift.h"
 #include "platform/windows/dock/dock_window.h"
+#include <shellapi.h>
 #include "platform/windows/widget_ui/widget_corner.h"
 #include "platform/windows/lume_window_ids.h"
 #include "platform/windows/dock/dock_spring.h"
@@ -283,6 +285,8 @@ struct DockWindow::Impl {
     FrameClock clock;
     DockDesktopLayer desktopLayer;
     OrganizerDropTarget dropTarget;
+    PointerLift lift;
+    bool pointerRaised=false,contextOpen=false;
     Impl(HINSTANCE i, DockWindowPorts p) : instance(i), ports(std::move(p)) {}
     ~Impl() { Stop(); }
     float Px(float dip) const { return dip * static_cast<float>(dpi) / 96; }
@@ -331,9 +335,9 @@ struct DockWindow::Impl {
         iconCanvas = std::make_unique<WidgetCanvas>();
         barCanvas = std::make_unique<WidgetCanvas>();
         // Files dragged from Explorer or the desktop; the drop target only reads paths.
-        dropTarget.Attach(icons, [this](const OrganizerDropFeedback& feedback) { DragOver(feedback); },
+        if (!dropTarget.Attach(icons, [this](const OrganizerDropFeedback& feedback) { DragOver(feedback); },
                           [this](const std::vector<std::string>& paths, POINT point) { return DropPaths(paths, point); },
-                          true);  // 回收站, 此电脑 and other shell locations can be pinned too.
+                          true)) DragAcceptFiles(icons, TRUE);
         return true;
     }
     // Only the dragged section participates in insertion. Indices always refer
@@ -386,6 +390,7 @@ struct DockWindow::Impl {
     }
     float Spacing() const { return static_cast<float>(look.iconSpacing); }
     float RestWidth() const { return Width(items, Spacing()); }
+    float gapLeft = 0;
     float GapWidth() const { return gap.value * (IconSize + Spacing()); }
     // Animated layout in display order from the current scales and drop gap.
     void Layout() {
@@ -400,6 +405,7 @@ struct DockWindow::Impl {
                                     kind == dock::Kind::Window || kind == dock::Kind::SystemTray;
             const bool gapAtLume = kind == dock::Kind::Luludesk && items[i].orderIndex == lastGapSlot;
             if (!gapPlaced && ((kind == dock::Kind::Pinned && pinned == lastGapSlot) || gapAtLume || pastPinned)) {
+                gapLeft = x;
                 x += GapWidth();
                 gapPlaced = true;
             }
@@ -410,7 +416,7 @@ struct DockWindow::Impl {
             // An icon dragged out shrinks its slot away, spacing included.
             x += width + (i == dragged && removing ? Spacing() * std::min(1.f, scale) : Spacing());
         }
-        if (!gapPlaced) x += GapWidth();
+        if (!gapPlaced) { gapLeft = x; x += GapWidth(); }
         barWidth = std::max(Padding * 2, x - Spacing() + Padding);
         Anchor();
     }
@@ -545,6 +551,7 @@ struct DockWindow::Impl {
             return std::none_of(items.begin(), items.end(), [&](const auto& item) { return Key(item) == key; });
         }), runningOrder.end());
         if (look.reflectionRatio != nextLook.reflectionRatio || look.edge != nextLook.edge) mirrors.clear();
+        if(horizontalPositionChanged){hovering=false;hover=None;}
         look = nextLook;
         if (!dock::ValidEdge(look.edge)) look.edge = dock::Edge::Bottom;
         look.reflectionRatio = std::clamp(look.reflectionRatio, 0, 100);
@@ -646,6 +653,14 @@ struct DockWindow::Impl {
         // headroom stays fully transparent and passes clicks through.
         const auto body = Physical({barLeft, Headroom, barWidth, BarHeight});
         iconCanvas->Rounded(body, BarCornerRadius(), 0xffffff, 1.f / 255);
+        if (gapSlot != None && gap.value > .35f) {
+            const float size = IconSize * std::min(1.f, gap.value);
+            const auto box = Physical({barLeft + gapLeft, Headroom + BarHeight - IconBottom - size, size, size});
+            iconCanvas->Rounded(box, size * .24f, 0x3077dc, .68f);
+            const float cx = box.x + box.width / 2, cy = box.y + box.height / 2, arm = size * .18f;
+            iconCanvas->Line(cx-arm, cy, cx+arm, cy, 0xffffff, .98f, 2);
+            iconCanvas->Line(cx, cy-arm, cx, cy+arm, 0xffffff, .98f, 2);
+        }
         const auto barRect = ScreenRect(body);
         const POINT barOrigin{barRect.left, barRect.top};
         const SIZE barSize{std::lround(Px(body.width)), std::lround(Px(body.height))};
@@ -1371,7 +1386,7 @@ struct DockWindow::Impl {
     void Stop() {
         visible = false;
         paintPending=false;
-        desktopLayer.Stop();
+        lift={};pointerRaised=false;desktopLayer.Stop();
         dragged = pressed = hover = gapSlot = None;
         collectTarget = discardTarget = None; dropCollection.clear();
         removing = false;
@@ -1407,6 +1422,25 @@ struct DockWindow::Impl {
         }
         if (!self) return DefWindowProcW(hwnd, message, w, l);
         if (message == WM_NCDESTROY) { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); return DefWindowProcW(hwnd, message, w, l); }
+        if(hwnd==self->icons&&message==WM_TIMER&&w==PointerLift::Timer){
+            if(self->lift.Expired(hwnd,self->contextOpen||GetCapture()==hwnd||self->dragged!=None||
+                self->gapSlot!=None||!self->dropCollection.empty())){
+                self->Leave();
+                if(self->pointerRaised){
+                    self->pointerRaised=false;
+                    self->HidePreview();
+                    if(self->preview)window_layer::SetFullscreenBypass(self->preview,false);
+                    self->desktopLayer.Restore();
+                }
+            }
+            return 0;
+        }
+        if(self->visible&&self->icons&&(hwnd==self->icons||hwnd==self->preview)){
+            if(self->lift.Input(self->icons,message,hwnd,l)){
+                if(!self->desktopLayer.Summoned()&&!self->desktopLayer.Covered())
+                    self->pointerRaised=self->desktopLayer.Summon();
+            }else if(message==WM_MOUSEMOVE&&!self->lift.active&&self->lift.known)return 0;
+        }
         if (message == WM_MOUSEACTIVATE) {
             // A click on the Dock moves on from a widget lifted over an application.
             if (hwnd == self->icons) desktop_level::Deselect();
@@ -1465,6 +1499,28 @@ struct DockWindow::Impl {
             return 0;
         }
         switch (message) {
+        case WM_DROPFILES: {
+            // Legacy Explorer fallback only pins references, never recycles files.
+            const auto drop = reinterpret_cast<HDROP>(w);
+            POINT pt{};
+            const bool client = DragQueryPoint(drop, &pt) != FALSE;
+            const UINT count = DragQueryFileW(drop, 0xffffffffu, nullptr, 0);
+            std::vector<std::string> paths;
+            if (client && self->visible && count <= dock::MaxPinned) {
+                for (UINT i = 0; i < count; ++i) {
+                    const UINT n = DragQueryFileW(drop, i, nullptr, 0);
+                    if (!n || n > 32767) continue;
+                    std::wstring path(n + 1, 0);
+                    if (DragQueryFileW(drop, i, path.data(), n + 1) != n) continue;
+                    path.resize(n);
+                    paths.push_back(OrganizerUtf8(path));
+                }
+            }
+            DragFinish(drop);
+            if (!paths.empty() && self->ports.drop)
+                self->ports.drop(paths, self->SlotAt(self->Dip(MAKELPARAM(pt.x, pt.y), false), None));
+            return 0;
+        }
         case WM_TIMER:
             if (w == PreviewTimer) {
                 KillTimer(hwnd, PreviewTimer);
@@ -1564,7 +1620,10 @@ struct DockWindow::Impl {
             POINT point{GET_X_LPARAM(l), GET_Y_LPARAM(l)};
             const auto hit = self->HitAt(self->Dip(l, false), self->Dip(l, true));
             ClientToScreen(hwnd, &point);
+            self->contextOpen=true;
             if (self->ports.context) self->ports.context(hit, point);
+            self->contextOpen=false;
+            if(self->lift.active)self->lift.until=GetTickCount64()+PointerLift::Delay;
             return 0;
         }
         case WM_DISPLAYCHANGE:
@@ -1601,6 +1660,7 @@ void DockWindow::Stop() { impl_->Stop(); }
 bool DockWindow::Paint() { return impl_->Paint(); }
 bool DockWindow::SummonTemporarily() {
     if (!impl_->visible || !impl_->icons || !impl_->bar || !impl_->desktopLayer.Summon()) return false;
+    impl_->pointerRaised=false;
     if (impl_->Paint()) return true;
     impl_->desktopLayer.Restore();
     return false;

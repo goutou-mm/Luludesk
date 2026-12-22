@@ -1,3 +1,4 @@
+#include "platform/windows/island_volume.h"
 #include "audio_service.h"
 #include "audio_gain.h"
 #include "capture_contract.h"
@@ -212,7 +213,46 @@ struct AudioService::Worker {
     bool nativeOn=false;
     EqualizerApo equalizer;
     EqualizerSetup setup;
-    Worker(){prefs["input"]="";}
+    Worker(){
+        for(auto k:{"input","volumeUp","volumeDown","volumeMute","wheelMods"})prefs[k]="";
+        prefs["volumeStep"]="2";prefs["volumeHover"]=false;
+    }
+    inline static thread_local int modsWheel=0, wheelRemainder=0;
+    HHOOK wheelHook=nullptr;
+    static LRESULT CALLBACK OnWheel(int code,WPARAM event,LPARAM data){
+        if(code==HC_ACTION&&event==WM_MOUSEWHEEL&&modsWheel){
+            auto down=[](int key){return (GetAsyncKeyState(key)&0x8000)!=0;};
+            int mods=down(VK_MENU)+2*down(VK_CONTROL)+4*down(VK_SHIFT);
+            if(mods==modsWheel&&!down(VK_LWIN)&&!down(VK_RWIN)){
+                const auto delta=GET_WHEEL_DELTA_WPARAM(reinterpret_cast<MSLLHOOKSTRUCT*>(data)->mouseData);
+                if(island_volume::Post(island_volume::GlobalStep,delta))return 1;
+            }
+        }
+        return CallNextHookEx(nullptr,code,event,data);
+    }
+    void Volume(int op,int value,bool feedback){
+        auto device=endpoint(eRender);
+        auto control=activate<IAudioEndpointVolume>(device.get());
+        float current=0;BOOL silent=FALSE;
+        if(!control||FAILED(control->GetMasterVolumeLevelScalar(&current))||FAILED(control->GetMute(&silent))){
+            island_volume::level=-1;return;
+        }
+        if(op==island_volume::Step||op==island_volume::GlobalStep){
+            wheelRemainder+=value;
+            int ticks=wheelRemainder/WHEEL_DELTA;wheelRemainder%=WHEEL_DELTA;
+            if(!ticks)return;
+            auto step=prefs["volumeStep"].get<std::string>();
+            value=std::clamp(percent(current)+ticks*(step=="1"?1:step=="5"?5:step=="10"?10:2),0,100);
+            op=island_volume::Set;
+        }
+        if(op==island_volume::Set&&value>=0&&value<=100){
+            control->SetMasterVolumeLevelScalar(static_cast<float>(value)/100.f,nullptr);
+            if(value&&silent)control->SetMute(FALSE,nullptr);
+        }else if(op==island_volume::Toggle)control->SetMute(!silent,nullptr);
+        control->GetMasterVolumeLevelScalar(&current);control->GetMute(&silent);
+        island_volume::muted=silent!=FALSE;island_volume::level=percent(current);
+        if(feedback){notice=silent?"已静音":"音量 "+std::to_string(percent(current))+"%";Send({});}
+    }
     bool eqReady=false,eqOwned=false;
     bool boosting()const{return nativeOn||route!=nullptr||equalizer.active;}
     bool setNative(bool enabled){
@@ -232,9 +272,9 @@ struct AudioService::Worker {
         }
         wake();
     }
-    static constexpr const char* keys[]={"switchKey","muteKey","phonesKey","speakersKey","boostKey","upKey","downKey"};
+    static constexpr const char* keys[]={"switchKey","muteKey","phonesKey","speakersKey","boostKey","upKey","downKey","volumeUp","volumeDown","volumeMute"};
     static constexpr const char* actions[]={"switch","micMute","phones","speakers","boost","up","down"};
-    static constexpr int count=7;
+    static constexpr int count=10;
     bool Bind(int id,const std::string& key){
         if(key.empty())return true;
         unsigned mods=0,vk=0;
@@ -256,7 +296,16 @@ struct AudioService::Worker {
     void Live(){
         bool enabled=boosting()||prefs["fallback"]==true||prefs["reconnect"]==true;
         for(auto k:keys)enabled=enabled||prefs[k]!="";
-        active=enabled;
+        island_volume::hover=prefs["volumeHover"].get<bool>();
+        const auto mode=prefs["wheelMods"].get<std::string>();
+        const int requested=mode.size()==1&&mode[0]>='1'&&mode[0]<='7'?mode[0]-'0':0;
+        if(requested!=modsWheel){
+            if(wheelHook)UnhookWindowsHookEx(wheelHook);
+            wheelHook=requested?SetWindowsHookExW(WH_MOUSE_LL,OnWheel,GetModuleHandleW(nullptr),0):nullptr;
+            modsWheel=wheelHook?requested:0;
+            if(requested&&!wheelHook)error="无法启用全局滚轮";
+        }
+        active=enabled||wheelHook!=nullptr;
     }
     J profiles=J::object();
     std::string sourceId;
@@ -360,6 +409,8 @@ struct AudioService::Worker {
         bool ok=true;
         if(op=="config"){
             if(!prefs.contains(key)||(value.type()!=prefs[key].type()&&key!="gain"))return;
+            if(key=="volumeStep"&&value!="1"&&value!="2"&&value!="5"&&value!="10")return;
+            if(key=="wheelMods"&&value!=""&&(value.get_ref<const std::string&>().size()!=1||value<"1"||value>"7"))return;
             if(key=="gain"&&(level<0||level>30))return;
             const auto old=prefs[key];
             int hot=0;
@@ -486,6 +537,8 @@ struct AudioService::Worker {
             auto& key=prefs[keys[i-1]];
             if(!Bind(i,key)){key="";notice="音频快捷键冲突，请重新设置";}
         }
+        MSG init{};PeekMessageW(&init,nullptr,0,0,PM_NOREMOVE);
+        island_volume::worker=GetCurrentThreadId();
         Live();Send({});
         ULONGLONG next=0,peak=0;
         while(!stop){
@@ -501,9 +554,17 @@ struct AudioService::Worker {
             }
             if((visible||watch)&&now>=next&&batch.empty())batch.push_back({{"action","tick"}});
             for(auto& command:batch){Handle(command);next=now+1000;}
-            while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE))
+            while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){
+                if(m.message==island_volume::message){
+                    Volume(static_cast<int>(m.wParam),static_cast<int>(m.lParam),m.wParam==island_volume::GlobalStep);
+                    continue;
+                }
+                if(m.message==WM_HOTKEY&&m.wParam>=8&&m.wParam<=10){
+                    Volume(m.wParam==10?island_volume::Toggle:island_volume::Step,m.wParam==8?120:-120,true);continue;
+                }
                 if(m.message==WM_HOTKEY&&m.wParam>=1&&m.wParam<=count)
                     Handle({{"action",actions[m.wParam-1]}},true);
+            }
             if(visible&&meter&&now>=peak){
                 float v=0;peak=now+90;
                 if(SUCCEEDED(meter->GetPeakValue(&v))){
@@ -512,6 +573,8 @@ struct AudioService::Worker {
                 }
             }
         }
+        island_volume::worker=0;
+        if(wheelHook)UnhookWindowsHookEx(wheelHook);
         if(eqOwned)equalizer.set(files,0,false);
         if(nativeOn)setNative(false);
         nativeStore=nullptr;route.reset();meter=nullptr;

@@ -170,7 +170,7 @@ struct DynamicIslandSession::Impl {
     static bool Released(dynamic_island::ExpandedWidget value) {
         return value==dynamic_island::ExpandedWidget::Music||value==dynamic_island::ExpandedWidget::CalendarWeather||
             value==dynamic_island::ExpandedWidget::Todos||value==dynamic_island::ExpandedWidget::Clock||
-            value==dynamic_island::ExpandedWidget::System||value==dynamic_island::ExpandedWidget::Countdown;
+            value==dynamic_island::ExpandedWidget::System||value==dynamic_island::ExpandedWidget::Countdown||value==dynamic_island::ExpandedWidget::Volume;
     }
     void StopWindows() {analysisVisible=false;mirrors.clear();window.Stop();}
     bool ProjectDisplay(const widget::Preferences& next,const IslandDisplay& value) {
@@ -689,7 +689,7 @@ struct DynamicIslandSession::Impl {
             diag::Log("island-notifications","received source="+source);
             if(message.title.empty())message.title=source=="qq"?(english?L"QQ notification":L"QQ 通知"):(english?L"WeChat alert":L"微信提醒");
             if(message.body.empty())message.body=source=="qq"?(receiverState.qq=="attention"?(english?L"QQ needs your attention. Click to open.":L"QQ 请求你的注意，轻点打开应用"):(english?L"New notification. Click to open QQ.":L"有新通知，轻点打开 QQ")):(english?L"WeChat needs your attention. Click to open.":L"微信请求你的注意，轻点打开应用");
-            QueueNotification({std::move(message.id),std::move(message.title),std::move(message.body),[this,source]{notificationReceiver.OpenApp(source);},source,source});
+            QueueNotification({std::move(message.id),std::move(message.title),std::move(message.body),[this,source,origin=message.origin]{notificationReceiver.OpenApp(source,origin);},source,message.origin.window?source+std::to_string(reinterpret_cast<UINT_PTR>(message.origin.window)):source});
         }
         const auto now=Now();
         while(!pendingNotifications.empty()&&pendingNotifications.front().expires<=now){
@@ -1078,7 +1078,9 @@ void DynamicIslandSession::Shutdown(){impl_->Shutdown();}
 bool DynamicIslandSession::AudioNotice(const std::wstring& text){
     if(impl_->stopped||!impl_->prefs.enabled)return false;
     platform::windows::IslandNotification n{};
-    n.id="audio-status";n.title=L"Luludesk";n.body=text;n.coalesceKey=n.id;n.durationMs=2200;
+    const bool volume=text.rfind(L"音量 ",0)==0||text==L"已静音";
+    n.id=volume?"audio-volume":"audio-status";n.title=L"Luludesk";n.body=text;n.coalesceKey=n.id;n.durationMs=volume?1400:2200;
+    if(volume)n.activate=[]{};
     bool shown=false;impl_->EachWindow([&](auto& target){shown=target.ShowNotification(n)||shown;});return shown;
 }
 bool DynamicIslandSession::ShowNotice(const std::string& id,const std::wstring& title,const std::wstring& time){

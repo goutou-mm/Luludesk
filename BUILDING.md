@@ -1,5 +1,15 @@
 # 构建说明（Luludesk）
 
+## 在不同电脑上发布
+
+1. 修改版本号，运行 `node --test native-rebuild/ui/tests/version-consistency.test.js`。在 `native-rebuild/releases/<版本号>.md` 写中文更新说明并提交到 main。
+2. 从 GitHub Actions 选择 Luludesk release，分支选 main。也可以使用 `gh workflow run release.yml --ref main -f publish=false`。默认生成草稿，可下载到真实 Windows 桌面验证。云端构建不运行依赖交互桌面的首屏与安装测试。
+3. 在草稿检查版本、提交、说明、完整包、源码、files.json 和 update.json。上版文件索引兼容时还有差分包。用 `gh release edit v<版本号> --draft=false --latest` 发布已验证草稿。正式发布后续版本也可用 publish=true 在附件校验后自动发布。
+
+签名仅在 GitHub 的 release-signing 环境执行。密钥 LULUDESK_SIGNING_PKCS8 只用于签署更新清单，公钥在 native-rebuild/apps/updater/manifest-public.xml。保护 main 的写权限及发布脚本。不要删除或覆盖环境密钥，GitHub 不提供私钥明文导出。换钥前应先发布能信任新密钥的过渡版本。
+
+仅 1.5.1 需要旧设备为草稿追加签名。下载草稿附件，在旧机用 PowerShell 7 运行 `./native-rebuild/tools/sign-update.ps1 -Directory <附件目录> -Bridge150`，替换草稿 update.json，再用 1.5.0 更新器验证后发布。跳过此版本的 1.5.0 用户需手动覆盖安装一次。
+
 > 本文件沿用上游 Lume 1.1.5 的 `BUILDING.md` 工具链要求原文，上游原文备份在
 > `docs/upstream-README.md` 与 `build-baseline/BASELINE.md`。
 >

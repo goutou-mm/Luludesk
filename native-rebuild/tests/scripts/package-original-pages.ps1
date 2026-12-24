@@ -119,7 +119,12 @@ if ($codeSigningEnabled) {
     Write-LumeSigningCMakeCache -Context $codeSigningContext -Path $signingCMakeCache
     & cmake --preset windows-release -S (Join-Path $repoRoot 'native-rebuild') -C $signingCMakeCache $identityReuseArgument $identityBuildArguments *> $configureLog
 } else {
-    & cmake --preset windows-release -S (Join-Path $repoRoot 'native-rebuild') $identityReuseArgument $identityBuildArguments *> $configureLog
+    # Windows PowerShell turns redirected native stderr warnings into terminating errors.
+    $previousPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        & cmake --preset windows-release -S (Join-Path $repoRoot 'native-rebuild') $identityReuseArgument $identityBuildArguments *> $configureLog
+    } finally { $ErrorActionPreference = $previousPreference }
 }
 if ($LASTEXITCODE -ne 0) { Get-Content -LiteralPath $configureLog -Tail 50; throw 'Release configure failed before packaging' }
 Complete-PackagePhase 'configure-and-prerequisites'

@@ -7,7 +7,8 @@ if (!(Get-Content "native-rebuild/releases/$version.md" -Raw).Trim()) { throw 'M
 $latest = gh api "repos/$repo/releases/latest" | ConvertFrom-Json
 if ($latest.tag_name -notmatch '^v\d+\.\d+\.\d+$' -or [version]$version -le [version]$latest.tag_name.Substring(1)) { throw 'Version must increase' }
 node --test native-rebuild/ui/tests/version-consistency.test.js
-$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -version "[17.0,18.0)" -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (!$vs) { $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath }
 Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
 Enter-VsDevShell -VsInstallPath $vs -DevCmdArguments '-arch=x64 -host_arch=x64' -SkipAutomaticLocation
 $env:LUME_ISCC = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"

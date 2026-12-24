@@ -1,6 +1,7 @@
 param(
     [switch]$LocalAcceptance,
     [switch]$PublicBeta,
+    [switch]$HeadlessBuild,
     [switch]$AllowDirtySource,
     [ValidateSet('Quick', 'Incremental', 'Full')][string]$VerificationMode = 'Incremental',
     [string]$OutputDirectory = 'H:\refactor\project',
@@ -65,12 +66,14 @@ $packageRoot = Join-Path $repoRoot ('build-artifacts\native-rebuild\package-orig
 $stage = Join-Path $packageRoot 'stage'
 $outputRoot = Join-Path $packageRoot 'output'
 $extractRoot = Join-Path $packageRoot 'extracted'
-$outputName = 'LuludeskSetup-1.5.0.exe'
+$outputName = 'LuludeskSetup-1.5.1.exe'
 $output = Join-Path $OutputDirectory $outputName
 # LUME_ISCC / LUME_INNOUNP select other installs of Inno Setup 6 and innounp.
 $iscc = if ($env:LUME_ISCC) { $env:LUME_ISCC } else { Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe' }
 $innounp = if ($env:LUME_INNOUNP) { $env:LUME_INNOUNP } else { Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages\JurgenRathlev.innounp_Microsoft.Winget.Source_8wekyb3d8bbwe\innounp.exe' }
+if ($HeadlessBuild -and !$PublicBeta) { throw 'Headless packaging supports PublicBeta only' }
 foreach ($path in @($iscc, $innounp)) {
+    if ($HeadlessBuild -and $path -eq $innounp) { continue }
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing packaging input: $path" }
 }
 $commit = & git -C $repoRoot rev-parse HEAD
@@ -545,6 +548,13 @@ if ($codeSigningEnabled) {
     }
     Complete-PackagePhase 'installer-and-uninstaller-signature-verification'
 }
+# CI does not own an interactive desktop. Keep the normal desktop acceptance path intact.
+if ($HeadlessBuild) {
+    if (!(Test-Path -LiteralPath $built -PathType Leaf)) { throw 'No installer' }
+    Copy-Item -LiteralPath $built -Destination $output
+    Write-Host "Headless build only. Run desktop acceptance separately."
+    return
+}
 # A full extraction already decodes and checks the compressed data. The old
 # -t followed by -x decompressed the same archive twice. Keep extraction and
 # the independent SHA-256 comparison of every extracted file.
@@ -785,13 +795,13 @@ Complete-PackagePhase 'acceptance-probes'
 $previousHash = $null
 if (Test-Path -LiteralPath $output -PathType Leaf) {
     $previousHash = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash
-    $previous = Join-Path $packageRoot 'previous-LuludeskSetup-1.5.0.exe'
+    $previous = Join-Path $packageRoot 'previous-LuludeskSetup-1.5.1.exe'
     Copy-Item -LiteralPath $output -Destination $previous
     if ((Get-FileHash -LiteralPath $previous -Algorithm SHA256).Hash -ne $previousHash) { throw 'Previous installer backup verification failed' }
 }
 foreach ($suffix in @('.sha256.txt', '.验收说明.txt')) {
     if (Test-Path -LiteralPath ($output + $suffix) -PathType Leaf) {
-        Copy-Item -LiteralPath ($output + $suffix) -Destination (Join-Path $packageRoot ('previous-LuludeskSetup-1.5.0.exe' + $suffix))
+        Copy-Item -LiteralPath ($output + $suffix) -Destination (Join-Path $packageRoot ('previous-LuludeskSetup-1.5.1.exe' + $suffix))
     }
 }
 # Prepare and verify on the destination volume, then replace the installer in

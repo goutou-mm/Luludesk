@@ -1,10 +1,8 @@
 name: Publish update feeds
 on:
   workflow_dispatch:
-  release:
-    types: [published]
   workflow_run:
-    workflows: [Luludesk release]
+    workflows: [Luludesk release, Release published]
     types: [completed]
 concurrency:
   group: update-feeds

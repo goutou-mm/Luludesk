@@ -1,0 +1,12 @@
+# Release events use the tag ref. Let workflow_run dispatch Pages from main.
+name: Release published
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Refresh the stable update feed from the default branch."

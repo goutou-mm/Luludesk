@@ -362,16 +362,20 @@ if ($webViewRuntime.architecture -ne 'bootstrapper' -or
 }
 $webViewRuntimeRoot = Join-Path $repoRoot 'build-artifacts\dependencies\webview2-runtime'
 $webViewRuntimeInstaller = Join-Path $webViewRuntimeRoot $webViewRuntime.installerFile
-if (-not (Test-Path -LiteralPath $webViewRuntimeInstaller -PathType Leaf)) {
+if (!(Test-Path -LiteralPath $webViewRuntimeInstaller -PathType Leaf) -or
+    (Get-FileHash -LiteralPath $webViewRuntimeInstaller).Hash -ne $webViewRuntime.sha256) {
     New-Item -ItemType Directory -Force -Path $webViewRuntimeRoot | Out-Null
-    $download = $webViewRuntimeInstaller + '.download-' + [guid]::NewGuid().ToString('N')
+    $download = $webViewRuntimeInstaller + '.download-' + [guid]::NewGuid().ToString('N') + '.exe'
     try {
-        Invoke-WebRequest -Uri $webViewRuntime.url -OutFile $download -UseBasicParsing
+        if (([uri]$webViewRuntime.pinnedUrl).Host -ne 'msedge.sf.dl.delivery.mp.microsoft.com' -or
+            ([uri]$webViewRuntime.pinnedUrl).Scheme -ne 'https') { throw 'Invalid Microsoft bootstrapper URL' }
+        Invoke-WebRequest -Uri $webViewRuntime.pinnedUrl -OutFile $download -UseBasicParsing
+        if ((Get-FileHash -LiteralPath $download).Hash -ne $webViewRuntime.sha256) { throw 'Unexpected WebView2 runtime hash' }
         $signature = Get-AuthenticodeSignature -FilePath $download
         if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation') {
             throw 'Downloaded WebView2 runtime installer is not signed by Microsoft Corporation'
         }
-        Move-Item -LiteralPath $download -Destination $webViewRuntimeInstaller
+        Move-Item -LiteralPath $download -Destination $webViewRuntimeInstaller -Force
     } finally {
         if (Test-Path -LiteralPath $download -PathType Leaf) { Remove-Item -LiteralPath $download -Force }
     }

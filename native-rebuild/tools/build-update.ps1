@@ -33,11 +33,12 @@ if ($PreviousRoot) {
             $files.Add(('Source: "{#SourceDir}\' + $path + '"; DestDir: "' + $dest + '"; Flags: ignoreversion'))
         }
     }
+    Copy-Item "$root\packaging\installer-languages" $PackageRoot -Recurse -Force
     $template = Get-Content "$root\packaging\LuludeskSetup.iss" -Raw
     $start = $template.IndexOf('Source: "{#SourceDir}\LuludeskSetupShutdown.exe"')
     $end = $template.IndexOf('Source: "{#SourceDir}\ui-integrity.stamp"')
     if ($start -lt 0 -or $end -le $start) { throw 'Unexpected installer template' }
-    $template = $template.Substring(0,$start) + ($files -join "`n") + "`n" + $template.Substring($end)
+    $template = $template.Substring(0,$start) + ($files -join "`n") + "`n" + '#if FileExists(SourceDir + "\WebView2Loader.dll")' + "`n" + $template.Substring($end)
     $template = $template.Replace('UninstallLogMode=overwrite','UninstallLogMode=append')
     $shutdown = Get-Content "$root\packaging\installer_shutdown.iss" -Raw
     $marker = "  Log('正在关闭"

@@ -9,9 +9,9 @@ set(updater_source "${CMAKE_CURRENT_SOURCE_DIR}/apps/updater/Updater.cs")
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/LuludeskUpdater.exe"
   COMMAND "$ENV{SystemRoot}/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     /nologo /target:winexe /optimize+ /reference:System.Windows.Forms.dll /reference:System.Web.Extensions.dll
-    "/out:${CMAKE_BINARY_DIR}/LuludeskUpdater.exe" Updater.cs
+    "/out:${CMAKE_BINARY_DIR}/LuludeskUpdater.exe" /resource:manifest-public.xml,ReleaseKey Updater.cs
   WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/apps/updater"
-  DEPENDS "${updater_source}" VERBATIM)
+  DEPENDS "${updater_source}" "${CMAKE_CURRENT_SOURCE_DIR}/apps/updater/manifest-public.xml" VERBATIM)
 add_custom_target(lume-release-updater DEPENDS "${CMAKE_BINARY_DIR}/LuludeskUpdater.exe")
 add_dependencies(LuludeskShell lume-release-updater)
 

@@ -224,3 +224,11 @@
 
 .application-settings__diagnostics-evidence-item[data-check-status="problem"] { color: #ff9b8f; }
 .application-settings__diagnostics-evidence-item[data-check-status="unknown"] { color: rgba(255, 255, 255, .5); }
+
+.application-settings__about :is([data-release-notes],[data-release-history]){
+  width:min(100%,620px);box-sizing:border-box;text-align:left;line-height:1.65;font-size:14px;
+  padding:14px 18px;background:rgba(127,127,127,.085);border-radius:14px;overflow-wrap:anywhere;
+}
+.application-settings__about [data-release-notes]{white-space:pre-line}
+.application-settings__about [data-release-history] summary{cursor:pointer}
+.application-settings__about [data-release-history] p{white-space:pre-line;margin:12px 0}

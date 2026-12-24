@@ -320,6 +320,8 @@ PageCommand ParsePageCommand(std::wstring_view message) noexcept {
         {L"v1|moments|clear", PageCommand::MomentsClear},
         {L"v1|icons|enabled|true", PageCommand::IconsEnable},
         {L"v1|icons|enabled|false", PageCommand::IconsDisable},
+        {L"v1|icons|hideAtLogin|true", PageCommand::IconsLoginOn},
+        {L"v1|icons|hideAtLogin|false", PageCommand::IconsLoginOff},
         {L"v1|icons|autoHide|true", PageCommand::IconsAutoHideOn},
         {L"v1|icons|autoHide|false", PageCommand::IconsAutoHideOff},
         {L"v1|icons|restoreOnInput|true", PageCommand::IconsRestoreOn},

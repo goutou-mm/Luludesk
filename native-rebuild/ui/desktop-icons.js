@@ -30,6 +30,8 @@ export function desktopIconsPage(state,tab='settings') {
   const p=state.icons,disabled=state.iconsStatus==='saving';
   const row=(label,control)=>`<div class="setting-row"><label>${label}</label>${control}</div>`;
   const body=tab==='settings'?
+    row(t('登录后自动隐藏桌面图标','Hide desktop icons at sign-in'),toggle(!!p.hideAtLogin,t('登录后自动隐藏桌面图标','Hide desktop icons at sign-in'),'icons-hideAtLogin',disabled))+
+    '<p>'+t('需开启图标隐藏和设置 → 通用 → 开机启动。双击桌面空白处可恢复。','Enable icon hiding and startup in Settings → General. Double-click the desktop to restore icons.')+' <button type="button" data-icons-startup>'+t('设置开机启动','Startup settings')+'</button></p>'+
     row(t('自动隐藏空闲桌面图标','Auto-hide idle desktop icons'),toggle(p.enableAutoHide,t('自动隐藏空闲桌面图标','Auto-hide idle desktop icons'),'icons-autoHide',disabled))+
     `<div class="setting-row"><label for="icons-delay">${t('自动隐藏延迟秒数','Auto-hide delay (seconds)')}</label><input class="setting-number" id="icons-delay" type="number" min="3" max="60" step="1" value="${p.autoHideDelay}" ${disabled?'disabled':''}></div>`+
     row(t('任意输入时恢复图标','Restore icons on any input'),toggle(p.showIconsOnAnyInput,t('任意输入时恢复图标','Restore icons on any input'),'icons-restoreOnInput',disabled))+
@@ -40,7 +42,7 @@ export function desktopIconsPage(state,tab='settings') {
 }
 export function syncDesktopIconsControls(root,state) {
   const disabled=state.iconsStatus==='saving',p=state.icons;
-  for(const [action,value] of [['toggle',p.enabled],['autoHide',p.enableAutoHide],['restoreOnInput',p.showIconsOnAnyInput]]) {
+  for(const [action,value] of [['toggle',p.enabled],['hideAtLogin',!!p.hideAtLogin],['autoHide',p.enableAutoHide],['restoreOnInput',p.showIconsOnAnyInput]]) {
     root.querySelectorAll(`[data-action="icons-${action}"]`).forEach(button=>{
       button.classList.toggle('checked',value);button.setAttribute('aria-checked',String(value));button.disabled=disabled;
     });

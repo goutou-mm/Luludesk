@@ -139,26 +139,28 @@ int main(int argc, char** argv) {
         Check(reply && Json(*reply)["showIconsOnAnyInput"] == false, "restore option persisted");
         reply = session.HandlePage(ui::PageCommand::IconsAutoHideOn);
         Check(reply && Json(*reply)["enableAutoHide"] == true, "explicit automatic hiding is persisted");
+        reply=session.HandlePage(ui::PageCommand::IconsLoginOn);
+        Check(reply && Json(*reply)["hideAtLogin"]==true,"login toggle saved");
         Check(session.Shutdown() && !session.Running() &&
               DesktopIconsRuntime::ActiveWorkers() == 0, "shutdown releases actual runtime");
         Check(!session.HandlePage(ui::PageCommand::IconsEnable), "shutdown session cannot be revived");
     }
     {
         shell::DesktopIconsSession session(GetModuleHandleW(nullptr), "icons.json", notify, &files, discover);
-        Check(session.Restore() && session.Running() && Json(session.State())["autoHideDelay"] == 9 &&
+        Check(session.Restore(true) && session.Running() && Json(session.State())["hideAtLogin"]==true && Json(session.State())["manuallyHidden"]==true && Json(session.State())["autoHideDelay"] == 9 &&
               Json(session.State())["enableAutoHide"] == true,
               "explicit automatic hiding survives application shutdown");
         auto reply = session.HandlePage(ui::PageCommand::IconsReset);
         Check(reply && Json(*reply)["saved"] == true && Json(*reply)["autoHideDelay"] == 5 &&
               Json(*reply)["enableAutoHide"] == false && Json(*reply)["showIconsOnAnyInput"] == true &&
-              Json(*reply)["enabled"] == true, "reset disables automatic hiding but preserves feature enable");
+              Json(*reply)["hideAtLogin"]==false && Json(*reply)["enabled"] == true, "reset disables automatic hiding but preserves feature enable");
         reply = session.HandlePage(ui::PageCommand::IconsDisable);
         Check(reply && Json(*reply)["saved"] == true && !session.Running() &&
               !session.HasRecovery(), "disable persisted and no pending restore");
     }
     {
         shell::DesktopIconsSession session(GetModuleHandleW(nullptr), "icons.json", notify, &files, discover);
-        Check(session.Restore() && !session.Running(), "unchecked module remains disabled next launch");
+        Check(session.Restore() && !session.Running() && !Json(session.State())["manuallyHidden"].get<bool>(), "unchecked module remains disabled next launch");
         session.HandlePage(ui::PageCommand::IconsRestoreOff);
         session.HandlePage(ui::PageCommand::IconsAutoHideOff);
         session.HandlePage(ui::ParsePageCommand(L"v1|icons|delay|11"));

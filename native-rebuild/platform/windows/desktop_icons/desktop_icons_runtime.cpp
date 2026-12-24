@@ -17,7 +17,7 @@ using desktop_icons::Preferences;
 constexpr ULONGLONG Never = std::numeric_limits<ULONGLONG>::max();
 std::atomic_uint activeWorkers{0};
 bool Same(const Preferences& a, const Preferences& b) {
-    return a.enabled == b.enabled && a.enableAutoHide == b.enableAutoHide &&
+    return a.enabled == b.enabled && a.hideAtLogin == b.hideAtLogin && a.enableAutoHide == b.enableAutoHide &&
         a.autoHideDelay == b.autoHideDelay && a.showIconsOnAnyInput == b.showIconsOnAnyInput &&
         a.manuallyHidden == b.manuallyHidden;
 }

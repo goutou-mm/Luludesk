@@ -43,12 +43,43 @@ internal static class Updater {
         return text.Length <= 160 ? text : text.Substring(0, 160) + "…";
     }
 
+    public class Envelope { public string payload; public string signature; }
+    public class Plan { public string version; public string previous; public string full; public string patch;
+        public System.Collections.Generic.Dictionary<string,string> required; }
+    internal static Plan VerifyPlan(string json, string version) {
+        var serializer = new JavaScriptSerializer();
+        var envelope = serializer.Deserialize<Envelope>(json);
+        var bytes = Convert.FromBase64String(envelope.payload);
+        using (var reader = new StreamReader(typeof(Updater).Assembly.GetManifestResourceStream("ReleaseKey")))
+        using (var rsa = new RSACryptoServiceProvider(new CspParameters(24))) {
+            rsa.PersistKeyInCsp = false;
+            rsa.FromXmlString(reader.ReadToEnd());
+            if (!rsa.VerifyData(bytes, "SHA256", Convert.FromBase64String(envelope.signature)))
+                throw new InvalidDataException("更新清单签名无效");
+        }
+        var plan = serializer.Deserialize<Plan>(Encoding.UTF8.GetString(bytes));
+        if (plan == null || plan.version != version) throw new InvalidDataException("更新版本不匹配");
+        return plan;
+    }
+    internal static bool MatchesBase(Plan plan, string current, string root) {
+        if (plan.previous != current || plan.required == null || plan.required.Count == 0) return false;
+        try {
+            using (var sha = SHA256.Create()) foreach (var item in plan.required) {
+                if (Path.IsPathRooted(item.Key) || item.Key.Contains("..") || item.Key.Contains(":")) return false;
+                using (var stream = File.OpenRead(Path.Combine(root,item.Key))) {
+                    var hash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","");
+                    if (!String.Equals(hash,item.Value,StringComparison.OrdinalIgnoreCase)) return false;
+                }
+            }
+            return true;
+        } catch (IOException) { return false; } catch (UnauthorizedAccessException) { return false; }
+    }
     [STAThread]
     static void Main() {
         using (var mutex = new Mutex(false, @"Local\Luludesk.ReleaseUpdater")) {
             if (!mutex.WaitOne(0)) return;
             Application.EnableVisualStyles();
-            var form = new Form { Text = "Luludesk 更新", Width = 420, Height = 130,
+            var form = new Form { Text = "Luludesk 更新", Width = 480, Height = 155,
                 StartPosition = FormStartPosition.CenterScreen, MaximizeBox = false };
             var status = new Label { Text = "正在检查更新…", Dock = DockStyle.Fill, Padding = new Padding(12) };
             var bar = new ProgressBar { Dock = DockStyle.Bottom };
@@ -79,16 +110,34 @@ internal static class Updater {
                         var productVersion = FileVersionInfo.GetVersionInfo(app).ProductVersion;
                         if (!Version.TryParse(productVersion, out current)) throw new InvalidDataException("无法读取当前版本");
                         if (next <= current) { status.Text = "已是最新版本"; return; }
-                        // Build the asset name from the tag itself so it matches the upload byte for byte.
-                        var name = "LuludeskSetup-" + release.tag_name.Substring(1) + ".exe";
-                        var asset = release.assets == null ? null : Array.Find(release.assets, a => a != null && a.name == name);
+                        var version = release.tag_name.Substring(1);
+                        if (!System.Text.RegularExpressions.Regex.IsMatch(version, @"^\d+\.\d+\.\d+$"))
+                            throw new InvalidDataException("版本格式无效");
+                        status.Text = "正在验证更新清单和本地文件…";
+                        var plan = VerifyPlan(await DownloadUtf8(client, Repo + release.tag_name + "/update.json"),version);
+                        var fullName = "LuludeskSetup-" + version + ".exe";
+                        var previous = current.ToString(3);
+                        var patchName = "LuludeskPatch-" + previous + "-to-" + version + ".exe";
+                        var assets = release.assets ?? new Asset[0];
+                        var delta = Array.Find(assets,a=>a!=null && a.name==patchName && a.digest!=null && a.digest==plan.patch);
+                        bool incremental = delta!=null && delta.size>0 && await Task.Run(()=>
+                            MatchesBase(plan,previous,AppDomain.CurrentDomain.BaseDirectory));
+                        var name = incremental ? patchName : fullName;
+                        var asset = incremental ? delta : Array.Find(assets,a=>a!=null && a.name==name);
                         if (asset == null || asset.size <= 0 || asset.digest == null ||
+                            asset.digest != (incremental ? plan.patch : plan.full) ||
                             !System.Text.RegularExpressions.Regex.IsMatch(asset.digest, "^sha256:[a-fA-F0-9]{64}$"))
-                            throw new InvalidDataException("缺少安装包或校验信息");
+                            throw new InvalidDataException("安装文件和签名清单不匹配");
+                        if (form.IsDisposed) return;
                         folder = Path.Combine(Path.GetTempPath(), "Luludesk-" + Guid.NewGuid().ToString("N"));
                         Directory.CreateDirectory(folder);
                         var file = Path.Combine(folder,name);
-                        status.Text = "正在下载 Luludesk " + next;
+                        var label = (incremental ? "增量更新 " : "完整更新 ") + version;
+                        status.Text = label;
+                        client.DownloadProgressChanged += (sender,p) => {
+                            if(!form.IsDisposed)status.Text = label+"   "+(p.BytesReceived/1048576.0).ToString("F1")+" / "+
+                                (asset.size/1048576.0).ToString("F1")+" MB";
+                        };
                         client.DownloadProgressChanged += (sender,progress) => bar.Value = Math.Max(0,Math.Min(100,progress.ProgressPercentage));
                         await client.DownloadFileTaskAsync(new Uri(Repo + release.tag_name + "/" + name),file);
                         status.Text = "正在校验更新…";
@@ -97,11 +146,15 @@ internal static class Updater {
                             var hash = await Task.Run(() => BitConverter.ToString(sha.ComputeHash(stream)).Replace("-",""));
                             if (stream.Length != asset.size || !String.Equals("sha256:"+hash,asset.digest,StringComparison.OrdinalIgnoreCase))
                                 throw new InvalidDataException("安装包校验失败");
+                            if(form.IsDisposed)return;
+                            if(MessageBox.Show(form,label+" 已验证。现在重启并更新？","Luludesk",MessageBoxButtons.OKCancel)!=DialogResult.OK){
+                                form.Close();return;
+                            }
                             status.Text = "正在升级…";
                             // Inno Setup requests admin rights itself. Launch from the current
                             // desktop so its runasoriginaluser entry can restore the shell
                             // at the same integrity level as Explorer after installation.
-                            Process.Start(new ProcessStartInfo(file,"/SILENT /NORESTART /LULUDESKUPDATE=1")
+                            Process.Start(new ProcessStartInfo(file,"/VERYSILENT /NORESTART /LULUDESKUPDATE=1 /DIR=\"" + Path.GetDirectoryName(app) + "\"")
                                 { UseShellExecute = true });
                             folder = null;
                         }

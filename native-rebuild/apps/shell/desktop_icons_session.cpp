@@ -34,11 +34,18 @@ struct DesktopIconsSession::Impl {
         if (!window) error = "runtime";
     }
     ~Impl() { notify = {}; Shutdown(); }
+    bool Save(desktop_icons::Preferences next) {
+        const bool transient = loginHidden && next.manuallyHidden;
+        if (transient) next.manuallyHidden = false;
+        if (!store.Save(path, next)) return false;
+        if (!transient) loginHidden = false;
+        return true;
+    }
     DesktopIconsCallbacks Callbacks() {
         const HWND receiver = window;
         return {
             [this](const auto& next) {
-                const bool saved = store.Save(path, next);
+                const bool saved = Save(next);
                 if (saved) ++saves;
                 return saved;
             },
@@ -65,13 +72,16 @@ struct DesktopIconsSession::Impl {
         }
         return DefWindowProcW(hwnd, message, w, l);
     }
-    bool Restore() {
+    bool Restore(bool login) {
         if (stopped || !window) return false;
         if (restored) return error.empty();
         restored = true;
         if (!preferences.enabled) return true;
         applying = true;
-        const bool ok = runtime.Start(preferences, Callbacks());
+        auto initial=preferences;
+        loginHidden = login && initial.hideAtLogin && !initial.manuallyHidden;
+        if (loginHidden) initial.manuallyHidden = true;
+        const bool ok = runtime.Start(initial, Callbacks());
         applying = false;
         if (!ok) error = ErrorName(runtime.Snapshot().error);
         return ok;
@@ -87,7 +97,7 @@ struct DesktopIconsSession::Impl {
             p.enabled || state.pendingRestores ? std::string(ErrorName(state.error)) : std::string{};
         const auto value = nlohmann::json{
             {"version", 1}, {"type", "icons-state"}, {"enabled", p.enabled}, {"running", state.running},
-            {"enableAutoHide", p.enableAutoHide}, {"autoHideDelay", p.autoHideDelay},
+            {"hideAtLogin",p.hideAtLogin},{"enableAutoHide", p.enableAutoHide}, {"autoHideDelay", p.autoHideDelay},
             {"showIconsOnAnyInput", p.showIconsOnAnyInput}, {"manuallyHidden", p.manuallyHidden},
             {"desktops", state.desktops}, {"autoHidden", state.autoHidden},
             {"pendingRestores", state.pendingRestores},
@@ -110,7 +120,7 @@ struct DesktopIconsSession::Impl {
             if (!saved) error = ErrorName(runtime.Snapshot().error);
         } else {
             if (!runtime.Stop()) error = "rollback";
-            else if (store.Save(path, next)) { ++saves; saved = true; }
+            else if (Save(next)) { ++saves; saved = true; }
             else {
                 error = "save";
                 if (before.running && !runtime.Start(previous, Callbacks())) error = "rollback";
@@ -139,6 +149,8 @@ struct DesktopIconsSession::Impl {
         } else switch (command) {
             case ui::PageCommand::IconsEnable: next.enabled = true; break;
             case ui::PageCommand::IconsDisable: next.enabled = false; break;
+            case ui::PageCommand::IconsLoginOn: next.hideAtLogin=true; break;
+            case ui::PageCommand::IconsLoginOff: next.hideAtLogin=false; break;
             case ui::PageCommand::IconsAutoHideOn: next.enableAutoHide = true; break;
             case ui::PageCommand::IconsAutoHideOff: next.enableAutoHide = false; break;
             case ui::PageCommand::IconsRestoreOn: next.showIconsOnAnyInput = true; break;
@@ -164,6 +176,7 @@ struct DesktopIconsSession::Impl {
     LocalSettingsFileStore localFiles;
     desktop_icons::PreferencesStore store;
     desktop_icons::LoadedPreferences loaded;
+    std::atomic<bool> loginHidden{false};
     desktop_icons::Preferences preferences;
     std::atomic_uint saves{0};
     std::atomic_bool posted{false};
@@ -175,7 +188,7 @@ DesktopIconsSession::DesktopIconsSession(HINSTANCE i, std::string p, Notify n, s
                                          DesktopIconsRuntime::Discover d)
     : impl_(std::make_unique<Impl>(i, std::move(p), std::move(n), f, std::move(d))) {}
 DesktopIconsSession::~DesktopIconsSession() = default;
-bool DesktopIconsSession::Restore() { return impl_->Restore(); }
+bool DesktopIconsSession::Restore(bool login) { return impl_->Restore(login); }
 std::optional<std::wstring> DesktopIconsSession::HandlePage(ui::PageCommand c) { return impl_->HandlePage(c); }
 std::wstring DesktopIconsSession::State() const { return impl_->State(); }
 bool DesktopIconsSession::Running() const { return impl_->runtime.Snapshot().running; }

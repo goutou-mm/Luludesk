@@ -9,7 +9,8 @@ bool Encode(const Preferences& p, std::string& output) {
         ",\"enableAutoHide\":" + boolean(p.enableAutoHide) +
         ",\"autoHideDelay\":" + std::to_string(p.autoHideDelay) +
         ",\"showIconsOnAnyInput\":" + boolean(p.showIconsOnAnyInput) +
-        ",\"manuallyHidden\":" + boolean(p.manuallyHidden) + "}";
+        ",\"manuallyHidden\":" + boolean(p.manuallyHidden) +
+        ",\"hideAtLogin\":" + boolean(p.hideAtLogin) + "}";
     return true;
 }
 bool Decode(std::string_view text, Preferences& output) {
@@ -36,11 +37,13 @@ bool Decode(std::string_view text, Preferences& output) {
             flag = 16; if (!reader.Boolean(p.showIconsOnAnyInput)) return false;
         } else if (key == "manuallyHidden") {
             flag = 32; if (!reader.Boolean(p.manuallyHidden)) return false;
+        } else if (key == "hideAtLogin") {
+            flag = 64; if (!reader.Boolean(p.hideAtLogin)) return false;
         } else return false;
         if (seen & flag) return false;
         seen |= flag;
     } while (reader.Take(','));
-    if (!reader.Take('}') || !reader.End() || seen != 63 || !Valid(p)) return false;
+    if (!reader.Take('}') || !reader.End() || (seen & 63) != 63 || !Valid(p)) return false;
     output = p;
     return true;
 }

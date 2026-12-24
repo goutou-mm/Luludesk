@@ -207,6 +207,9 @@ const applicationSettings = mountApplicationSettings(content, {
     if (initialized && state.view !== "applicationSettings") render();
   },
 });
+document.addEventListener('click',event=>{
+  if(event.target.closest?.('[data-icons-startup]'))showApplicationSettings('general');
+});
 function showApplicationSettings(section = "general") {
   applicationSettingsSection = ["general", "user", "diagnostics", "support", "about"].includes(section) ? section : "general";
   if (state.view === "applicationSettings") applicationSettings.show(applicationSettingsSection);

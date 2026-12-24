@@ -14,7 +14,7 @@ public:
         settings::IFileStore* files = nullptr,
         platform::windows::DesktopIconsRuntime::Discover discover = platform::windows::FindDesktopIconsTargets);
     ~DesktopIconsSession();
-    bool Restore();
+    bool Restore(bool login=false);
     std::optional<std::wstring> HandlePage(ui::PageCommand);
     std::wstring State() const;
     bool Running() const;

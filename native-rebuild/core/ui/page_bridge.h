@@ -62,7 +62,7 @@ enum class PageCommand {
     OrganizerIconSpacingLast = OrganizerIconSpacingFirst + 24,
     OrganizerShowNamesOn,
     OrganizerShowNamesOff,
-    IconsEnable, IconsDisable, IconsAutoHideOn, IconsAutoHideOff, IconsRestoreOn, IconsRestoreOff, IconsReset,
+    IconsEnable, IconsDisable, IconsLoginOn, IconsLoginOff, IconsAutoHideOn, IconsAutoHideOff, IconsRestoreOn, IconsRestoreOff, IconsReset,
     // Canonical integer delay commands map into this bounded contiguous range.
     IconsDelayFirst,
     IconsDelayLast = IconsDelayFirst + 57,

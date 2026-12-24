@@ -194,6 +194,8 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     <button type="button" data-release-check data-settings-text="checkUpdate"></button>
     <button type="button" data-support-action="open-release" data-release-download data-settings-text="upgrade" hidden></button></div>
     <span role="status" data-release-status></span>
+    <section data-release-notes hidden></section>
+    <details data-release-history><summary>更新历史 · Release history</summary><div></div></details>
     </div>
     <div class="application-settings__copyright">Copyright 2026 Luludesk · <button type="button" class="application-settings__legal" data-settings-legal data-settings-text="agreement"></button></div><div class="application-settings__legal-text" data-settings-legal-text hidden></div></div></div>
     <p class="application-settings__message" data-settings-message role="status" aria-live="polite"></p></section>`;

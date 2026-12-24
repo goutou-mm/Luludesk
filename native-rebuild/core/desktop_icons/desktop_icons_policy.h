@@ -12,6 +12,7 @@ struct Preferences {
     int autoHideDelay = 5;
     bool showIconsOnAnyInput = true;
     bool manuallyHidden = false;
+    bool hideAtLogin = false;
 };
 bool Valid(const Preferences&) noexcept;
 

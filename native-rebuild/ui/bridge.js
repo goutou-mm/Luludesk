@@ -439,7 +439,7 @@ export function validHostMessage(m) {
       (!m.saved || (m.result==='applied' && m.loadStatus==='loaded' && m.error==='' && m.enabled===m.running));
   }
   if(m.type==='icons-state') {
-    return exactKeys(m,['version','type','enabled','running','enableAutoHide','autoHideDelay','showIconsOnAnyInput',
+    return (!Object.hasOwn(m,'hideAtLogin')||typeof m.hideAtLogin==='boolean') && exactKeys(m,[...(Object.hasOwn(m,'hideAtLogin')?['hideAtLogin']:[]),'version','type','enabled','running','enableAutoHide','autoHideDelay','showIconsOnAnyInput',
       'manuallyHidden','desktops','autoHidden','pendingRestores','loadStatus','error','result','saved']) &&
       ['enabled','running','enableAutoHide','showIconsOnAnyInput','manuallyHidden','saved'].every(k=>typeof m[k]==='boolean') &&
       Number.isInteger(m.autoHideDelay)&&m.autoHideDelay>=3&&m.autoHideDelay<=60 &&
@@ -724,7 +724,7 @@ export function createBridge(webview = globalThis.window?.chrome?.webview) {
             (action==='unhideDurationMs' && integerIn(value,0,5000)) ||
             (action==='engine' && ['modern','classic'].includes(value)))))) ||
         (kind === 'icons' && ((parts.length===2&&action==='reset') ||
-          (parts.length===3 && ((['enabled','autoHide','restoreOnInput'].includes(action)&&typeof value==='boolean') ||
+          (parts.length===3 && ((['enabled','hideAtLogin','autoHide','restoreOnInput'].includes(action)&&typeof value==='boolean') ||
            (action==='delay'&&Number.isInteger(value)&&value>=3&&value<=60))))) ||
         (kind === "clock" && action === "reset" && parts.length === 2) ||
         (["performance","almanac","todayTodo","weather","organizer","pomodoro","countdown","moments"].includes(kind) && action === "reset" && parts.length === 2) ||

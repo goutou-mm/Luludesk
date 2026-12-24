@@ -80,8 +80,8 @@ export function reduceSystemFeatureState(state,event) {
     if(m.type==="icons-state") {
       const failed=!!m.error || m.loadStatus==="failed" || m.enabled!==m.running;
       const pending=state.iconsStatus==="saving"&&m.result==="snapshot"&&!failed;
-      const {enabled,running,enableAutoHide,autoHideDelay,showIconsOnAnyInput,manuallyHidden,desktops,autoHidden,pendingRestores}=m;
-      return {...state,icons:{enabled,running,enableAutoHide,autoHideDelay,showIconsOnAnyInput,manuallyHidden,desktops,autoHidden,pendingRestores},
+      const {enabled,running,hideAtLogin,enableAutoHide,autoHideDelay,showIconsOnAnyInput,manuallyHidden,desktops,autoHidden,pendingRestores}=m;
+      return {...state,icons:{enabled,running,hideAtLogin,enableAutoHide,autoHideDelay,showIconsOnAnyInput,manuallyHidden,desktops,autoHidden,pendingRestores},
         iconsError:m.error,iconsLoadStatus:m.loadStatus,
         iconsStatus:pending?"saving":failed?"error":m.saved?"saved":m.loadStatus==="recovered"?"recovered":"idle"};
     }

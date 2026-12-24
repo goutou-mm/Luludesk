@@ -117,18 +117,33 @@ try {
   sent=false;upgrade.click();sent=true;
   assert.match(status.textContent,/could not start the updater/i);
   const originalFetch=globalThis.fetch;
-  globalThis.fetch=async url=>{
-    if(url.endsWith('/latest'))throw new TypeError('offline');
-    assert.match(url,/releases\?per_page=10$/);
-    return {ok:true,json:async()=>[{tag_name:'v99.0.0',prerelease:true},{tag_name:tag}]};
-  };
-  check.click();await new Promise(setImmediate);
-  assert.equal(status.textContent,'New version available '+tag);
+  const release=tag_name=>({tag_name,assets:[{name:'LuludeskSetup-'+tag_name.slice(1)+'.exe',size:1000}]});
+  for(const line of [0,1,2]){
+    const urls=[];
+    globalThis.fetch=async url=>{
+      urls.push(url);
+      if(urls.length<=line)return {ok:false,status:403};
+      return {ok:true,json:async()=>release(tag)};
+    };
+    check.click();await new Promise(setImmediate);
+    assert.deepEqual(urls.map(url=>new URL(url).host),['goutou-mm.github.io','raw.githubusercontent.com','api.github.com'].slice(0,line+1));
+    assert.equal(status.textContent,'New version available '+tag);
+  }
+  const history=find('[data-release-history]');
+  globalThis.fetch=async()=>({ok:true,json:async()=>[{tag_name:tag,body:'<b>Saved notes</b>'}]});
+  history.open=true;
+  history.dispatchEvent(new window.Event('toggle'));await new Promise(setImmediate);
+  assert.ok(history.textContent.includes('<b>Saved notes</b>'));
+  delete history.dataset.loaded;
+  globalThis.fetch=async()=>{throw Error('offline')};
+  history.dispatchEvent(new window.Event('toggle'));await new Promise(setImmediate);
+  assert.match(history.textContent,/Offline.*Saved notes/s);
+  history.open=false;
   let limits=0;
   globalThis.fetch=async()=>{limits++;return {ok:false,status:429};};
   check.click();await new Promise(setImmediate);
-  assert.equal(limits,1);
-  assert.match(status.textContent,/request limit/);
+  assert.equal(limits,3);
+  assert.match(status.textContent,/Cannot reach/);
   globalThis.fetch=originalFetch;
   reply={tag_name:tag,prerelease:true};
   check.click();
@@ -140,7 +155,7 @@ try {
   assert.equal(status.getAttribute('role'),'alert');
   assert.equal(upgrade.hidden,true);
   assert.equal(arrow.hidden,true);
-  reply={tag_name:'v'+RELEASE_VERSION};
+  reply=release('v'+RELEASE_VERSION);
   check.click();
   await new Promise(setImmediate);
   assert.equal(status.textContent,'You are up to date');

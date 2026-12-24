@@ -10,7 +10,7 @@
 // ui/tests/version-consistency.test.js enforces this: it fails when any UI file
 // contains a bare version literal, and when this constant disagrees with
 // CMakeLists.txt, application_settings.h, lume_app.rc or the installer.
-export const RELEASE_VERSION = '1.5.1';
+export const RELEASE_VERSION = '1.5.2';
 
 // [major, minor, patch] for numeric comparison against a GitHub tag.
 export const RELEASE_VERSION_PARTS = Object.freeze(RELEASE_VERSION.split('.').map(Number));

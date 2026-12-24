@@ -17,8 +17,8 @@ assert.ok(output.startsWith(artifacts+path.sep),'测试产物仅写项目 build-
 fs.mkdirSync(output,{recursive:true});
 function installNativeFixture(initialSettings={}) {
   const fetch=window.fetch;
-  window.fetch=(url,options)=>url==='https://api.github.com/repos/goutou-mm/Luludesk/releases/latest'?
-    Promise.resolve(Response.json({tag_name:window.harness.releaseTag})):fetch(url,options);
+  window.fetch=(url,options)=>url.includes('/latest.json')?
+    Promise.resolve(Response.json({tag_name:window.harness.releaseTag,assets:[{name:'LuludeskSetup-'+window.harness.releaseTag.slice(1)+'.exe',size:1000}]})):fetch(url,options);
   const listeners=new Set(),commands=[];
   const settingsOverrides=initialSettings;
   let settings={version:1,type:'app-settings-state',revision:1,language:'zh-CN',uiTheme:'dark-violet',balancedMode:true,autostart:false,

@@ -45,6 +45,7 @@ export function renderRelease(){
       failed?failed:
       available?t('发现新版本 ','New version available ')+latest:
       t('已是最新版本','You are up to date');
+    status.dataset.current=String(!!latest&&!available&&!checking&&!failed);
     status.setAttribute('role',failed?'alert':'status');
     if(status.textContent!==message)status.textContent=message;
   }
@@ -55,36 +56,65 @@ const releases='https://api.github.com/repos/goutou-mm/Luludesk/releases';
 function releaseBody(item){
   return (typeof item.body==='string'?item.body:'').slice(0,6000).replace(/^#{1,6}\s+/gm,'').replace(/\*\*/g,'').trim()||t('暂无更新说明','No release notes');
 }
+const hosts=['https://goutou-mm.github.io/Luludesk/','https://raw.githubusercontent.com/goutou-mm/Luludesk/gh-pages/'];
+const historyKey='luludesk-release-history-v1';
+function stable(row){
+  return row && !row.draft && !row.prerelease && validTag(row.tag_name);
+}
+async function readFeed(history,manual=false){
+  const suffix=manual?'?t='+Date.now():'';
+  const urls=hosts.map(host=>host+(history?'history':'latest')+'.json'+suffix);
+  urls.push(releases+(history?'?per_page=10':'/latest'));
+  for(const url of urls){
+    try{
+      const response=await fetch(url,{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(5000)});
+      if(!response.ok)continue;
+      const data=await response.json();
+      if(history){
+        const rows=Array.isArray(data)?data.filter(stable).slice(0,10):[];
+        if(rows.length)return rows.map(item=>({tag_name:item.tag_name,body:releaseBody(item)}));
+      }else if(stable(data)){
+        const v=data.tag_name.replace(/^v/,'');
+        if(!Array.isArray(data.assets)||!data.assets.some(asset=>asset?.name==='LuludeskSetup-'+v+'.exe'&&asset.size>0))continue;
+        return data;
+      }
+    }catch{}
+  }
+  throw Error('offline');
+}
+function showHistory(out,rows){
+  out.replaceChildren();
+  for(const item of rows){
+    const p=document.createElement('p');
+    p.textContent=item.tag_name+'\n'+releaseBody(item);
+    out.append(p);
+  }
+}
 document.addEventListener('toggle',async event=>{
   const box=event.target;
   if(!box.matches?.('[data-release-history]')||!box.open||box.dataset.loaded)return;
   const out=box.querySelector('div');
-  out.textContent=t('正在加载…','Loading…');
+  box.dataset.loaded='pending';
+  let cached=[];
   try{
-    const response=await fetch(releases+'?per_page=10',{credentials:'omit',signal:AbortSignal.timeout(12000)});
-    if(!response.ok)throw Error();
-    const rows=(await response.json()).filter(item=>item&&!item.draft&&!item.prerelease&&validTag(item.tag_name));
-    out.replaceChildren();
-    for(const item of rows){
-      const p=document.createElement('p');
-      p.textContent=item.tag_name+'\n'+releaseBody(item);
-      out.append(p);
-    }
+    const data=JSON.parse(localStorage.getItem(historyKey));
+    if(Array.isArray(data))cached=data.filter(stable).slice(0,10);
+  }catch{}
+  if(cached.length)showHistory(out,cached);
+  else out.textContent=t('正在加载…','Loading…');
+  try{
+    const rows=await readFeed(true,true);
+    showHistory(out,rows);
+    try{localStorage.setItem(historyKey,JSON.stringify(rows));}catch{}
     box.dataset.loaded='1';
-  }catch{out.textContent=t('加载失败，收起后可重试','Close and reopen to retry');}
+  }catch{
+    delete box.dataset.loaded;
+    if(cached.length)out.prepend(t('离线 · 已保存的更新历史','Offline · Saved history'));
+    else out.textContent=t('加载失败，收起后可重试','Close and reopen to retry');
+  }
 },true);
-async function requestTag(list){
-  const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),8000);
-  try{
-    const response=await fetch(releases+(list?'?per_page=10':'/latest'),{
-      credentials:'omit',cache:'no-store',signal:controller.signal});
-    if(!response.ok)throw Error(String(response.status));
-    const data=await response.json();
-    const release=list && Array.isArray(data)
-      ? data.find(item=>item && !item.draft && !item.prerelease && validTag(item.tag_name))
-      : data;
-    if(!release || release.draft || release.prerelease || !validTag(release.tag_name))throw Error('invalid');
+async function requestTag(manual){
+    const release=await readFeed(false,manual);
     const version=release.tag_name.replace(/^v/,'');
     const patch='LuludeskPatch-'+RELEASE_VERSION+'-to-'+version+'.exe';
     const assets=Array.isArray(release.assets)?release.assets:[];
@@ -93,9 +123,7 @@ async function requestTag(list){
       ?' · '+(asset.name===patch?t('增量包','Delta'):t('完整包','Full'))+' '+(asset.size/1048576).toFixed(1)+' MB':'';
     details=release.tag_name+size+'\n'+releaseBody(release);
     return release.tag_name;
-  }finally{clearTimeout(timer);}
-}
-function limited(error){return ['403','429'].includes(error.message);}
+ }
 async function check(manual=false){
   if(checking)return;
   failed='';
@@ -106,18 +134,11 @@ async function check(manual=false){
   }
   checking=true;renderRelease();
   try{
-    try{latest=await requestTag(false);}
-    catch(error){
-      if(limited(error))throw error;
-      latest=await requestTag(true);
-    }
+    latest=await requestTag(manual);
     try{localStorage.setItem(key,JSON.stringify({time:Date.now(),tag:latest,details}));}catch{}
-  }catch(error){
+  }catch{
     latest='';details='';
-    failed=limited(error)?t('GitHub 暂时限制了请求，请稍后重试。','GitHub request limit reached. Try again later.'):
-      error.name==='AbortError'?t('连接 GitHub 超时，请检查网络后重试。','GitHub timed out. Check your connection and retry.'):
-      error.message==='invalid'||error.name==='SyntaxError'?t('未获取到有效的正式版信息。','No valid stable release found.'):
-      t('无法连接 GitHub，请检查网络或代理设置。','Cannot reach GitHub. Check your network or proxy.');
+    failed=t('暂时无法连接更新服务，请检查网络后重试。','Cannot reach the update service. Check your network and retry.');
   }
   finally{checking=false;renderRelease();}
 }

@@ -232,3 +232,5 @@
 .application-settings__about [data-release-notes]{white-space:pre-line}
 .application-settings__about [data-release-history] summary{cursor:pointer}
 .application-settings__about [data-release-history] p{white-space:pre-line;margin:12px 0}
+
+.application-settings [data-release-status][data-current="true"] { color: #38c98c; }

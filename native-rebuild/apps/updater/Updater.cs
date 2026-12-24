@@ -20,9 +20,9 @@ internal static class Updater {
     // its trailing byte with the closing quote, the quote disappears and the JSON breaks
     // with "invalid object passed in, ':' or '}' expected". Always decode the bytes as
     // UTF-8 instead of trusting the response headers.
-    private static async Task<string> DownloadUtf8(WebClient client, string url) {
+    private static async Task<string> DownloadUtf8(WebClient client, string url, int attempts = 3) {
         Exception failure = null;
-        for (var attempt = 0; attempt < 3; attempt++) {
+        for (var attempt = 0; attempt < attempts; attempt++) {
             try {
                 var bytes = await client.DownloadDataTaskAsync(url);
                 var text = new UTF8Encoding(false).GetString(bytes);
@@ -34,6 +34,31 @@ internal static class Updater {
             }
         }
         throw failure;
+    }
+
+    internal static async Task<Release> FindRelease(WebClient client) {
+        var sources = new[] {
+            "https://goutou-mm.github.io/Luludesk/latest.json",
+            "https://raw.githubusercontent.com/goutou-mm/Luludesk/gh-pages/latest.json",
+            LatestRelease
+        };
+        foreach (var url in sources) {
+            try {
+                var task = DownloadUtf8(client, url + "?t=" + DateTime.UtcNow.Ticks, 1);
+                if (await Task.WhenAny(task, Task.Delay(6000)) != task) client.CancelAsync();
+                var item = new JavaScriptSerializer().Deserialize<Release>(await task);
+                Version parsed;
+                if (item == null || item.tag_name == null ||
+                    !System.Text.RegularExpressions.Regex.IsMatch(item.tag_name, @"^v\d+\.\d+\.\d+$") ||
+                    !Version.TryParse(item.tag_name.Substring(1), out parsed)) continue;
+                var name = "LuludeskSetup-" + item.tag_name.Substring(1) + ".exe";
+                if (item.assets != null && Array.Exists(item.assets, a => a != null &&
+                    a.name == name && a.size > 0 && a.digest != null &&
+                    System.Text.RegularExpressions.Regex.IsMatch(a.digest, @"^sha256:[a-fA-F0-9]{64}$"))) return item;
+            } catch (WebException) {} catch (ArgumentException) {} catch (InvalidOperationException) {}
+              catch (InvalidDataException) {} catch (TaskCanceledException) {}
+        }
+        throw new InvalidDataException("所有更新线路均不可用，请稍后重试。");
     }
 
     // Serializer exceptions embed the whole payload; keep the dialog readable.
@@ -93,18 +118,8 @@ internal static class Updater {
                         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
                         client.Headers["User-Agent"] = "Luludesk-Updater";
                         client.Headers["Accept"] = "application/vnd.github+json";
-                        var json = await DownloadUtf8(client, LatestRelease);
-                        var serializer = new JavaScriptSerializer();
-                        serializer.MaxJsonLength = int.MaxValue;
-                        Release release;
-                        try {
-                            release = serializer.Deserialize<Release>(json);
-                        } catch (ArgumentException) {
-                            throw new InvalidDataException("更新信息解析失败，请稍后重试");
-                        }
-                        Version next;
-                        if (release == null || release.tag_name == null || !release.tag_name.StartsWith("v") ||
-                            !Version.TryParse(release.tag_name.Substring(1), out next)) throw new InvalidDataException("版本信息无效");
+                        var release = await FindRelease(client);
+                        var next = Version.Parse(release.tag_name.Substring(1));
                         var app = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "LuludeskShell.exe");
                         Version current;
                         var productVersion = FileVersionInfo.GetVersionInfo(app).ProductVersion;

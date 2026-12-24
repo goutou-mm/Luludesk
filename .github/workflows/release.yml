@@ -14,7 +14,7 @@ concurrency:
 jobs:
   package:
     if: github.ref == 'refs/heads/main' && github.repository == 'goutou-mm/Luludesk'
-    runs-on: windows-2025
+    runs-on: windows-2022
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -33,7 +33,7 @@ jobs:
           if-no-files-found: error
   sign:
     needs: package
-    runs-on: windows-2025
+    runs-on: windows-2022
     timeout-minutes: 15
     environment: release-signing
     permissions:

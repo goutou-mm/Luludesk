@@ -143,6 +143,9 @@ std::optional<TaskView> NextInstance(const TaskView &task, const Recurrence &rec
     return next;
 }
 namespace {
+bool Detached(const TaskView &source, const TaskView &row) {
+    return row.dueAt && std::binary_search(source.detachedDue.begin(), source.detachedDue.end(), *row.dueAt);
+}
 bool Repeating(const TaskView &task) {
     return task.recurrence && task.dueAt && !task.completed && !task.deletedAt && !task.projected;
 }
@@ -169,7 +172,7 @@ std::vector<TaskView> ProjectOccurrences(const TaskView &task, Millis until, std
         if (!next || (next->schedule ? next->schedule->startAt : *next->dueAt) > until)
             break;
         next->projected = true;
-        out.push_back(*next);
+        if (!Detached(task, *next)) out.push_back(*next);
         current = std::move(*next);
     }
     return out;
@@ -206,7 +209,7 @@ std::vector<TaskView> ProjectOccurrencesForDays(const TaskView &task, const std:
     for (;;) {
         auto next = NextInstance(current, recurrence, port);
         if (!next || !next->day || !next->dueAt || *next->dueAt <= *current.dueAt || *next->day > wanted.back()) break;
-        if (std::binary_search(wanted.begin(), wanted.end(), *next->day)) {
+        if (!Detached(task, *next) && std::binary_search(wanted.begin(), wanted.end(), *next->day)) {
             out.push_back(ProjectionRow(task,*next));
         }
         current = std::move(*next);
@@ -225,7 +228,7 @@ void AppendReminderOccurrences(std::vector<TaskView> &tasks, Millis now, const I
             auto next = NextInstance(current, recurrence, port);
             if (!next || !next->reminderAt)
                 break;
-            if (*next->reminderAt >= now - 86400000) {
+            if (!Detached(tasks[i], *next) && *next->reminderAt >= now - 86400000) {
                 tasks.push_back(ProjectionRow(tasks[i],*next));
                 if (*next->reminderAt > now)
                     break;
@@ -317,6 +320,28 @@ Error ApplyPatch(TaskRecord &target, const TaskPatch &patch, bool creating, cons
     target = std::move(task);
     return Error::None;
 }
+Error CompleteOccurrence(TaskRecord &series, calendar::Date day, Millis now, const std::string &id,
+                         TaskRecord &row, const ILocalTimePort &port) {
+    auto occurrences = ProjectOccurrencesForDays(series.view, {day}, port);
+    if (occurrences.size() != 1 || !occurrences.front().dueAt) return Error::InvalidTask;
+    row = series;
+    row.view = std::move(occurrences.front());
+    row.view.projected = false;
+    row.view.id = id;
+    row.view.revision = 0;
+    row.view.createdAt = row.view.updatedAt = now;
+    row.view.completed = true;
+    row.completedAt = now;
+    row.recurrence.reset();
+    row.recurrenceChanged = true;
+    row.view.detachedDue.clear();
+    if (row.view.schedule) ScheduleTag(row);
+    RefreshView(row, port);
+    auto &due = series.view.detachedDue;
+    due.insert(std::lower_bound(due.begin(), due.end(), *row.view.dueAt), *row.view.dueAt);
+    series.view.updatedAt = now;
+    return Error::None;
+}
 Error CompleteTask(TaskRecord &target, Millis now, const std::string &nextId, std::optional<TaskRecord> &next,
                    const ILocalTimePort &port) {
     if (target.view.completed) {
@@ -329,8 +354,15 @@ Error CompleteTask(TaskRecord &target, Millis now, const std::string &nextId, st
         auto view = NextInstance(task.view, *task.recurrence, port);
         // A calendar schedule completed late continues from its first
         // occurrence that has not ended, not from one already in the past.
-        for (int step = 0; view && task.view.schedule && *view->dueAt <= now && step < 40000; ++step)
+        for (int step = 0; view && ((task.view.schedule && *view->dueAt <= now) || Detached(task.view, *view)); ++step) {
+            if (step >= 40000) return Error::InvalidTime;
             view = NextInstance(*view, *task.recurrence, port);
+        }
+        // Discard exceptions older than the new head.
+        if (view) {
+            auto &due = task.view.detachedDue;
+            due.erase(due.begin(), std::lower_bound(due.begin(), due.end(), *view->dueAt));
+        }
         if (!view)
             return Error::InvalidTime;
         following = task;

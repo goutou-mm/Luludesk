@@ -26,6 +26,7 @@ int main(){try{
     const auto root=UniqueTestDirectory(std::filesystem::path(exe).parent_path()/"calendar-todo-session-artifacts");
     const auto path=(root/"calendar-preferences.json").u8string();const auto data=root/"todo-data"/"local"/"todo-data.json";
     {shell::CalendarSession session(GetModuleHandleW(nullptr),path,{},{});Check(session.Restore(),"session restores");session.HandlePage(ui::PageCommand::CalendarEnable,nullptr);Pump();Check(session.Running(),"actual calendar enabled");
+    session.HandlePage(ui::PageCommand::CalendarTodo,nullptr);Pump();
     Create(session);auto editor=Editor(session.Handle());Save(editor,"真实文件日程");Check(!Editor(session.Handle()),"save closes editor");Check(std::filesystem::exists(data),"real atomic file exists");
     shell::TodoSession inspect(path);Check(inspect.Read().tasks.size()==1&&inspect.Read().tasks[0].title==u8"真实文件日程","disk snapshot matches UI");
     const auto before=Bytes(data);const auto blocked=std::filesystem::path(data.wstring()+L".tmp");std::filesystem::create_directory(blocked);

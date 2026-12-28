@@ -34,7 +34,7 @@ void TodayTodoView::Draw(WidgetCanvas& c,float w,float h){
         if(task.completed){
             c.Rounded({24,y+5,15,15},7.5f,0x34c759,1);
             c.Line(28,y+12,30,y+15,0xffffff,1,1.6f);c.Line(30,y+15,35,y+9,0xffffff,1,1.6f);
-        }else c.AnnularSector(31.5f,y+12.5f,6.3f,7.5f,0,360,0xffffff,task.projected?.5f:.9f);
+        }else c.AnnularSector(31.5f,y+12.5f,6.3f,7.5f,0,360,0xffffff,hover_==static_cast<int>(i)?1.f:.9f);
         auto title=TodoWide(task.title)+(task.projected?L" ↻":L"");
         const float available=w-76;
         if(c.MeasureText(title,14)>available){
@@ -53,7 +53,7 @@ void TodayTodoView::Draw(WidgetCanvas& c,float w,float h){
     if(!error_.empty())c.Text(error_,{24,h-20,w-48,16},10,0xffd7bd,1);
 }
 int TodayTodoView::Hit(float x,float y)const{
-    if(x<23||x>=width_-24||y<44||y>=44+VisibleHeight())return -1;
+    if(x<18||x>=width_-24||y<44||y>=44+VisibleHeight())return -1;
     const auto index=static_cast<std::size_t>((y-44+scroll_)/28);
     return index<rows_.size()?static_cast<int>(index):-1;
 }

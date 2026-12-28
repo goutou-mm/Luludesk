@@ -3,6 +3,8 @@
 
 namespace lume::todo {
 Error ApplyPatch(TaskRecord &task, const TaskPatch &patch, bool creating, const ILocalTimePort &port);
+Error CompleteOccurrence(TaskRecord &series, calendar::Date day, Millis now, const std::string &id,
+                         TaskRecord &row, const ILocalTimePort &port);
 Error CompleteTask(TaskRecord &task, Millis now, const std::string &nextId, std::optional<TaskRecord> &next,
                    const ILocalTimePort &port);
 void RefreshView(TaskRecord &task, const ILocalTimePort &port);

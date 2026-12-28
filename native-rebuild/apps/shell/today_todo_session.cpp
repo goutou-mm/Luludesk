@@ -220,6 +220,9 @@ struct TodayTodoSession::Impl {
         const auto dpi=GetDpiForWindow(hwnd);const float scale=96.f/(dpi?dpi:96);
         const float x=GET_X_LPARAM(l)*scale,y=GET_Y_LPARAM(l)*scale;
         const auto hit=view.Hit(x,y);const auto action=view.ActionAt(x,y);
+        // A completed row sorts to the bottom. Never toggle its replacement
+        // on the second half of a Windows double click.
+        if(message==WM_LBUTTONDBLCLK&&action==TodayTodoAction::Toggle)return 0;
         if(message==WM_LBUTTONDOWN||message==WM_LBUTTONDBLCLK){
             if(hit==-1||(hit>=0&&action==TodayTodoAction::None))return {};
             pressed=view.TaskAt(hit);pressedHit=hit;pressedScope=view.Scope();pressedDate=view.Date();pressedAction=action;
@@ -233,12 +236,11 @@ struct TodayTodoSession::Impl {
         CheckDate();Refresh();const auto current=view.TaskAt(hit);
         if(!saved||!current||date!=view.Date()||scope.accountKey!=view.Scope().accountKey||scope.generation!=view.Scope().generation||
            saved->id!=current->id||saved->completed!=current->completed||saved->revision!=current->revision||saved->updatedAt!=current->updatedAt)return 0;
-        if(current->projected){
-            OpenEditor(*current);return 0;
-        }
+        if(saved->projected!=current->projected||saved->dueAt!=current->dueAt)return 0;
         if(!view.Writable()||!todos.dispatch){view.SetError(L"待办暂不可修改");window.Paint();return 0;}
         todo::Command command;command.scope=view.Scope();command.id=current->id;
         command.type=current->completed?todo::CommandType::Restore:todo::CommandType::Complete;
+        if(!current->completed && current->recurrence) command.occurrenceDay=date;
         Submit(command);return 0;
     }
     todo::CommandResult Submit(const todo::Command& command){

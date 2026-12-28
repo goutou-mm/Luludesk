@@ -27,7 +27,7 @@ const text={
     autostartLabel:'开机时自动启动 Luludesk',
     dataFolder:'用户数据目录',dataFolderDescription:'账号、待办、音乐库和设置保存在这里；更改后会在下次启动时搬移并生效。',
     changeFolder:'更改…',
-    autostartDescription:'登录 Windows 后自动启动 Luludesk。',version:'版本',checkUpdate:'检查更新',upgrade:'立即升级',
+    autostartDescription:'登录 Windows 后自动启动 Luludesk。',version:'版本',checkUpdate:'检查更新',releaseHistory:'更新历史',upgrade:'立即升级',
     upgradeError:'无法启动更新程序，请重试。',
     downloadUpdate:'下载并安装',installUpdate:'立即安装',loading:'正在读取设置...',saving:'正在保存...',
     checking:'正在检查更新...',current:'已是最新版本',available:'发现兼容的新版本',incompatible:'此更新与当前版本不兼容，不能直接安装。',
@@ -66,7 +66,7 @@ const text={
     autostartLabel:'Start Luludesk with Windows',
     dataFolder:'User data folder',dataFolderDescription:'Account, to-dos, music library and settings are stored here. A change is moved and applied at the next launch.',
     changeFolder:'Change…',
-    autostartDescription:'Start Luludesk automatically when you sign in to Windows.',version:'Version',checkUpdate:'Check for updates',upgrade:'Upgrade now',
+    autostartDescription:'Start Luludesk automatically when you sign in to Windows.',version:'Version',checkUpdate:'Check for updates',releaseHistory:'Release history',upgrade:'Upgrade now',
     upgradeError:'Could not start the updater. Please try again.',
     downloadUpdate:'Download and install',installUpdate:'Install now',loading:'Loading settings...',saving:'Saving...',
     checking:'Checking for updates...',current:'You are up to date',available:'A compatible update is available',
@@ -195,7 +195,7 @@ export function mountApplicationSettings(host,{bridge,onBack=()=>{},onLanguage=(
     <button type="button" data-support-action="open-release" data-release-download data-settings-text="upgrade" hidden></button></div>
     <span role="status" data-release-status></span>
     <section data-release-notes hidden></section>
-    <details data-release-history><summary>更新历史 · Release history</summary><div></div></details>
+    <details data-release-history><summary data-settings-text="releaseHistory"></summary><div></div></details>
     </div>
     <div class="application-settings__copyright">Copyright 2026 Luludesk · <button type="button" class="application-settings__legal" data-settings-legal data-settings-text="agreement"></button></div><div class="application-settings__legal-text" data-settings-legal-text hidden></div></div></div>
     <p class="application-settings__message" data-settings-message role="status" aria-live="polite"></p></section>`;

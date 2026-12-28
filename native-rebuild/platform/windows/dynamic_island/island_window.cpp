@@ -2392,6 +2392,7 @@ struct IslandWindow::Impl {
         Animate();
     }
     UINT_PTR volumeTimer=0;
+    ULONGLONG nextVolumeRead=0;
     int lastVolume=-1;
     bool lastSilent=false,volumeDragging=false;
     WidgetRect volumeBounds{};
@@ -3317,7 +3318,11 @@ struct IslandWindow::Impl {
                    !dynamic_island::HasExpandedWidget(self->display.expandedWidgets,dynamic_island::ExpandedWidget::Volume)){
                     KillTimer(hwnd,w);self->volumeTimer=0;return 0;
                 }
-                if(!self->volumeDragging)island_volume::Post(island_volume::Read);
+                const auto now=GetTickCount64();
+                if(!self->volumeDragging && now>=self->nextVolumeRead){
+                    island_volume::Post(island_volume::Read);
+                    self->nextVolumeRead=now+500;
+                }
                 if(self->volumeDragging||self->lastVolume!=island_volume::level||self->lastSilent!=island_volume::muted)self->Place();
                 return 0;
             }

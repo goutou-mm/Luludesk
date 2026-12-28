@@ -77,6 +77,8 @@ struct TaskView {
     // A computed later occurrence of a repeating schedule; never stored. Its id
     // is the stored task's, so commands act on the whole series.
     bool projected = false;
+    // Occurrences already materialized as independent tasks, keyed by due time.
+    std::vector<Millis> detachedDue;
     Millis createdAt = 0, updatedAt = 0;
     std::int64_t revision = 0;
 };
@@ -108,6 +110,7 @@ struct Command {
     CommandType type = CommandType::Add;
     std::string id;
     TaskPatch patch;
+    std::optional<calendar::Date> occurrenceDay = {};
 };
 enum class Error {
     None,

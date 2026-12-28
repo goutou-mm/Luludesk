@@ -77,6 +77,9 @@ void Preview(DockWindow& dock, std::size_t index, unsigned& requests) {
     const RECT icon = dock.IconBounds(index);
     RECT layer{}; GetWindowRect(dock.Handle(), &layer);
     syntheticHover = dock.Handle();
+    // Re-enter with motion: the desktop lift ignores repeated stationary coordinates.
+    SendMessageW(dock.Handle(), WM_MOUSEMOVE, 0,
+        MAKELPARAM((icon.left + icon.right) / 2 - layer.left + 1, (icon.top + icon.bottom) / 2 - layer.top));
     SendMessageW(dock.Handle(), WM_MOUSEMOVE, 0,
         MAKELPARAM((icon.left + icon.right) / 2 - layer.left, (icon.top + icon.bottom) / 2 - layer.top));
     Check(Until([&] { return requests > before; }), "running-program hover invokes the real preview path");

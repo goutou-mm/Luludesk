@@ -2,6 +2,7 @@
 #include "core/todo/todo_model.h"
 #include "core/todo/todo_time.h"
 #include "vendor/nlohmann/json.hpp"
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <set>
@@ -189,6 +190,13 @@ Error ReadTask(const Json &source, TaskRecord &task, const ILocalTimePort &port)
     task.view.schedule = ReadSchedule(task.tags, port);
     task.view.color = ReadColor(task.tags);
     task.recurrence = ReadRecurrence(source);
+    if (source.contains("luluDetachedDue") && source["luluDetachedDue"].is_array()) {
+        for (const auto &entry : source["luluDetachedDue"])
+            if (entry.is_number_integer()) task.view.detachedDue.push_back(entry.get<Millis>());
+        auto &due = task.view.detachedDue;
+        std::sort(due.begin(), due.end());
+        due.erase(std::unique(due.begin(), due.end()), due.end());
+    }
     if (source.contains("subtasks"))
         for (const auto &step : source["subtasks"]) {
             if (!step.is_object() || !step.contains("id") || !step["id"].is_string() || !step.contains("title") ||
@@ -225,6 +233,8 @@ Json WriteTask(const TaskRecord &task) {
     value["updatedAt"] = t.updatedAt;
     value["revision"] = t.revision;
     value["tags"] = task.tags;
+    if (t.detachedDue.empty()) value.erase("luluDetachedDue");
+    else value["luluDetachedDue"] = t.detachedDue;
     if (!value.contains("sortKey"))
         value["sortKey"] = task.sortKey;
     if (!value.contains("priority"))

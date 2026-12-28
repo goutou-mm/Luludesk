@@ -288,6 +288,7 @@ struct LaunchpadWindow::Impl {
     UINT caretInterval = 0;
     COLORREF matte = 0;
     ULONG watch = 0;
+    PageWheel pageWheel;
     int page = 0, hover = -1;
     HitKind hoverKind = HitKind::None;
     std::string query;
@@ -1255,6 +1256,7 @@ struct LaunchpadWindow::Impl {
         AimSink(spreadX.value, true);
     }
     void Hide() {
+        pageWheel = {};
         if (!visible) return;
         const bool tracingDrag = dragDiagnostics.active;
         FinishDragDiagnostics("hidden");
@@ -1771,6 +1773,10 @@ struct LaunchpadWindow::Impl {
         SubmitMaterial(material, p, lastMaterial);
         return true;
     }
+    void ScrollPage(WPARAM w) {
+        const auto turn = pageWheel.Feed(GET_WHEEL_DELTA_WPARAM(w), GetTickCount64());
+        if (turn) Turn(turn);
+    }
     void Turn(int delta) {
         const int next = std::clamp(page + delta, 0, Pages() - 1);
         if (next == page) return;
@@ -2214,7 +2220,7 @@ struct LaunchpadWindow::Impl {
         // Enter/Escape were handled on key-down. Their queued characters must
         // not edit the restored search text after ending an inline rename.
         if (message == WM_CHAR && (w == L'\r' || w == VK_ESCAPE)) return 0;
-        if (message == WM_MOUSEWHEEL) { self->Turn(GET_WHEEL_DELTA_WPARAM(w) > 0 ? -1 : 1); return 0; }
+        if (message == WM_MOUSEWHEEL) { self->ScrollPage(w); return 0; }
         if (message == WM_IME_STARTCOMPOSITION) self->composing = true;
         if (message == WM_IME_ENDCOMPOSITION) self->composing = false;
         if (message == WM_KEYDOWN && !self->composing) {
@@ -2464,7 +2470,7 @@ struct LaunchpadWindow::Impl {
         case WM_MOUSELEAVE:
             if (self->dragged < 0) { self->hoverKind = HitKind::None; self->hover = -1; self->Animate(); self->Paint(); }
             return 0;
-        case WM_MOUSEWHEEL: if (self->visible) self->Turn(GET_WHEEL_DELTA_WPARAM(w) > 0 ? -1 : 1); return 0;
+        case WM_MOUSEWHEEL: if (self->visible) self->ScrollPage(w); return 0;
         case WM_LBUTTONDOWN: {
             if (!self->visible) return 0;
             self->rejectedDragOut = false;

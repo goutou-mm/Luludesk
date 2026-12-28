@@ -213,6 +213,14 @@ CommandResult TodoRepository::Dispatch(const Command &command, Millis now) {
             if (error != Error::None)
                 return result(error);
             task.view.updatedAt = timestamp;
+        } else if (command.type == CommandType::Complete && command.occurrenceDay && command.occurrenceDay != task.view.day) {
+            const auto id = p.NewId(candidate, used);
+            if (id.empty()) return result(Error::IdFailure);
+            TaskRecord row;
+            const auto error = CompleteOccurrence(task, *command.occurrenceDay, timestamp, id, row, p.time);
+            if (error != Error::None) return result(error);
+            changed.push_back(candidate.tasks.size());
+            candidate.tasks.push_back(std::move(row));
         } else if (command.type == CommandType::Complete) {
             std::string nextId;
             if (task.recurrence && task.view.dueAt) {
@@ -225,6 +233,13 @@ CommandResult TodoRepository::Dispatch(const Command &command, Millis now) {
             if (error != Error::None)
                 return result(error);
             if (next) {
+                // Checklist toggles address one day. The generated successor owns the rule.
+                if (command.occurrenceDay) {
+                    task.recurrence.reset();
+                    task.recurrenceChanged = true;
+                    task.view.detachedDue.clear();
+                    RefreshView(task, p.time);
+                }
                 changed.push_back(candidate.tasks.size());
                 candidate.tasks.push_back(std::move(*next));
             }

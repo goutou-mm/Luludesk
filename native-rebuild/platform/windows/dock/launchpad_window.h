@@ -9,6 +9,20 @@
 #include <vector>
 
 namespace lume::platform::windows {
+// Precision touchpads may send several small deltas per wheel detent.
+struct PageWheel {
+    int pending = 0;
+    ULONGLONG previous = 0;
+    int Feed(int delta, ULONGLONG now) {
+        if (!delta) return 0;
+        if (now - previous > 250 || (pending < 0) != (delta < 0)) pending = 0;
+        previous = now;
+        pending += delta;
+        if (pending > -WHEEL_DELTA && pending < WHEEL_DELTA) return 0;
+        pending %= WHEEL_DELTA;
+        return delta > 0 ? -1 : 1;
+    }
+};
 struct LaunchpadPorts {
     std::function<std::vector<dock::Entry>()> entries;  // desktop and added items, arranged
     std::function<std::vector<dock::Entry>(const std::vector<dock::Entry>&, const std::string& query)> filter;

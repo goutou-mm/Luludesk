@@ -249,7 +249,9 @@ struct AudioService::Worker {
             control->SetMasterVolumeLevelScalar(static_cast<float>(value)/100.f,nullptr);
             if(value&&silent)control->SetMute(FALSE,nullptr);
         }else if(op==island_volume::Toggle)control->SetMute(!silent,nullptr);
-        control->GetMasterVolumeLevelScalar(&current);control->GetMute(&silent);
+        if(op!=island_volume::Read){
+            control->GetMasterVolumeLevelScalar(&current);control->GetMute(&silent);
+        }
         island_volume::muted=silent!=FALSE;island_volume::level=percent(current);
         if(feedback){notice=silent?"已静音":"音量 "+std::to_string(percent(current))+"%";Send({});}
     }

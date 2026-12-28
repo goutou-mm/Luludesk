@@ -77,6 +77,10 @@ void SaveFrame(LaunchpadWindow& pad,const wchar_t* name){
 }
 }
 int main(){
+    lume::platform::windows::PageWheel wheel;
+    Check(!wheel.Feed(30,1)&&!wheel.Feed(30,2)&&!wheel.Feed(30,3)&&wheel.Feed(30,4)==-1,"partial wheel detents accumulate");
+    Check(!wheel.Feed(90,5)&&!wheel.Feed(-60,6)&&wheel.Feed(-60,7)==1,"reverse cancels residual");
+    Check(!wheel.Feed(60,8)&&!wheel.Feed(60,500)&&wheel.Feed(-120,501)==1,"idle reset and normal mouse wheel");
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
     std::vector<Entry> flat{{"collection:c1","收纳",true,true,"c1"}},members;

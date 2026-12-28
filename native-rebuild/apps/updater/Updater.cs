@@ -99,6 +99,29 @@ internal static class Updater {
             return true;
         } catch (IOException) { return false; } catch (UnauthorizedAccessException) { return false; }
     }
+    // The updater must exit before Setup replaces it. Only reclaim our own
+    // single-file downloads on a subsequent run, never recursively delete a tree.
+    internal static void CleanDownloads(string temp) {
+        try {
+            foreach (var path in Directory.EnumerateDirectories(temp,"Luludesk-*")) {
+                try {
+                    var directory = new DirectoryInfo(path);
+                    Guid id;
+                    if (!Guid.TryParseExact(directory.Name.Substring(9),"N",out id) ||
+                        (directory.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                        directory.LastWriteTimeUtc > DateTime.UtcNow.AddDays(-1)) continue;
+                    var files = directory.GetFileSystemInfos();
+                    if (files.Length != 1 || !(files[0] is FileInfo) ||
+                        (files[0].Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(files[0].Name,
+                        @"^Luludesk(?:Setup-|Patch-\d+\.\d+\.\d+-to-)\d+\.\d+\.\d+\.exe$")) continue;
+                    files[0].Delete();
+                    directory.Delete(false);
+                } catch (IOException) {} catch (UnauthorizedAccessException) {}
+            }
+        } catch (IOException) {} catch (UnauthorizedAccessException) {}
+    }
+
     [STAThread]
     static void Main() {
         using (var mutex = new Mutex(false, @"Local\Luludesk.ReleaseUpdater")) {
@@ -118,6 +141,9 @@ internal static class Updater {
                         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
                         client.Headers["User-Agent"] = "Luludesk-Updater";
                         client.Headers["Accept"] = "application/vnd.github+json";
+                        var temp = Path.GetTempPath();
+                        await Task.Run(() => CleanDownloads(temp));
+                        if (form.IsDisposed) return;
                         var release = await FindRelease(client);
                         var next = Version.Parse(release.tag_name.Substring(1));
                         var app = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "LuludeskShell.exe");
@@ -153,7 +179,9 @@ internal static class Updater {
                             if(!form.IsDisposed)status.Text = label+"   "+(p.BytesReceived/1048576.0).ToString("F1")+" / "+
                                 (asset.size/1048576.0).ToString("F1")+" MB";
                         };
-                        client.DownloadProgressChanged += (sender,progress) => bar.Value = Math.Max(0,Math.Min(100,progress.ProgressPercentage));
+                        client.DownloadProgressChanged += (sender,progress) => {
+                            if (!form.IsDisposed) bar.Value = Math.Max(0,Math.Min(100,progress.ProgressPercentage));
+                        };
                         await client.DownloadFileTaskAsync(new Uri(Repo + release.tag_name + "/" + name),file);
                         status.Text = "正在校验更新…";
                         using (var stream = new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read))
@@ -175,7 +203,7 @@ internal static class Updater {
                         }
                         form.Close();
                     } catch (Exception ex) { if (!form.IsDisposed) status.Text = "升级未完成：" + Shorten(ex.Message); }
-                    finally { if (folder != null) { try { Directory.Delete(folder,true); } catch (IOException) {} } }
+                    finally { if (folder != null) { try { Directory.Delete(folder,true); } catch (IOException) {} catch (UnauthorizedAccessException) {} } }
                 };
                 Application.Run(form);
             }

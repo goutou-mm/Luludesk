@@ -79,6 +79,38 @@ int main(int argc,char** argv){try{
  auto port=repository.Port();auto now=port.now();port.now=[&]{return now;};
  const auto today=port.time->ToLocal(now)->date;
  const auto add=[&](const std::string& title,todo::Millis at){todo::Command c;c.scope=repository.Read().scope;c.patch.title=title;c.patch.schedule=todo::DefaultSchedule(port.time->ToLocal(at)->date,at,*port.time);const auto result=repository.Dispatch(c);Check(result.ok&&result.committed,"persist calendar task");return result.snapshot.tasks.back().id;};
+ // An older, still-open daily task must be checkable without closing its original day.
+ const auto seriesPath=(root/"series"/"calendar.json").u8string();
+ {
+  std::filesystem::create_directories(root/"series");
+  shell::TodoSession series(seriesPath);
+  auto source=series.Port();
+  todo::Command c;c.scope=series.Read().scope;c.patch.title="repeating";
+  c.patch.schedule=todo::DefaultSchedule(port.time->ToLocal(now-3*86400000LL)->date,now-3*86400000LL,*port.time);
+  c.patch.recurrence=std::optional<todo::Recurrence>(todo::Recurrence{todo::Frequency::Daily,1});
+  Check(series.Dispatch(c).ok,"create older series");
+  Files isolated;
+  shell::TodayTodoSession checklist(GetModuleHandleW(nullptr),"daily",{},[]{},source,&isolated);
+  Check(checklist.Restore()&&checklist.HandlePage(ui::PageCommand::TodayTodoEnable)&&checklist.Running(),"open recurring checklist");
+  Click(checklist.Handle());
+  auto saved=series.Read();
+  Check(saved.tasks.size()==2&&!saved.tasks[0].completed&&saved.tasks[1].completed&&saved.tasks[1].day==today,"complete only projected day");
+  Click(checklist.Handle(),21,56);
+  Check(!series.Read().tasks[1].completed,"restore with expanded circle hit area");
+  Click(checklist.Handle());
+  Check(series.Read().tasks.size()==2&&series.Read().tasks[1].completed,"recheck without duplicates");
+  checklist.Shutdown();
+ }
+ {
+  shell::TodoSession reopened(seriesPath);
+  TodayTodoView view;
+  view.Update(reopened.Read(),*port.time,now);
+  Check(view.Count()==1&&view.Completed()==1,"one checked row survives restart");
+  view.Update(reopened.Read(),*port.time,now+86400000LL);
+  Check(view.Count()==1&&view.Completed()==0,"next occurrence still active");
+  view.Update(reopened.Read(),*port.time,now-86400000LL);
+  Check(view.Count()==1&&view.Completed()==0,"earlier day still active");
+ }
  const auto first=add(u8"看一下最近的 AI 新闻",now);
  add(u8"优化安装文档",now);const auto completed=add(u8"装虚拟机",now);
  add(u8"整理产品文档，测试长标题不会跑出组件",now);add(u8"测试一键跳转",now);
@@ -100,7 +132,7 @@ int main(int argc,char** argv){try{
   Check(canvas.Begin(480,300,96),"larger canvas");view.Draw(canvas,480,300);Check(canvas.Finish(bitmap),"larger render");
   Check(view.MaximumScroll()==0&&view.Hit(31,168)==4,"enlarging the widget shows all five tasks without paging");
   view.Update(snapshot,*port.time,now+86400000);Check(view.Count()==1,"next day excludes all previous day's tasks");
-  // Calendar projections appear on their future day, but retain calendar's editor-only semantics.
+  // A projected row is identified separately from the source series.
   auto repeating=snapshot;for(auto& task:repeating.tasks)if(task.id==first)task.recurrence=todo::Recurrence{};
   view.Update(repeating,*port.time,now+86400000);Check(view.Count()==2,"today includes calendar's recurring occurrence");
   bool projected=false;for(int i=0;i<2;++i)projected=projected||view.TaskAt(i)->projected;Check(projected,"recurrence is explicitly a preview, never silently completes an old series");
@@ -151,6 +183,11 @@ int main(int argc,char** argv){try{
   const auto before=completeCount();Click(session.Handle());Check(completeCount()==before+1&&changed==1,"native checkbox writes shared calendar repository");
   CalendarTodoView calendar;calendar.Update(repository.Read());Check(calendar.ForDay(today).size()==5,"calendar sees same data after checklist write");
   shell::TodoSession reload((root/"calendar.json").u8string());Check(reload.Read().tasks.front().completed,"completion survives independent session restart");
+  const auto afterClick=completeCount();
+  const auto doublePoint=Point(session.Handle(),31,56);
+  SendMessageW(session.Handle(),WM_LBUTTONDBLCLK,MK_LBUTTON,doublePoint);
+  SendMessageW(session.Handle(),WM_LBUTTONUP,0,doublePoint);
+  Check(completeCount()==afterClick,"double click does not check the next sorted task");
   failTask=true;const auto count=completeCount();Click(session.Handle());Check(completeCount()==count,"failed task save never checks off a row");failTask=false;
   const auto hwnd=session.Handle();const auto p=Point(hwnd,31,56);SendMessageW(hwnd,WM_LBUTTONDOWN,MK_LBUTTON,p);
   now+=86400000;const auto priorDispatch=dispatched;SendMessageW(hwnd,WM_LBUTTONUP,0,p);
@@ -175,6 +212,7 @@ int main(int argc,char** argv){try{
   SheetSave(editor,"add",R"({"title":"菜单新建的今日待办","date":")"+todo::SheetDate(today)+R"(","allDay":true,"days":1})");Pump(60);
   Check(!IsWindow(editor)&&repository.Read().tasks.size()==countBeforeCreate+1,"new task saves directly into shared repository");
   Check(repository.Read().tasks.back().day==std::optional<calendar::Date>{today},"new task defaults to today");
+  Check(session.HandlePage(ui::PageCommand::TodayTodoFrostedGlass)&&session.Snapshot().frosted,"seed frosted before failed change");
   files.fail=true;reply=session.HandlePage(ui::PageCommand::TodayTodoLiquidGlass);Check(reply&&reply->find(L"\"error\":\"save\"")!=std::wstring::npos&&session.Snapshot().frosted&&session.Running(),"preference failure rolls back material");files.fail=false;
   const auto total=repository.Read().tasks.size();session.HandlePage(ui::PageCommand::TodayTodoReset);Check(repository.Read().tasks.size()==total,"reset never removes calendar tasks");
   Menu(session.Handle(),true,0);const auto closingEditor=Editor(session.Handle());Check(closingEditor!=nullptr,"editor opened before disabling widget");

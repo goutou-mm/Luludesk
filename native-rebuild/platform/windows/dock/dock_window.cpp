@@ -94,10 +94,11 @@ WidgetRect DockWindow::Slot(const std::vector<dock::Item>& items, std::size_t in
 }
 std::size_t DockWindow::Hit(const std::vector<dock::Item>& items, float x, float y) {
     if (y < 0 || y >= BarHeight) return None;
+    float left = Padding;
     for (std::size_t i = 0; i < items.size(); ++i) {
-        if (items[i].kind == dock::Kind::Separator) continue;
-        const auto slot = Slot(items, i);
-        if (x >= slot.x - Gap / 2 && x < slot.x + slot.width + Gap / 2) return i;
+        const float width = ItemWidth(items[i]);
+        if (items[i].kind != dock::Kind::Separator && x >= left - Gap / 2 && x < left + width + Gap / 2) return i;
+        left += width + Gap;
     }
     return None;
 }
@@ -111,10 +112,11 @@ std::size_t DockWindow::DropSlot(const std::vector<dock::Item>& items, float x, 
     // Count the other pinned items whose centre lies left of x; before the
     // first pinned item (over the launchpad or Luludesk) the slot is 0.
     std::size_t slot = 0;
+    float left = Padding;
     for (std::size_t i = 0; i < items.size(); ++i) {
-        if (i == skip || items[i].kind != dock::Kind::Pinned) continue;
-        const auto r = Slot(items, i, spacing);
-        if (r.x + r.width / 2 < x) ++slot;
+        const float width = ItemWidth(items[i]);
+        if (i != skip && items[i].kind == dock::Kind::Pinned && left + width / 2 < x) ++slot;
+        left += width + spacing;
     }
     return slot;
 }
@@ -614,18 +616,21 @@ struct DockWindow::Impl {
         const double now = AnimationSeconds();
         const float dt = std::clamp(static_cast<float>(now - lastFrame), .0005f, .05f);
         lastFrame = now;
-        std::vector<dock::Item> rest;
-        for (const auto i : order) rest.push_back(items[i]);
+        // Walk resting slots once. Copying the icon list and summing every prefix
+        // on each animation frame made magnification quadratic in dock size.
+        float restX = Padding;
         const float pointerRest = layoutX.size() == items.size() ? RestOf(pointerX - barLeft) : -1e9f;
         bool moving = false;
         for (std::size_t n = 0; n < order.size(); ++n) {
             const auto i = order[n];
             auto& m = motion[Key(items[i])];
-            const auto slot = Slot(rest, n, Spacing());
+            const float width = ItemWidth(items[i]);
+            const float center = restX + width / 2;
+            restX += width + Spacing();
             float target = 1;
             if (i == dragged) target = removing ? 0.f : DragScale;
             else if (hovering && dragged == None && gapSlot == None && items[i].kind != dock::Kind::Separator)
-                target = Magnification(std::abs(pointerRest - (slot.x + slot.width / 2)), Spacing());
+                target = Magnification(std::abs(pointerRest - center), Spacing());
             moving |= m.scale.Step(target, dt, MagnifyOmega, MagnifyZeta, .0005f, reducedMotion);
             moving |= m.offset.Step(0, dt, SlideOmega, SlideZeta, .05f, reducedMotion);
             moving |= m.lift.Step(i == dragged ? DragLift : 0.f, dt, SlideOmega, SlideZeta, .05f, reducedMotion);

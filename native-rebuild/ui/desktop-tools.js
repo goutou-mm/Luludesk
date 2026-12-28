@@ -4,8 +4,8 @@ import {t} from './localization.js';
 // a stale literal makes this panel announce a "new version" that the updater
 // then rejects as already installed.
 // The cache key carries the running version so an upgrade invalidates any
-// answer cached by the previous build instead of showing it for up to a day.
-const day=86400000, key='luludesk-github-release-v2@'+RELEASE_VERSION;
+// answer cached by the previous build instead of showing it for the remainder of the cache interval.
+const refreshInterval=6*60*60*1000, key='luludesk-github-release-v2@'+RELEASE_VERSION;
 let details='',latest='',checking=false,failed='';
 function newer(tag){
   return isNewerThanCurrent(tag);
@@ -17,7 +17,7 @@ function cachedTag(){
   try{
     const cached=JSON.parse(localStorage.getItem(key)||'null');
     const age=Number.isFinite(cached?.time)?Date.now()-cached.time:Infinity;
-    if(age>=0 && age<day && validTag(cached.tag)){
+    if(age>=0 && age<refreshInterval && validTag(cached.tag)){
       details=typeof cached.details==='string'?cached.details:'';
       return cached.tag;
     }
@@ -92,7 +92,9 @@ function showHistory(out,rows){
 }
 document.addEventListener('toggle',async event=>{
   const box=event.target;
-  if(!box.matches?.('[data-release-history]')||!box.open||box.dataset.loaded)return;
+  if(!box.matches?.('[data-release-history]')||!box.open||box.dataset.loaded==='pending')return;
+  const age=Date.now()-Number(box.dataset.loaded);
+  if(age>=0&&age<5*60*1000)return;
   const out=box.querySelector('div');
   box.dataset.loaded='pending';
   let cached=[];
@@ -106,7 +108,7 @@ document.addEventListener('toggle',async event=>{
     const rows=await readFeed(true,true);
     showHistory(out,rows);
     try{localStorage.setItem(historyKey,JSON.stringify(rows));}catch{}
-    box.dataset.loaded='1';
+    box.dataset.loaded=String(Date.now());
   }catch{
     delete box.dataset.loaded;
     if(cached.length)out.prepend(t('离线 · 已保存的更新历史','Offline · Saved history'));
@@ -134,7 +136,13 @@ async function check(manual=false){
   }
   checking=true;renderRelease();
   try{
+    const previous=latest;
     latest=await requestTag(manual);
+    const history=document.querySelector('[data-release-history]');
+    if(history && previous!==latest && history.dataset.loaded!=='pending'){
+      delete history.dataset.loaded;
+      if(history.open)history.dispatchEvent(new window.Event('toggle'));
+    }
     try{localStorage.setItem(key,JSON.stringify({time:Date.now(),tag:latest,details}));}catch{}
   }catch{
     latest='';details='';
@@ -147,4 +155,4 @@ document.addEventListener('click',event=>{
 });
 window.addEventListener('DOMContentLoaded',renderRelease);
 void check();
-setInterval(()=>check(),day);
+setInterval(()=>check(),refreshInterval);

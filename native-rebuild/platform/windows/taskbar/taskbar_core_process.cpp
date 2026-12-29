@@ -272,8 +272,12 @@ struct TaskbarCoreProcess::Impl {
             if (state != WAIT_TIMEOUT) return Error::CoreStart;
             const auto elapsed = GetTickCount64() - launchedAt;
             const auto report = CaptureFailure();
-            if (const auto failure = FailureOr(Error::None); taskbar::RequiresExplicitRetry(failure))
+            if (const auto failure = FailureOr(Error::None); taskbar::RequiresExplicitRetry(failure)) {
+                // The dialog guard can publish a failure between the file read
+                // and this check. Preserve the companion report before returning.
+                if (!report.valid && dialogFailure != Error::None) CaptureFailure();
                 return failure;
+            }
             const bool serviceReady = report.valid && report.serviceReady;
             if (dialogFailure == Error::None &&
                 (reportedFailure == Error::None || (serviceReady && !taskbar::RequiresExplicitRetry(reportedFailure.load()))) &&

@@ -1,4 +1,5 @@
 #include "platform/windows/organizer/organizer_view.h"
+#include "platform/windows/organizer/organizer_icons.h"
 #include "platform/windows/organizer/organizer_motion.h"
 #include "platform/windows/organizer/organizer_text.h"
 #include <algorithm>
@@ -69,7 +70,7 @@ WidgetRect IconBounds(WidgetRect r,bool collapsed,bool list,float scale=1,float 
     float iconScale=1,bool showNames=true){
     WidgetRect icon=collapsed?WidgetRect{r.x+6,r.y+6,40,40}:
         list?WidgetRect{r.x+9,r.y+(r.height-24*iconScale)/2,24*iconScale,24*iconScale}:
-        WidgetRect{r.x+(r.width-44*iconScale)/2,r.y+(showNames?8.5f*iconScale:0.f),44*iconScale,44*iconScale};
+        WidgetRect{r.x+(r.width-44*iconScale)/2,r.y+(showNames?8.5f*iconScale:(r.height-44*iconScale)/2),44*iconScale,44*iconScale};
     const float growth=icon.width*(scale-1);
     icon.x-=growth/2;icon.y-=growth/2+lift;icon.width+=growth;icon.height+=growth;
     // 整格可见时只约束图标绘制范围；部分行和浮动拖动项仍按真实位置裁切。
@@ -159,13 +160,28 @@ OrganizerLayout LayoutOrganizer(float width,float height,const organizer::Collec
     result.viewport={21,top-2,std::max(0.f,width-42),std::max(0.f,height-(top-2)-bottomMargin)};
     const bool list=collection.layout==organizer::Layout::List;
     const float iconScale=static_cast<float>(std::clamp(collection.iconScale,50,120))/100;
-    const float cellWidth=list?result.viewport.width:
-        std::min(result.viewport.width,44.f*iconScale);
-    const float cellHeight=list?std::max(42.f,42.f*iconScale):
+    float cellWidth=list?result.viewport.width:
+        std::min(result.viewport.width,std::max(collection.showNames?44.f:0.f,44.f*iconScale));
+    float cellHeight=list?std::max(42.f,42.f*iconScale):
         collection.showNames?GridNameTop(iconScale)+GridNameHeight+3:44.f*iconScale;
     const float gap=static_cast<float>(collection.iconSpacing)*(list?.5f:1.f);
-    const std::size_t columns=list?1:std::max<std::size_t>(1,std::min<std::size_t>(indices.size(),
+    std::size_t columns=list?1:std::max<std::size_t>(1,std::min<std::size_t>(indices.size(),
         static_cast<std::size_t>(std::max(1.f,std::floor((result.viewport.width+gap)/(cellWidth+gap))))));
+    // Include the partially visible rows at both ends while scrolling. Keep
+    // every visible icon loadable without increasing the shell cache limit.
+    if(!list && indices.size()>MaxIconPaths){
+        // Avoid sparse columns of tightly stacked icons when labels are off.
+        if(!collection.showNames){
+            const float pitch=std::sqrt(result.viewport.width*result.viewport.height/MaxIconPaths);
+            cellHeight=std::max(cellHeight,pitch-gap);
+        }
+        const auto visibleRows=1+static_cast<std::size_t>(std::ceil(result.viewport.height/(cellHeight+gap)));
+        const auto limit=std::max<std::size_t>(1,MaxIconPaths/visibleRows);
+        if(columns>limit){
+            columns=limit;
+            cellWidth=(result.viewport.width+gap)/static_cast<float>(columns)-gap;
+        }
+    }
     const auto rows=(indices.size()+columns-1)/columns;
     const float contentHeight=rows?static_cast<float>(rows)*(cellHeight+gap)-gap:0;
     result.maxScroll=std::max(0.f,contentHeight+6-result.viewport.height);

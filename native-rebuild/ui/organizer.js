@@ -41,7 +41,7 @@ export function organizerPage(state,tab='settings'){
     `<div class="setting-row">${settingsRange('organizer-icon-spacing',t('图标间距','Icon spacing'),p.iconSpacing??8,0,24,' px',disabled,'organizer','iconSpacing')}</div>`+
     `<div class="setting-row"><label>${t('图标名称','Icon names')}</label>${toggle(p.showNames??true,t('图标名称','Icon names'),'organizer-show-names',disabled)}</div>`,t('图标','Icons'))+
     settingsGroup(
-    `<div class="setting-row"><label>${t('自动收纳新图标','Collect new icons')}</label>${toggle(p.collectNew??true,t('自动收纳新图标','Collect new icons'),'organizer-collect-new',disabled)}</div>`,t('自动收纳','Automatic collection'))+
+    `<div class="setting-row"><label>${t('自动收纳新图标','Collect new icons')}</label>${toggle(p.collectNew??false,t('自动收纳新图标','Collect new icons'),'organizer-collect-new',disabled)}</div>`,t('自动收纳','Automatic collection'))+
     settingsReset('organizer-reset',disabled,{currentStyle:true}):
     `<div class="settings-details"><h3>${t('功能说明','About this widget')}</h3>
       <p>${t('默认有「桌面」和「文件」两个标签，图标大小为 70%。个人桌面和公共桌面上的应用及其快捷方式会自动同步到「桌面」，其他项目会同步到「文件」。','The organizer starts with Desktop and Files tabs and 70% icon size. Apps and app shortcuts from your personal and public desktops sync to Desktop. Other items sync to Files.')}</p>
@@ -70,7 +70,7 @@ export function syncOrganizerControls(root,state){
     button.classList.toggle('checked',enabled);button.setAttribute('aria-checked',String(enabled));button.disabled=disabled;
   });
   root.querySelectorAll('[data-action="organizer-collect-new"]').forEach(button=>{
-    const enabled=state.organizer.collectNew??true;
+    const enabled=state.organizer.collectNew??false;
     button.classList.toggle('checked',enabled);button.setAttribute('aria-checked',String(enabled));button.disabled=disabled;
   });
   const reset=root.querySelector('[data-action="organizer-reset"]');if(reset)reset.disabled=disabled;

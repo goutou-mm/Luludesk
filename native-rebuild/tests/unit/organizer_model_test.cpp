@@ -420,7 +420,8 @@ int main(){
         // New desktop entries get a collection of their own (State::newEntries).
         const std::string inboxId="11111111-1111-4111-8111-111111111111",secondId="22222222-2222-4222-8222-222222222222";
         auto fresh=DesktopDefaults();const auto filesId=fresh.collections[1].id;
-        Expect(fresh.newEntries.enabled&&!fresh.newEntries.seeded,"collecting new entries is on by default and not yet started");
+        Expect(!fresh.newEntries.enabled&&!fresh.newEntries.seeded,"collecting new entries starts disabled");
+        fresh.newEntries.enabled=true;
         DesktopSnapshot source;source.complete=true;
         source.entries={{{id(951),"C:\\Desktop\\app.lnk",{},ItemKind::Shortcut},true},{{id(952),"C:\\Desktop\\old.txt",{},ItemKind::File},false}};
         auto result=SyncDesktop(fresh,source,key,inboxId);

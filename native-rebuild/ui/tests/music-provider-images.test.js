@@ -20,7 +20,7 @@ test('QQ profile and collection image origins survive the native, account, rende
     const track={id:'qq:fixture',title:'Fixture',artist:'',album:'',source:'online:qq:fixture',duration:10,artwork};
     if(host!=='thirdqq.qlogo.cn') {
       assert.equal(normalizeMusicState({current:track}).current.artwork,artwork);
-      assert.ok(musicPage(undefined,{library:{signedIn:true,provider:'qq',tracks:[track]}}).includes(`src="${artwork}"`));
+      assert.ok(musicPage(undefined,{view:{nav:'playlists'},library:{signedIn:true,provider:'qq',tracks:[track]}}).includes(`src="${artwork}"`));
     }
   }
 });

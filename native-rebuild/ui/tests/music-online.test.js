@@ -439,12 +439,12 @@ for(const provider of ['netease','qq','kugou']) {
     assert.equal(musicTrackLiked(f.online.snapshot(),id),true);
     assert.equal(canLikeMusicTrack(f.online.snapshot(),id),true);
     const musicState=normalizeMusicState({current:track,queue:[track]});
-    const listPage=musicPage(musicState,{library:f.online.snapshot()});
+    const listPage=musicPage(musicState,{view:{nav:'playlists'},library:f.online.snapshot()});
     const listHeart=listPage.match(/<button\b[^>]*data-music-action="like"[^>]*>/)?.[0]||'';
     assert.ok(listHeart.includes('aria-pressed="true"')&&!listHeart.includes('disabled'));
     const playerPage=musicPage(musicState,{view:{screen:'player'},library:f.online.snapshot()});
     const playerHeart=playerPage.match(/<button\b[^>]*data-music-action="like"[^>]*>/)?.[0]||'';
-    assert.ok(playerHeart.includes('aria-pressed="true"')&&!playerHeart.includes('disabled'));
+    assert.equal(playerHeart,'','local player has no provider account controls');
     f.online.request('favorites');
     f.reply({data:{...data(),tracks:[track]}});
     assert.equal(f.online.snapshot().favorites.length,1);
@@ -650,7 +650,8 @@ test('QQ 201 侧栏歌单的真实曲目确认红心，完整快照失败不影�
   assert.equal((html.match(/data-music-action="like"[^>]*aria-pressed="true"/g)||[]).length,50);
   const sidebar=html.match(/<aside class="MusicSidebar"[\s\S]*?<\/aside>/)?.[0]||'';
   const heading=html.match(/<header class="MusicSectionHeader">[\s\S]*?<\/header>/)?.[0]||'';
-  assert.match(sidebar,/src="https:\/\/qpic\.y\.qq\.com\/music_cover\/first0\/600"/);
+  assert.match(sidebar,/data-music-nav="local"/);
+  assert.doesNotMatch(sidebar,/qpic\.y\.qq\.com/);
   assert.match(heading,/src="https:\/\/qpic\.y\.qq\.com\/music_cover\/first0\/600"/);
   const filtered=musicPage(undefined,{view:{nav:'playlists',playlistId:musicCollectionKey(liked),listQuery:'Liked 1'},
     library:f.online.snapshot()});
@@ -674,7 +675,7 @@ test('QQ 201 侧栏歌单的真实曲目确认红心，完整快照失败不影�
   assert.equal(f.online.receive(state(home.request,home.action,{provider:'qq',data:{...data(),likedIds:[]}})),false);
   const player=musicPage(normalizeMusicState({current:tracks[0],queue:tracks}),{
     view:{screen:'player'},library:f.online.snapshot()});
-  assert.match(player, /data-music-action="like"[^>]*aria-pressed="true"/);
+  assert.doesNotMatch(player, /data-music-action="like"/);
   f.online.accounts({accounts:[{provider:'qq',status:'signed-in',userId:'replacement'}]});
   assert.equal(musicTrackLiked(f.online.snapshot(),tracks[0].id),false,'a replacement account cannot inherit known likes');
 });
@@ -691,12 +692,12 @@ test('QQ 旧版 HTTP 或协议相对封面规范化为 HTTPS，非法来源仍�
   const artwork='https://qpic.y.qq.com/music_cover/fixture/600';
   const track={id:'qq:cover',title:'Cover',artist:'',album:'',duration:1,source:'online:qq:cover'};
   for(const input of [artwork,artwork.replace('https:','http:'),artwork.replace('https:','')]) {
-    const page=musicPage(undefined,{library:{signedIn:true,tracks:[{...track,artwork:input}]}});
+    const page=musicPage(undefined,{view:{nav:'playlists'},library:{signedIn:true,tracks:[{...track,artwork:input}]}});
     assert.ok(page.includes(`src="${artwork}"`));
   }
   for(const input of ['http://evil.invalid/cover.png','//127.0.0.1/cover.png','http://qpic.y.qq.com.evil.invalid/cover.png',
     'https://secret@qpic.y.qq.com/cover.png','https://qpic.y.qq.com:444/cover.png']) {
-    const page=musicPage(undefined,{library:{signedIn:true,tracks:[{...track,artwork:input}]}});
+    const page=musicPage(undefined,{view:{nav:'playlists'},library:{signedIn:true,tracks:[{...track,artwork:input}]}});
     assert.equal(page.includes('data-music-image'),false);
   }
 });
@@ -708,7 +709,7 @@ test('原生公开曲目不含 source，归一化保留 ID 且在线、本地按
   assert.equal(snapshot.current.id,online.id);
   assert.deepEqual(snapshot.queue.map(track=>track.id),[online.id,local.id]);
   assert.equal(snapshot.current.source,'');
-  const onlinePage=musicPage(snapshot,{library:{signedIn:true,tracks:[online]}});
+  const onlinePage=musicPage(snapshot,{view:{nav:'playlists'},library:{signedIn:true,tracks:[online]}});
   assert.match(onlinePage,/data-music-action="online-play"/);
   assert.match(onlinePage,/class="MusicTrackVip"/);
   const localPage=musicPage(snapshot,{view:{nav:'local'}});
@@ -719,7 +720,7 @@ test('原生公开曲目不含 source，归一化保留 ID 且在线、本地按
 test('home recommendations retain order, titles and covers in equal square cards',()=>{
   const recommendations=Array.from({length:12},(_,i)=>({id:`qq:${i}`,providerId:'qq',title:`Playlist ${i}`,
     artwork:`https://music-file.y.qq.com/fixture-${i}.jpg`,description:'Recommendation'}));
-  const page=musicPage(normalizeMusicState({}),{library:{signedIn:true,providerId:'qq',recommendations,tracks:[],playlists:[]}});
+  const page=musicPage(normalizeMusicState({}),{view:{nav:'recommendations'},library:{signedIn:true,providerId:'qq',recommendations,tracks:[],playlists:[]}});
   assert.equal((page.match(/class="MusicRecommendationCard"/g)||[]).length,12);
   assert.doesNotMatch(page,/MusicRecommendationCard--featured|你的歌单补给站/);
   for(const item of recommendations)assert.ok(page.includes(`src="${item.artwork}"`));
@@ -731,7 +732,7 @@ test('历史平台会员标识和已喜欢红心使用结构化视觉状态',()=
     vipRequired:true,membershipBadge,
   }));
   const page=musicPage(normalizeMusicState({queue:tracks,current:tracks[0]}),{
-    library:{signedIn:true,liked:{[tracks[0].id]:true},tracks},
+    view:{nav:'playlists'},library:{signedIn:true,liked:{[tracks[0].id]:true},tracks},
   });
   for(const membershipBadge of ['qq-green-vip','qq-super-vip','netease-vip','netease-svip','kugou-vip'])
     assert.match(page,new RegExp(`data-song-membership-badge="${membershipBadge}"`));

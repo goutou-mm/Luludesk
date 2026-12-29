@@ -14,14 +14,9 @@ test("music page renders the high-fidelity shell and signed-out state", () => {
   assert.match(html, /class="MusicRoot"/);
   assert.match(html, /data-music-home-content/);
   assert.match(html, /data-music-home-sidebar/);
-  assert.match(html, /在线音乐/);
-  assert.match(html, /我的音乐/);
-  assert.match(html, /data-music-search/);
-  assert.match(html, /data-music-nav="recommendations"/);
-  assert.match(html, /data-music-nav="favorites"/);
-  assert.match(html, /data-music-nav="recent"/);
-  assert.match(html, /class="MusicGuest"/);
-  assert.match(html, /登录，开启你的音乐/);
+  assert.match(html, /data-music-nav="local"/);
+  assert.match(html, /data-music-action="import-local"/);
+  assert.doesNotMatch(html, /登录，开启你的音乐|在线音乐|data-music-nav="recommendations"/);
   assert.doesNotMatch(html, /class="MusicPlayerBar/);
 });
 
@@ -31,9 +26,9 @@ test("music home renders supplied collections, without fabricated recommendation
     account: { signedIn: true },
     queue: [{ id: "track-1", title: "你的", artist: "歌手", album: "专辑", duration: 163 }],
     current: { id: "track-1", title: "你的", artist: "歌手", album: "专辑", duration: 163 },
-  }, { library: { signedIn: true, recommendations: Array.from({length: 9}, (_, i) => ({id: String(i), title: `歌单 ${i}`, tracks: []})) } });
+  }, { view:{nav:"recommendations"}, library: { signedIn: true, recommendations: Array.from({length: 9}, (_, i) => ({id: String(i), title: `歌单 ${i}`, tracks: []})) } });
   assert.match(html, /data-music-home-recommendation-playlists/);
-  assert.match(html, /MusicRecommendationCard--featured/);
+  assert.equal((html.match(/class="MusicRecommendationCard"/g)||[]).length,9);
   assert.match(html, /data-music-home-track-list/);
   assert.match(html, /歌名\/歌手/);
   assert.match(html, /data-music-home-toolbar/);
@@ -49,12 +44,12 @@ test("music recommendation greeting uses the selected account name safely", () =
     {provider:"qq",status:"signed-in",displayName:"关山 <script>"},
   ];
   const render = (providerId, selectedAccounts=accounts) => musicPage(initialMusicState(), {
-    library:{signedIn:true,providerId,accounts:selectedAccounts,recommendations},
+    view:{nav:"recommendations"},library:{signedIn:true,providerId,accounts:selectedAccounts,recommendations},
   });
-  assert.match(render("qq"), /Hi 关山 &lt;script&gt;，今日为你推荐/);
+  assert.match(render("qq"), /Hi 关山 &lt;script&gt;，为你推荐/);
   assert.doesNotMatch(render("qq"), /别的用户|<script>/);
-  assert.match(render("netease"), /Hi 别的用户，今日为你推荐/);
-  assert.match(render("qq", [{provider:"qq",status:"signed-in",displayName:""}]), /今日为你推荐/);
+  assert.match(render("netease"), /Hi 别的用户，为你推荐/);
+  assert.match(render("qq", [{provider:"qq",status:"signed-in",displayName:""}]), /为你推荐/);
   assert.doesNotMatch(render("qq", [{provider:"qq",status:"signed-in",displayName:""}]), /Hi|~/);
 });
 

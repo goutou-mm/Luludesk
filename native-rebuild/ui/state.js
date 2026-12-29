@@ -57,7 +57,7 @@ export const initialState = () => ({
   weatherMaterialStatus:"inactive",
   weatherData:{loading:false,error:"",hasWeather:false,cacheWriteFailed:false,systemLocation:"unknown"},
   organizer:{enabled:false,running:false,locked:false,material:"frosted-glass",width:420,height:392,title:"桌面收纳",count:0,mode:"expanded",layout:"icons",iconScale:70,iconSpacing:8,showNames:true,
-    instance:1,instances:1,collectNew:true,
+    instance:1,instances:1,collectNew:false,
     collections:[{id:"default",title:"桌面收纳",enabled:false,running:false,count:0}]},
   organizerStatus:"loading",
   organizerPending:null,
@@ -286,7 +286,7 @@ export function reduce(state, event) {
       }
       if(m.type==="organizer-state") {
         const pending=state.organizerStatus==="saving"&&m.result==="snapshot";
-        return {...state,organizer:{enabled:m.enabled,running:m.running,locked:m.locked,material:m.material,width:m.width,height:m.height,title:m.title,count:m.count,mode:m.mode,layout:m.layout,iconScale:m.iconScale??100,iconSpacing:m.iconSpacing??8,showNames:m.showNames??true,instance:m.instance??1,instances:m.instances??1,collectNew:m.collectNew??true,collections:m.collections.map(collection=>({...collection}))},
+        return {...state,organizer:{enabled:m.enabled,running:m.running,locked:m.locked,material:m.material,width:m.width,height:m.height,title:m.title,count:m.count,mode:m.mode,layout:m.layout,iconScale:m.iconScale??100,iconSpacing:m.iconSpacing??8,showNames:m.showNames??true,instance:m.instance??1,instances:m.instances??1,collectNew:m.collectNew??false,collections:m.collections.map(collection=>({...collection}))},
           organizerError:m.error,organizerLoadStatus:m.loadStatus,organizerMaterialStatus:m.materialStatus,
           organizerPending:pending?state.organizerPending:null,
           organizerStatus:pending?"saving":m.error||m.loadStatus==="failed"?"error":m.saved?"saved":m.loadStatus==="recovered"?"recovered":"idle"};

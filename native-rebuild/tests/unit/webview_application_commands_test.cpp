@@ -16,11 +16,15 @@ int main() {
     using namespace lume;
     platform::windows::WebViewPageWindow window;
     active = &window;
-    int settings = 0, account = 0;
+    int settings = 0, account = 0, snapshots = 0;
     bool valid = true;
     window.ConfigureApplicationCommands([&](std::wstring_view message) {
         const auto json = nlohmann::json::parse(message);
         if (json.value("scope", "") == "app-settings") {
+            if(json.value("action", "") == "snapshot") {
+                valid = valid && ++snapshots == 1;
+                return;
+            }
             valid = valid && json.value("action", "") == "language" && json.value("value", "") == "en";
             ++settings;
         } else if (json.value("scope", "") == "account") {
@@ -40,7 +44,7 @@ int main() {
     KillTimer(nullptr, timer);
     active = nullptr;
     if (result || timedOut || !valid || settings != 1 || account != 1) {
-        std::cerr << "FAIL: trusted bounded application messages were not deferred exactly once\n";
+        std::cerr << "FAIL: trusted bounded application messages were not deferred exactly once " << settings << " " << account << " " << valid << "\n";
         return 1;
     }
     std::cout << "PASS: real WebView2 dispatches bounded settings/account messages outside COM events\n";

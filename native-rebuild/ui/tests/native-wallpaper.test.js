@@ -1152,9 +1152,13 @@ test("wallpaper CSP permits only trusted local media mappings and the official C
     "https://lume-wallpaper.local","https://static.lumedesktop.com",
     "https://lume-12345-1444884137.cos.ap-nanjing.myqcloud.com",
     "https://p1.music.126.net","https://p2.music.126.net","https://p3.music.126.net","https://p4.music.126.net",
-    "https://y.gtimg.cn","https://y.qq.com","https://qpic.y.qq.com","https://q1.qlogo.cn","https://q2.qlogo.cn","https://thirdqq.qlogo.cn",
-    "https://imge.kugou.com","https://imgessl.kugou.com","https://img.kgimg.com","http://127.0.0.1:*"]);
+    "https://y.gtimg.cn","https://y.qq.com","https://qpic.y.qq.com","https://music-file.y.qq.com","https://q1.qlogo.cn","https://q2.qlogo.cn","https://thirdqq.qlogo.cn",
+    "https://imge.kugou.com","https://imgessl.kugou.com","https://img.kgimg.com",
+    ...[3,6,9,11,26].map(n=>"https://p"+n+".douyinpic.com"),
+    ...[1,3,6,9].map(n=>"https://p"+n+"-douyin.byteimg.com"),"http://127.0.0.1:*"]);
   assert.match(html,/media-src https:\/\/lume-music\.local https:\/\/lume-wallpaper\.local https:\/\/static\.lumedesktop\.com https:\/\/lume-12345-1444884137\.cos\.ap-nanjing\.myqcloud\.com http:\/\/127\.0\.0\.1:\*;/);
-  assert.match(html,/connect-src 'self' https:\/\/lume-music\.local https:\/\/lume-fonts\.local http:\/\/127\.0\.0\.1:\*;/);
+  assert.deepEqual(html.match(/connect-src ([^;]+);/)[1].split(/\s+/),[
+    "'self'", "https://goutou-mm.github.io/Luludesk/", "https://raw.githubusercontent.com/goutou-mm/Luludesk/gh-pages/",
+    "https://api.github.com", "https://lume-music.local", "https://lume-fonts.local", "http://127.0.0.1:*"]);
   assert.doesNotMatch(html,/media-src\s+\*|img-src[^;]*https:;/);
 });

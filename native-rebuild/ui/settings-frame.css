@@ -338,9 +338,12 @@ details[open] > summary.settings-group__head::after { transform: rotate(45deg); 
 .settings--sidebar:not(.settings--island) .settings-body > .setting-row {
   min-height: 60px;
   margin: 0;
-  padding: 12px var(--row-pad);
+  /* Keep side strokes out of layout. Chromium snaps borders to whole device
+     pixels, which otherwise shifts both label edges at fractional zoom. */
+  padding: 12px calc(var(--row-pad) + 1px);
   border: solid #ffffff0b;
-  border-width: 0 1px;
+  border-width: 0;
+  box-shadow: inset 1px 0 #ffffff0b, inset -1px 0 #ffffff0b;
   border-radius: 0;
   /* The hairline between two rows of a panel, inset to the text. */
   background: linear-gradient(var(--row-line),var(--row-line)) var(--row-pad) 0 / calc(100% - 2 * var(--row-pad)) 1px no-repeat, var(--beauty-panel);

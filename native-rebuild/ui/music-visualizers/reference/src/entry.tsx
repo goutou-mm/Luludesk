@@ -31,7 +31,7 @@ function reportError(error:unknown) {
   if(disposed||failed)return;
   failed=true;host.dataset.referenceState='error';
   updateAudio();
-  console.error('[Luludesk reference]',error);
+  console.error('[Lume reference]',error);
   if(parent!==window)parent.postMessage({type:'lume-lyric-stage-error'},origin);
 }
 class Boundary extends React.Component<any,{failed:boolean}> {

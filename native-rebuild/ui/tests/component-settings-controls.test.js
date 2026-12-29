@@ -35,7 +35,7 @@ const jsdomPath=process.env.LUME_JSDOM_PATH;
 afterEach(()=>setLanguage('zh-CN'));
 
 for(const [scope,page,controls] of components) {
-  test(`${scope}：设置和详情移除主开关，但保留参数、子开关、重置和导航`,()=>{
+  test(`${scope}：核对设置和详情的开关布局，但保留参数、子开关、重置和导航`,()=>{
     for(const language of ['zh-CN','en']) {
       setLanguage(language);
       for(const enabled of [false,true]) {
@@ -46,8 +46,8 @@ for(const [scope,page,controls] of components) {
           state[scope==='clock'?'error':`${scope}Error`]=status==='error'?'runtime':'';
           for(const tab of ['settings','details']) {
             const html=page(state,tab);
-            assert.equal(html.includes(`data-action="${action(scope)}"`),false,
-              `${language}/${status}/${tab} 不应出现主开关`);
+            assert.equal(html.includes(`data-action="${action(scope)}"`),scope==="taskbar" && tab==="settings",
+              `${language}/${status}/${tab} 主开关位置不符`);
             assert.doesNotMatch(html,/>启用组件<|>启用功能<|>Enable widget<|>Enable feature</);
             assert.ok(html.includes(`data-settings-scope="${scope}"`));
             for(const key of ['data-action="back"','data-tab="settings"','data-tab="details"','class="status '])

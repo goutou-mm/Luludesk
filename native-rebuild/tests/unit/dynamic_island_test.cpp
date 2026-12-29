@@ -1578,6 +1578,17 @@ void Scenario(){
     {
         using namespace platform::windows;
         using W=dynamic_island::CompactWidget;
+        CompactData devices;
+        devices.deviceLevels.emplace_back(L"cached",42);
+        devices.Refresh();
+        Check(!devices.readingDevices && devices.deviceLevels.size()==1,"ordinary refresh leaves peripherals alone");
+        devices.RefreshDevices();
+        const auto scanDeadline=GetTickCount64()+10000;
+        while(devices.readingDevices && GetTickCount64()<scanDeadline){Sleep(20);devices.RefreshDevices();}
+        Check(!devices.readingDevices && !devices.RefreshDevices(),"peripheral scan settles and reuses cache");
+        CompactData mirrorData;
+        mirrorData.RefreshDevices();
+        Check(!mirrorData.readingDevices && mirrorData.deviceLevels==devices.deviceLevels,"mirrors reuse peripheral readings");
         CompactData values;values.time={};values.time.wYear=2026;values.time.wMonth=11;values.time.wDay=3;
         values.time.wDayOfWeek=2;values.time.wHour=12;values.time.wMinute=34;
         values.battery=57;values.disk=39;values.hasBattery=true;values.plugged=true;values.files=2;

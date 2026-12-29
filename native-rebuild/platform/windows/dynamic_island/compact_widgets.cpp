@@ -61,15 +61,13 @@ std::wstring Rate(double number) {
     swprintf_s(value,L"%.1f %s",number/(mega?1048576:1024),mega?L"MB/s":L"KB/s");return value;
 }
 }
-void CompactData::Refresh() {
-    GetLocalTime(&time);const auto now=GetTickCount64();
-    if(refreshed&&now-refreshed<1000)return;refreshed=now;
+// Only the expanded battery page consumes this shared UI-thread cache.
+bool CompactData::RefreshDevices() {
+    const auto now=GetTickCount64();
     static std::future<decltype(deviceLevels)> pending;
     static ULONGLONG lastScan=0;
     static decltype(deviceLevels) latest;
     if(pending.valid() && pending.wait_for(std::chrono::seconds(0))==std::future_status::ready) latest=pending.get();
-    deviceLevels=latest;
-    peripheralBattery=deviceLevels.empty()?L"":deviceLevels.front().first;
     if(!pending.valid() && (!lastScan || now-lastScan>=30000)){
         lastScan=now;
         pending=std::async(std::launch::async,[]{
@@ -92,6 +90,15 @@ void CompactData::Refresh() {
             return result;
         });
     }
+    const bool loading=latest.empty() && pending.valid();
+    if(loading==readingDevices && deviceLevels==latest)return false;
+    readingDevices=loading;
+    deviceLevels=latest;
+    return true;
+}
+void CompactData::Refresh() {
+    GetLocalTime(&time);const auto now=GetTickCount64();
+    if(refreshed&&now-refreshed<1000)return;refreshed=now;
     SYSTEM_POWER_STATUS power{};battery.reset();hasBattery=false;plugged=false;charging=false;
     if(GetSystemPowerStatus(&power)) {
         hasBattery=power.BatteryFlag!=255&&!(power.BatteryFlag&128);plugged=power.ACLineStatus==1;

@@ -2391,6 +2391,7 @@ struct IslandWindow::Impl {
         }
         pageDirection = direction;
         page = next;
+        if(page==IslandPage::Battery)compactData.RefreshDevices();
         SyncPerformance();
         pageFade.Snap(0);
         pageFade.target = 1;
@@ -2570,7 +2571,12 @@ struct IslandWindow::Impl {
             break;
         case IslandPage::Battery: {
             float y=38;
-            if(compactData.peripheralBattery.empty())canvas->Text(view.english?L"No battery data":L"暂无外设电量数据",{18,y,w-36,22},13,0xffffff,content);
+            if(compactData.deviceLevels.empty()){
+                const auto message=compactData.readingDevices
+                    ? (view.english?L"Reading battery levels…":L"正在读取外设电量…")
+                    : (view.english?L"No battery data":L"暂无外设电量数据");
+                canvas->Text(message,{18,y,w-36,22},13,0xffffff,content);
+            }
             for(const auto& device:compactData.deviceLevels){
                 canvas->Text(device.first+L"  "+std::to_wstring(device.second)+L"%",{18,y,w-36,19},12,0xffffff,content);
                 canvas->Rounded({18,y+21,w-36,5},2,0xffffff,.2f*content);
@@ -3379,7 +3385,11 @@ struct IslandWindow::Impl {
                 if(self->expanded&&self->ToolPage()&&!self->animating)self->Place();
                 else if(!self->expanded||!self->ToolPage())KillTimer(hwnd,ToolReorderTimer);
                 return 0;
-            case TickTimer:
+            case TickTimer: {
+                const bool changed=self->visible && self->expanded && self->page==IslandPage::Battery
+                    && self->compactData.RefreshDevices();
+                if(changed && window_layer::balancedIdle && !self->animating)self->Place();
+            }
                 if (window_layer::balancedIdle) {
                     self->SyncPerformance();
                     if (self->act) self->act(dynamic_island::Action::Tick);

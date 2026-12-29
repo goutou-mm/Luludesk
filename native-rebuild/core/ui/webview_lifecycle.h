@@ -6,6 +6,21 @@
 
 namespace lume::ui {
 
+// A timer message may already be queued when the manager is shown and hidden again.
+class DeferredWebViewTrim {
+public:
+    static constexpr unsigned DelayMs = 15000;
+    void Schedule(std::uint64_t now) noexcept { due_ = now + DelayMs; }
+    void Cancel() noexcept { due_ = 0; }
+    bool Consume(std::uint64_t now, bool pressure = false) noexcept {
+        if (!due_ || (!pressure && now < due_)) return false;
+        Cancel();
+        return true;
+    }
+private:
+    std::uint64_t due_ = 0;
+};
+
 // Pure intent/state boundary for the manager WebView. The platform layer owns
 // COM calls; this type only decides which generation is still current.
 class WebViewLifecycle final {

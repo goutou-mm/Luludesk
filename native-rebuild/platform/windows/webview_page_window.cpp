@@ -48,6 +48,7 @@ constexpr UINT_PTR kStartupTimeout = 1;
 constexpr UINT_PTR kCleanupTimeout = 2;
 constexpr UINT_PTR kIntegrityPoll = 3;
 constexpr UINT_PTR kTrayExpiry = 4;
+constexpr UINT_PTR kDeferredTrim = 5;
 constexpr ULONGLONG kTrayRetentionMs = 10 * 60 * 1000;
 constexpr UINT kMaxDroppedFiles = 32;
 constexpr auto kWebView3Id = L"{A0D6DF20-3B92-416D-AA0C-437A9C727857}";
@@ -217,6 +218,11 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
     std::function<bool()> canRetain;
     bool inTray = false;
     ULONGLONG hiddenAt = 0;
+    lume::ui::DeferredWebViewTrim deferredTrim;
+    void CancelTrim() {
+        deferredTrim.Cancel();
+        if (hwnd) KillTimer(hwnd, kDeferredTrim);
+    }
     std::wstring wallpaperMediaDirectory;
     std::wstring musicFontDirectory;
     MusicFontAssetLookup musicFontAssetLookup;
@@ -250,6 +256,7 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
     void Close() {
         if (closing) return;
         lifecycle.Close();
+        CancelTrim();
         wallpaperCommands.clear();
         wallpaperDrops.clear();
         musicDrops.clear();
@@ -398,9 +405,16 @@ struct WebViewPageWindow::State : std::enable_shared_from_this<State> {
                 StartSuspend(action.generation);
                 break;
             case Type::TrimWorkingSet:
-                TrimWebViewProcessWorkingSets(GetCurrentProcessId());
+                if (hwnd) {
+                    deferredTrim.Schedule(GetTickCount64());
+                    if (!SetTimer(hwnd, kDeferredTrim, deferredTrim.DelayMs, nullptr)) {
+                        CancelTrim();
+                        TrimWebViewProcessWorkingSets(GetCurrentProcessId());
+                    }
+                }
                 break;
             case Type::Resume:
+                CancelTrim();
                 if (memoryView) memoryView->put_MemoryUsageTargetLevel(
                     COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);
                 if (lifecycleView) lifecycleView->Resume();
@@ -813,7 +827,20 @@ LRESULT CALLBACK WebViewPageWindow::WindowProc(HWND hwnd, UINT message, WPARAM w
             ReleaseCapture(); SendMessageW(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
         }
         return 0;
+    case WM_COMPACTING:
+        if (state->deferredTrim.Consume(GetTickCount64(), true)) {
+            KillTimer(hwnd, kDeferredTrim);
+            TrimWebViewProcessWorkingSets(GetCurrentProcessId());
+        }
+        return 0;
     case WM_TIMER:
+        if (wparam == kDeferredTrim) {
+            if (state->deferredTrim.Consume(GetTickCount64())) {
+                KillTimer(hwnd, kDeferredTrim);
+                TrimWebViewProcessWorkingSets(GetCurrentProcessId());
+            }
+            return 0;
+        }
         if(wparam==kTrayExpiry){
             if(state->inTray && (GetTickCount64()-state->hiddenAt>=kTrayRetentionMs || !state->canRetain()))
                 DestroyWindow(hwnd);

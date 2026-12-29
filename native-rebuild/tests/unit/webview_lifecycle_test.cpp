@@ -12,6 +12,16 @@ void Expect(bool condition, const char* message) {
 }
 
 void TestVisibilityLifecycle() {
+    lume::ui::DeferredWebViewTrim trim;
+    trim.Schedule(100);
+    Expect(!trim.Consume(15099), "short hides retain warm pages");
+    trim.Cancel();
+    Expect(!trim.Consume(15100, true), "never trim after wake");
+    trim.Schedule(15101);
+    Expect(!trim.Consume(15102), "ignore stale timer after re-hide");
+    Expect(trim.Consume(30101) && !trim.Consume(30102), "trim once after grace period");
+    trim.Schedule(40100);
+    Expect(trim.Consume(40101, true), "memory pressure bypasses grace period");
     using lume::ui::WebViewLifecycle;
     using Action = WebViewLifecycle::Action;
     WebViewLifecycle lifecycle;

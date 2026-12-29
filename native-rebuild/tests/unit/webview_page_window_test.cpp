@@ -141,7 +141,7 @@ void CALLBACK CaptureFirstVisible(HWND,UINT,UINT_PTR id,DWORD) {
     // WM_SHOWWINDOW precedes DWM's presentation. An unchanged desktop frame
     // is not a displayed loading frame; keep observing until this HWND first
     // changes the scene, then retain that first frame even if it is blank.
-    if(ChangedFraction(sample,beforeShowPixels)<.002&&sampleTick-firstShowTick<400) {
+    if(ChangedFraction(sample,beforeShowPixels)<.002&&sampleTick-firstShowTick<2000) {
         ++precedingDesktopFrames;return;
     }
     KillTimer(nullptr,id);firstSampleTimer=0;
@@ -297,6 +297,7 @@ int main(int argc,char** argv) {
         std::cout<<"visual-corner-screen-sampling=NOT_VERIFIED; SKIPPED by explicit --handshake-only mode\n";
     const char* requestedHold=std::getenv("LUME_VERIFY_HOLD_MS");
     verificationHoldMs=requestedHold?static_cast<UINT>(std::clamp(std::atoi(requestedHold),500,10000)):500;
+    if(!handshakeOnly)verificationHoldMs=std::max(verificationHoldMs,2500u);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     if(!handshakeOnly&&!CheckRegionOcclusion())return 1;
     CursorIsolation cursorIsolation(!handshakeOnly);

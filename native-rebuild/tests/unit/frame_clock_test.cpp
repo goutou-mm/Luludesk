@@ -47,6 +47,13 @@ bool ExpectFrames(const char* stage, HWND window, int milliseconds) {
 }  // namespace
 
 int main() {
+    lume::platform::windows::DockFrameBudget budget;
+    for (int i=0;i<30;++i) budget.Record(.002);
+    for (int hz : {60,90,120,144,179,240}) if (!budget.Due(1.0/hz)) return 3;
+    for (int i=0;i<30;++i) budget.Record(.009);
+    if (budget.Due(1./144) || !budget.Due(1./60)) return 4;
+    for (int i=0;i<20;++i) budget.Record(.001);
+    if (!budget.Due(1./240)) return 5;
     WNDCLASSW windowClass{};
     windowClass.lpfnWndProc = Procedure;
     windowClass.hInstance = GetModuleHandleW(nullptr);

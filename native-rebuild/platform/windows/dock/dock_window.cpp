@@ -36,7 +36,6 @@ constexpr UINT PreviewHoverDelayMs = 500;
 constexpr UINT_PTR PreviewLeaveTimer = 0x7c4;
 constexpr UINT FrameMessage = WM_APP + 0x7c1;
 constexpr UINT PaintMessage = WM_APP + 0x7c3;
-constexpr double MinFrameInterval = 1.0 / 90.0;
 constexpr float DragThreshold = 5, DragLift = 12, DragScale = 1.12f;
 // A dragged icon this far (DIPs) beyond the glass is removed when released.
 constexpr float RemoveDistance = 36;
@@ -256,6 +255,7 @@ struct DockWindow::Impl {
     DockSpring anchor;               // bar left edge (icon-layer DIPs) once the pointer leaves
     POINT overlayOrigin{};
     double lastFrame = 0;
+    DockFrameBudget frameBudget;
     float pointerX = -1e9f;
     std::size_t hover = None, pressed = None, dragged = None, dropSlot = 0;
     POINT pressPoint{};
@@ -1549,9 +1549,8 @@ struct DockWindow::Impl {
         case FrameMessage: {
             self->clock.Consumed();
             if (!self->visible) { self->clock.Pause(); return 0; }
-            // The bitmap path does a software draw, readback and layered-window
-            // update. On high-refresh displays, skip surplus vblanks.
-            if (AnimationSeconds() - self->lastFrame < MinFrameInterval) return 0;
+            const double started = AnimationSeconds();
+            if (!self->frameBudget.Due(started - self->lastFrame)) return 0;
             const bool moving = self->Step();
             self->Paint();
             // An open drop gap only needs frames while it springs; DragHover
@@ -1561,6 +1560,7 @@ struct DockWindow::Impl {
             // Pointer messages restart the clock when a dragged icon moves.
             // Holding it still needs no software bitmap or vblank polling.
             if (self->previewSlideStart) self->PresentPreviewFrame();
+            self->frameBudget.Record(AnimationSeconds() - started);
             if (!moving && !self->previewSlideStart) self->clock.Pause();
             return 0;
         }

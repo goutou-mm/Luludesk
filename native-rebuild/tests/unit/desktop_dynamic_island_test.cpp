@@ -195,7 +195,7 @@ int main(){
         const picker=section.querySelector('[data-island-expanded-picker]');
         if(picker){
           if(!section.querySelector('[data-tab="music"],[data-tab="todo"],[data-tab="quick-launch"],[data-tab="clock"],[data-tab="notifications"]')||
-             picker.querySelectorAll('[data-island-expanded-chip]').length!==6)return;
+             picker.querySelectorAll('[data-island-expanded-chip]').length!==7||!picker.querySelector('[data-island-expanded-toggle="7"]'))return;
           for(const id of [0,1,4,5,3]){
             const choice=picker.querySelector(`[data-island-expanded-toggle="${id}"]`);
             if(!choice||choice.disabled||choice.getAttribute('aria-disabled')==='true')return;

@@ -1,5 +1,6 @@
 #include "apps/shell/dynamic_island_session.h"
 #include "platform/windows/dynamic_island/island_window.h"
+#include "platform/windows/island_volume.h"
 #include "platform/windows/widget_ui/window_layer_policy.h"
 #include "platform/windows/dynamic_island/island_preview.h"
 #include "platform/windows/dynamic_island/notification_icon.h"
@@ -2242,17 +2243,66 @@ void Scenario(){
     CoUninitialize();std::cout<<"PASS island model, native input, persistence, rollback, lifecycle and rendering\n";
 }
 }
+static void VolumeDragScenario(){
+    using namespace lume::platform::windows;
+    Check(SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)),"volume COM");
+    {
+        widget::Preferences prefs; prefs.enabled=true;
+        IslandDisplay display;display.autoHide=false;
+        display.expandedWidgets={dynamic_island::ExpandedWidget::Volume};
+        IslandWindow island(GetModuleHandleW(nullptr),{});
+        Check(island.Start(prefs,display),"start volume widget");
+        island.Expand(true);island.Settle();
+        const HWND hwnd=island.Handle();
+        const auto dpi=static_cast<int>(GetDpiForWindow(hwnd));
+        const auto point=[&](int x){return MAKELPARAM(IslandPx(x,dpi),IslandPx(102,dpi));};
+        // Capture writes on this isolated thread. Never address the real audio service.
+        island_volume::worker=GetCurrentThreadId();
+        SendMessageW(hwnd,WM_LBUTTONDOWN,MK_LBUTTON,point(30));
+        Check(GetCapture()==hwnd,"volume bar captures the pointer");
+        for(int x=31;x<=240;++x)SendMessageW(hwnd,WM_MOUSEMOVE,MK_LBUTTON,point(x));
+        SendMessageW(hwnd,WM_LBUTTONUP,0,point(142));
+        MSG message{};
+        Check(PeekMessageW(&message,nullptr,island_volume::message,island_volume::message,PM_REMOVE)&&
+              message.wParam==island_volume::Set&&message.lParam==50,"flush last position even before first frame");
+        Check(!PeekMessageW(&message,nullptr,island_volume::message,island_volume::message,PM_REMOVE),"coalesce mouse burst");
+        SendMessageW(hwnd,WM_LBUTTONDOWN,MK_LBUTTON,point(254));
+        ReleaseCapture();
+        Check(PeekMessageW(&message,nullptr,island_volume::message,island_volume::message,PM_REMOVE)&&
+              message.wParam==island_volume::Set&&message.lParam==100,"capture loss flushes final value");
+        // Drive a real display tick while holding the pointer still. Multiple
+        // mouse moves are collapsed, but an unfinished drag must be audible.
+        SendMessageW(hwnd,WM_LBUTTONDOWN,MK_LBUTTON,point(30));
+        SendMessageW(hwnd,WM_MOUSEMOVE,MK_LBUTTON,point(86));
+        const auto until=GetTickCount64()+1000;
+        bool applied=false;
+        while(!applied && GetTickCount64()<until){
+            if(!PeekMessageW(&message,nullptr,0,0,PM_REMOVE)){Sleep(1);continue;}
+            if(!message.hwnd && message.message==island_volume::message){
+                if(message.wParam==island_volume::Set && message.lParam==25)applied=true;
+            }else if(message.message!=WM_MOUSELEAVE)DispatchMessageW(&message);
+        }
+        Check(applied,"drag updates at a real display tick without button release");
+        SendMessageW(hwnd,WM_LBUTTONUP,0,point(86));
+        island_volume::worker=0;
+        island.Stop();
+    }
+    CoUninitialize();
+    std::cout<<"volume burst, release and lost capture passed\n";
+}
 int main(int argc,char** argv){
     const bool browserOnly=argc==2&&std::strcmp(argv[1],"--browser-overlay-only")==0;
     const bool autoPopupOnly=argc==2&&std::strcmp(argv[1],"--auto-popup-only")==0;
     const bool messageFocus=argc==2&&std::strcmp(argv[1],"--message-focus")==0;
-    if(argc!=1&&!browserOnly&&!autoPopupOnly&&!messageFocus)return 2;
+    const bool volumeOnly=argc==2&&std::strcmp(argv[1],"--volume-drag")==0;
+    if(argc!=1&&!volumeOnly&&!browserOnly&&!autoPopupOnly&&!messageFocus)return 2;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const auto name=L"LumeIslandTest-"+std::to_wstring(GetCurrentProcessId());
     HDESK desktop=CreateDesktopW(name.c_str(),nullptr,nullptr,0,GENERIC_ALL,nullptr);Check(desktop!=nullptr,"create isolated desktop");
     std::thread runner{[&]{Check(SetThreadDesktop(desktop)!=FALSE,"bind isolated desktop");
         Gdiplus::GdiplusStartupInput input;ULONG_PTR token=0;Check(Gdiplus::GdiplusStartup(&token,&input,nullptr)==Gdiplus::Ok,"PNG encoder");
-        if(messageFocus) {
+        if(volumeOnly)VolumeDragScenario();
+        else if(messageFocus) {
             using namespace lume::platform::windows;
             Check(SUCCEEDED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)),"initialize message fixture COM");
             {

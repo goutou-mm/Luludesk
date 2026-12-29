@@ -39,6 +39,9 @@ unsigned Pump(unsigned milliseconds, HWND subject, HWND reference = nullptr) {
             if (message.hwnd == subject && message.message == FrameMessage) ++frames;
             TranslateMessage(&message);
             DispatchMessageW(&message);
+            // Check geometry between frames even when rendering takes longer than
+            // one vblank and another frame is already waiting in the queue.
+            if (frames) return frames;
         }
         MsgWaitForMultipleObjects(0, nullptr, FALSE, 1, QS_ALLINPUT);
     } while (GetTickCount64() < end);

@@ -3,12 +3,28 @@
 #include <dwmapi.h>
 #include <dxgi.h>
 #include <atomic>
+#include <algorithm>
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
 #include <thread>
 
 namespace lume::platform::windows {
+// The clock supplies display pacing. Limit expensive software frames using a
+// moving estimate of UI work, independent of time spent waiting for vblank.
+class DockFrameBudget {
+public:
+    bool Due(double elapsed) const noexcept {
+        // Allow jitter at 240 Hz. Never throttle a 60 Hz panel for a slow sample.
+        return elapsed >= std::clamp(cost_ * 1.45, 0.0035, 0.014);
+    }
+    void Record(double elapsed) noexcept {
+        cost_ += (std::clamp(elapsed, 0.0, 0.020) - cost_) * .2;
+    }
+private:
+    double cost_ = 0;
+};
+
 // Posts `message` to `window` once per refresh of the display the window is on
 // (that output's vblank) while running, so animations step in time with the
 // screen instead of a 15.6 ms timer. DwmFlush is only the fallback: with mixed

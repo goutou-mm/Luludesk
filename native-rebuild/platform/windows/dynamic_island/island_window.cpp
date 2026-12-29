@@ -566,7 +566,8 @@ struct IslandWindow::Impl {
         Place();
     }
     void StopClock() {
-        if (animating) { animating = false; clock.Pause(); }
+        animating = false;
+        if (clock.Running()) clock.Pause();
         if (hwnd) KillTimer(hwnd, AnimationTimer);
         trajectory.clear();
         keyframes.clear();
@@ -1925,12 +1926,12 @@ struct IslandWindow::Impl {
             workspaceWidgets.push_back({card,kind});
             if(kind==W::Volume){
                 if(!volumeTimer){volumeTimer=SetTimer(hwnd,0x6571,100,nullptr);island_volume::Post(island_volume::Read);}
-                const int level=island_volume::level.load();
-                const bool silent=island_volume::muted.load();
+                const int level=volumeDragging ? dragLevel : island_volume::level.load();
+                const bool silent=island_volume::muted.load() && !(volumeDragging && level>0);
                 lastVolume=level;lastSilent=silent;
                 c.Text(silent?(view.english?L"Unmute":L"取消静音"):(view.english?L"Volume":L"音量"),{x+12,y+18,106,30},15,0xffffff,alpha,WidgetTextWeight::Semibold);
                 c.Text(level<0?L"—":std::to_wstring(level)+L"%",{x+151,y+16,86,32},21,0xffffff,alpha,WidgetTextWeight::Bold,WidgetTextAlign::Center);
-                VolumeBar(x+12,y+55,224,level,silent,alpha);
+                VolumeBar(x+12,y+55,224,level,silent,alpha,volumeDragging);
                 c.Text(view.english?L"Drag or scroll  ·  Click label to mute":L"拖动或滚动调节 · 点击标题静音",{x,y+100,248,20},11,0xffffff,.6f*alpha,WidgetTextWeight::Normal,WidgetTextAlign::Center);
                 continue;
             }
@@ -2013,12 +2014,16 @@ struct IslandWindow::Impl {
                 1.25f, wide ? colors[bar] : 0x83e6c5, .92f * alpha);
         }
     }
-    void VolumeBar(float x,float y,float span,int level,bool silent,float alpha){
+    void VolumeBar(float x,float y,float span,int level,bool silent,float alpha,bool dragging=false){
         auto& c=*canvas;
         const WidgetRect track{x,y,span,34};
         c.Rounded(track,17,0xffffff,.115f*alpha);
         c.GradientMeter(track,static_cast<float>(level)/100.f,(silent?.35f:1.f)*alpha);
-        if(level>0){
+        if(dragging){
+            const float tip=x+std::clamp(span*level/100.f,12.f,span-12.f);
+            c.Rounded({tip-4,y+5,8,24},4,0x102339,.2f*alpha);
+            c.Rounded({tip-2.5f,y+7,5,20},2.5f,0xffffff,alpha);
+        }else if(level>0){
             const float tip=x+span*level/100.f;
             if(tip-x>24)c.Rounded({tip-13,y+11,3,12},1.5f,0xffffff,(silent?.35f:.84f)*alpha);
         }
@@ -2393,7 +2398,19 @@ struct IslandWindow::Impl {
     }
     UINT_PTR volumeTimer=0;
     ULONGLONG nextVolumeRead=0;
-    int lastVolume=-1;
+    int lastVolume=-1,dragLevel=-1;
+    bool volumeDirty=false;
+    void FlushVolume(){
+        if(volumeDirty) island_volume::Post(island_volume::Set,dragLevel);
+        volumeDirty=false;
+    }
+    void EndVolumeDrag(){
+        if(!volumeDragging)return;
+        FlushVolume();
+        volumeDragging=false;
+        nextVolumeRead=0;
+        lastVolume=-2; // Restore the normal handle on the next system read.
+    }
     bool lastSilent=false,volumeDragging=false;
     WidgetRect volumeBounds{};
     bool VolumeAt(LPARAM l,bool click){
@@ -2405,14 +2422,20 @@ struct IslandWindow::Impl {
             const float scale=hit.rect.width/248;
             if(y<hit.rect.y+50*scale&&x<hit.rect.x+118*scale){island_volume::Post(island_volume::Toggle);return true;}
             if(y<hit.rect.y+51*scale||y>hit.rect.y+94*scale)return false;
-            volumeBounds=hit.rect;SetCapture(hwnd);volumeDragging=true;DragVolume(l);return true;
+            volumeBounds=hit.rect;SetCapture(hwnd);
+            if(GetCapture()!=hwnd)return false;
+            volumeDragging=true;dragLevel=-1;DragVolume(l);return true;
         }
         return false;
     }
     void DragVolume(LPARAM l){
         const float u=(GET_X_LPARAM(l)*96.f/CanvasDpi()-volumeBounds.x)/volumeBounds.width;
         const int value=std::clamp(static_cast<int>(std::lround((248*u-12)/2.24f)),0,100);
-        if(value!=lastVolume){island_volume::Post(island_volume::Set,value);lastVolume=value;}
+        if(value==dragLevel)return;
+        dragLevel=value;
+        volumeDirty=true;
+        // One write and redraw per display frame, even with a high-polling mouse.
+        if(!clock.Running())clock.Start(hwnd,FrameMessage);
     }
     void Wheel(int delta,bool horizontal=false,LPARAM position=0) {
         if(!delta)return;
@@ -2690,6 +2713,7 @@ struct IslandWindow::Impl {
         }
     }
     void Stop() {
+        EndVolumeDrag();volumeTimer=0;
         CancelToolDrag();toolMotion.Reset();toolMotionAt=0;
         if(hwnd)RemovePropW(hwnd,lume::window_ids::FileDropProp);
         fileDrop.Detach();
@@ -3296,7 +3320,12 @@ struct IslandWindow::Impl {
         }
         case FrameMessage:
             self->clock.Consumed();
+            self->FlushVolume();
             if (self->animating) self->Frame();
+            else {
+                self->clock.Pause();
+                if (self->volumeDragging && self->visible && !self->suppressed) self->Place();
+            }
             return 0;
         case WM_MOUSEWHEEL: self->Wheel(GET_WHEEL_DELTA_WPARAM(w),false,l); return 0;
         // Tilting the wheel or swiping sideways on a touchpad: right moves to the next page.
@@ -3323,7 +3352,7 @@ struct IslandWindow::Impl {
                     island_volume::Post(island_volume::Read);
                     self->nextVolumeRead=now+500;
                 }
-                if(self->volumeDragging||self->lastVolume!=island_volume::level||self->lastSilent!=island_volume::muted)self->Place();
+                if(!self->volumeDragging && (self->lastVolume!=island_volume::level||self->lastSilent!=island_volume::muted))self->Place();
                 return 0;
             }
             switch (w) {
@@ -3472,7 +3501,7 @@ struct IslandWindow::Impl {
         }
         case WM_MOUSELEAVE: self->Hover(false); return 0;
         case WM_LBUTTONUP: {
-            if(self->volumeDragging){self->volumeDragging=false;ReleaseCapture();return 0;}
+            if(self->volumeDragging){self->DragVolume(l);self->EndVolumeDrag();ReleaseCapture();return 0;}
             if(self->toolInteraction.Dragging()){
                 self->toolPointer=self->ToolPoint(l);self->PreviewToolDrag();
                 const auto point=self->ToolPoint(l);
@@ -3487,7 +3516,7 @@ struct IslandWindow::Impl {
             return 0;
         }
         case WM_CAPTURECHANGED: {
-            self->volumeDragging=false;
+            self->EndVolumeDrag();
             const bool dragging=self->toolInteraction.Dragging();self->CancelToolDrag();self->pressed=-1;
             if(dragging&&self->visible&&!self->animating)self->Place();return 0;
         }

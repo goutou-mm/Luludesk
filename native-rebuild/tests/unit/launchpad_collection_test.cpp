@@ -364,7 +364,15 @@ int main(){
           "reversal preserves query and restores input without another EDIT");
     pad.Hide();Pump(600);
     Check(!IsWindowVisible(pad.Handle())&&IsWindow(retainedEdit),"completed close keeps input resources for reuse");
-    Check(pad.Show({},true),"fresh open after animation completes");
+    const auto warmPixels=pad.ContentSnapshot().pixels.size();
+    Check(warmPixels>0,"short close retains the warm rendering");
+    if(GetEnvironmentVariableW(L"LULUDESK_TEST_IDLE_TRIM",nullptr,0)) Pump(46000);
+    else SendMessageW(pad.Handle(),WM_COMPACTING,0,0);
+    Check(pad.ContentSnapshot().pixels.empty()&&IsWindow(retainedEdit),"hidden trim releases pixels and keeps input");
+    std::cout<<"hidden foreground buffer released bytes="<<warmPixels*4<<'\n';
+    Check(pad.Show({},true),"fresh open after memory trim");
+    SendMessageW(pad.Handle(),WM_COMPACTING,0,0);
+    Check(!pad.ContentSnapshot().pixels.empty(),"visible launchpad survives memory pressure");
     const auto input=IsWindowVisible(retainedEdit)?retainedEdit:pad.Handle();
     SendMessageW(input,WM_CHAR,L'A',0);SendMessageW(input,WM_CHAR,L'p',0);SendMessageW(input,WM_CHAR,L'p',0);
     Pump(700);GetWindowTextW(retainedEdit,reversedText,16);

@@ -30,7 +30,8 @@ constexpr const wchar_t* ClassName = lume::window_ids::LaunchpadClass;
 constexpr const wchar_t* DragGhostClass = L"LumeLaunchpadDragIcon";
 constexpr UINT DesktopChanged = WM_APP + 0x7a1, PresentSearchMessage = WM_APP + 0x7a2, FrameMessage = WM_APP + 0x7a5,
               RewarmMessage = WM_APP + 0x7a6;
-constexpr UINT_PTR CaretTimer = 0x7a3, RefreshTimer = 0x7a4, SearchTimer = 0x7a7;
+constexpr UINT_PTR CaretTimer = 0x7a3, RefreshTimer = 0x7a4, SearchTimer = 0x7a7, TrimTimer = 0x7a8;
+constexpr UINT WarmPeriodMs = 45000;
 // The live search field, whose first paint costs about a frame, takes over
 // only once the opened panel has been still for a moment.
 constexpr double SearchSettleSeconds = .12;
@@ -1153,6 +1154,7 @@ struct LaunchpadWindow::Impl {
     bool Show(RECT dockBounds, bool nextFrosted, bool prepareOnly, dock::Edge edge) {
         if (!Create()) return false;
         if (prepareOnly && (visible || closing)) return true;
+        if (!canvas) canvas = std::make_unique<WidgetCanvas>();
         FinishDragDiagnostics("reopened");
         FlushDragDiagnostics();
         frosted = nextFrosted;
@@ -1162,6 +1164,7 @@ struct LaunchpadWindow::Impl {
         reducedMotion = !animate;
         if(!Geometry(dockBounds))return false;
         lastDock = dockBounds;
+        KillTimer(window, TrimTimer);
         if (!prepareOnly) rewarm = true;
         openingPainted = false;
         // Reopened while still closing on the glass: continue from where the close
@@ -1217,6 +1220,7 @@ struct LaunchpadWindow::Impl {
         openingPainted = true;
         if (resume) { BuildTimeline(false, ahead); Compose(); }
         if (prepareOnly) {
+            SetTimer(window, TrimTimer, WarmPeriodMs, nullptr);
             // Glass attached to a hidden owner idles until the first Show.
             visible = false;
             presence = {};
@@ -1297,7 +1301,24 @@ struct LaunchpadWindow::Impl {
         else Animate();
         if (ports.visibility) ports.visibility();
     }
-    // Ends a close: hides the window and releases the glass.
+    // Keep the edit control, catalogue and icon requests warm. Detach the glass
+    // before releasing the pixels referenced by its last material parameters.
+    void TrimHidden() {
+        if (visible || closing || preparing) return;
+        material.Detach();
+        lastMaterial = {};
+        surface.Release();
+        animationSurface.Release();
+        hitSurface.Release();
+        hitBitmap = {};
+        animationCanvas.reset();
+        animationBitmap = {};
+        animationSource.reset(); searchFrame.reset();
+        collectionBackground.reset(); collectionSharp.reset();
+        canvas.reset();
+        bitmap = {};
+    }
+    // A short close/reopen cycle retains the warm surfaces.
     void Finish() {
         FinishDragDiagnostics("closed");
         FlushDragDiagnostics();
@@ -1312,6 +1333,7 @@ struct LaunchpadWindow::Impl {
         presenceMoving = false;
         hover = -1;
         hoverKind = HitKind::None;
+        if (window) SetTimer(window, TrimTimer, WarmPeriodMs, nullptr);
         if (window && std::exchange(rewarm, false)) PostMessageW(window, RewarmMessage, 0, 0);
     }
     void Stop() {
@@ -1327,21 +1349,12 @@ struct LaunchpadWindow::Impl {
         watch = 0;
         DestroySearch();
         Finish();
-        material.Detach();
-        surface.Release();
-        animationSurface.Release();
-        hitSurface.Release();
-        hitBitmap = {};
-        animationCanvas.reset();
-        animationBitmap = {};
-        animationSource.reset(); searchFrame.reset();
+        if (window) KillTimer(window, TrimTimer);
+        TrimHidden();
         dropTarget.Detach();
         DestroyGhost();
         if (window) { auto old = window; window = nullptr; DestroyWindow(old); }
-        canvas.reset();
-        bitmap = {};
         collectionView = collectionClosing = false;
-        collectionBackground.reset(); collectionSharp.reset();
         if (was && ports.visibility) ports.visibility();
     }
     void Animate() {
@@ -2301,7 +2314,15 @@ struct LaunchpadWindow::Impl {
             // Another program took the foreground (the desktop included).
             if (!w && self->visible && !self->modal) self->Hide();
             return 0;
+        case WM_COMPACTING:
+            self->TrimHidden();
+            return 0;
         case WM_TIMER:
+            if (w == TrimTimer) {
+                KillTimer(hwnd, TrimTimer);
+                self->TrimHidden();
+                return 0;
+            }
             if (w == SearchTimer) {
                 KillTimer(hwnd, SearchTimer);
                 self->searchTimerPending = false;

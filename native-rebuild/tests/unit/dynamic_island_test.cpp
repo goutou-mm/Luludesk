@@ -2262,6 +2262,18 @@ static void VolumeDragScenario(){
         IslandDisplay display;display.autoHide=false;
         display.expandedWidgets={dynamic_island::ExpandedWidget::Volume};
         IslandWindow island(GetModuleHandleW(nullptr),{});
+        island_volume::worker=GetCurrentThreadId();
+        for(int i=0;i<3;++i){
+            Check(island.Preview(display,true).width>0,"render windowless volume preview");
+            island.ReleasePreview();
+        }
+        Sleep(180);
+        MSG timer{};
+        Check(!PeekMessageW(&timer,nullptr,WM_TIMER,WM_TIMER,PM_NOREMOVE) || timer.hwnd,
+              "released volume previews leave no thread timers");
+        Check(!PeekMessageW(&timer,nullptr,island_volume::message,island_volume::message,PM_REMOVE),
+              "preview rendering never polls real audio");
+        island_volume::worker=0;
         Check(island.Start(prefs,display),"start volume widget");
         island.Expand(true);island.Settle();
         const HWND hwnd=island.Handle();

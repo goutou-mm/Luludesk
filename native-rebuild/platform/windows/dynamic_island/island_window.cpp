@@ -949,7 +949,7 @@ struct IslandWindow::Impl {
         }
         // Smooth rolling: repaint every frame while lines move.
         if (!hwnd) return;
-        if (Rolling() && !fastBars) { fastBars = true; SetTimer(hwnd, BarsTimer, 16, nullptr); }
+        if (hwnd && Rolling() && !fastBars) { fastBars = true; SetTimer(hwnd, BarsTimer, 16, nullptr); }
         else if (!Rolling() && fastBars) { fastBars = false; Pulse(); }
     }
     void Compact(float w, float h, float alpha) {
@@ -1925,8 +1925,14 @@ struct IslandWindow::Impl {
             const WidgetRect card{x,y,cardWidth,cardHeight};
             workspaceWidgets.push_back({card,kind});
             if(kind==W::Volume){
-                if(!volumeTimer){volumeTimer=SetTimer(hwnd,0x6571,100,nullptr);island_volume::Post(island_volume::Read);}
-                const int level=volumeDragging ? dragLevel : island_volume::level.load();
+                // A null HWND would create a thread timer that outlives the preview.
+                if(hwnd && !volumeTimer){
+                    volumeTimer=SetTimer(hwnd,0x6571,100,nullptr);
+                    island_volume::Post(island_volume::Read);
+                    nextVolumeRead=GetTickCount64()+500;
+                }
+                const int current=volumeDragging ? dragLevel : island_volume::level.load();
+                const int level=sampleRendering && current<0 ? 50 : current;
                 const bool silent=island_volume::muted.load() && !(volumeDragging && level>0);
                 lastVolume=level;lastSilent=silent;
                 c.Text(silent?(view.english?L"Unmute":L"取消静音"):(view.english?L"Volume":L"音量"),{x+12,y+18,106,30},15,0xffffff,alpha,WidgetTextWeight::Semibold);

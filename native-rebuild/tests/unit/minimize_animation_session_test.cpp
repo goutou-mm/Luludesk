@@ -88,6 +88,11 @@ int main() {
         reply=session.HandleMessage(L"v1|minimize|enabled|false");
         Check(reply && Json(*reply)["saved"]==true && !session.Running(),"disable is durable");
     }
+    {
+        shell::MinimizeAnimationSession session(GetModuleHandleW(nullptr),"animation.json",notify,&files,scope);
+        Check(session.Restore() && !session.Running() && session.Preferences().durationMs==450 &&
+              session.Preferences().engine==minimize_animation::Engine::Classic,"reset style survives restart");
+    }
     Check(notifications>=8,"session publishes actual results");
     std::cout<<"minimize animation session settings/rollback/restart passed\n";
 }

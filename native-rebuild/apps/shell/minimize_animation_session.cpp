@@ -90,7 +90,11 @@ struct MinimizeAnimationSession::Impl {
         if (message.size()>56 || message.substr(0,prefix.size())!=prefix) return {};
         const auto command=message.substr(prefix.size());
         auto next=preferences;
-        if (command==L"reset") {const bool enabled=next.enabled;next={};next.enabled=enabled;}
+        if (command==L"reset") {
+            next={};
+            next.enabled=preferences.enabled;
+            next.engine=preferences.engine;
+        }
         else {
             const auto split=command.find(L'|');
             if (split==std::wstring_view::npos) return {};
